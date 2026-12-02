@@ -5,6 +5,10 @@
   "description": "Octane — Sleek local-first multi-vehicle fuel tracking, efficiency analytics, and regional pump price insights.",
   "scripts": {
     "mobile": "pnpm --filter @octane/mobile start",
+    "mobile:apk": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest build -p android --profile preview",
+    "mobile:aab": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest build -p android --profile production",
+    "mobile:submit:internal": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest submit -p android --profile internal",
+    "mobile:submit:prod": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest submit -p android --profile production",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint"
