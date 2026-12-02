@@ -10,8 +10,8 @@
    ```
 3. **Add Supabase public env vars to EAS** (so cloud builds include `apps/mobile/.env` values without committing `.env`):
    ```bash
-   npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_URL --value "https://vytirfithszetpbdkuhx.supabase.co" --visibility plaintext --environment preview,production
-   npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "sb_publishable_NJ_M_46Ps573Zb8SXJyhvg_Kfv5KrG7" --visibility plaintext --environment preview,production
+   npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_URL --value "https://vytirfithszetpbdkuhx.supabase.co" --visibility plaintext --environment preview --environment production
+   npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "sb_publishable_NJ_M_46Ps573Zb8SXJyhvg_Kfv5KrG7" --visibility plaintext --environment preview --environment production
    ```
 4. **Enable Privacy Policy on GitHub Pages:**
    - GitHub repo → **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
