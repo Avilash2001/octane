@@ -94,11 +94,12 @@ export function formatElapsed(elapsedMs: number): string {
 
 export function formatCurrency(
   amount: number,
-  currency = "USD",
+  currency = "INR",
   decimals = 2
 ): string {
+  const locale = currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
   try {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat(locale, {
       style: "currency",
       currency,
       minimumFractionDigits: decimals,
@@ -117,7 +118,7 @@ export function formatCompactNumber(value: number, decimals = 1): string {
   if (Math.abs(value) >= 10_000) {
     return `${(value / 1_000).toFixed(decimals)}k`;
   }
-  return value.toLocaleString("en-US", {
+  return value.toLocaleString("en-IN", {
     minimumFractionDigits: 0,
     maximumFractionDigits: decimals,
   });

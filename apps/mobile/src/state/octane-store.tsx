@@ -91,6 +91,7 @@ interface OctaneContextValue {
   deleteFillUp: (fillUpId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
   refreshLocalPrices: (interactiveLocationPrompt?: boolean) => Promise<void>;
+  selectIndianCity: (city: string) => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
   signOut: () => Promise<void>;
@@ -113,8 +114,8 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
   const [fillUps, setFillUps] = useState<FillUp[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
   const [location, setLocation] = useState<DetectedLocation>({
-    countryCode: "US",
-    regionLabel: "United States (Est.)",
+    countryCode: "IN",
+    regionLabel: "Bengaluru, IN",
     permissionStatus: "unasked",
   });
   const [localQuotes, setLocalQuotes] = useState<
@@ -165,8 +166,8 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
         const quotes = await fetchQuotesForAllVariants({
           location: loc,
           volumeUnit: focusedVehicle?.volumeUnit ?? "L",
-          currency: focusedVehicle?.currency ?? "USD",
-          selectedVariant: focusedVehicle?.defaultFuelVariant ?? "regular_87",
+          currency: focusedVehicle?.currency ?? "INR",
+          selectedVariant: focusedVehicle?.defaultFuelVariant ?? "petrol_normal",
           fillUps: targetFillUps,
           volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
         });
@@ -243,6 +244,36 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
       );
     },
     [activeVehicle, refreshPricesInternal]
+  );
+
+  const selectIndianCity = useCallback(
+    async (city: string) => {
+      const nextLoc: DetectedLocation = {
+        countryCode: "IN",
+        regionLabel: `${city}, IN`,
+        permissionStatus: location.permissionStatus,
+      };
+      setLocation(nextLoc);
+      setIsRefreshingPrices(true);
+      try {
+        const unitMap = new Map(
+          vehiclesRef.current.map((v) => [v.id, v.volumeUnit])
+        );
+        const quotes = await fetchQuotesForAllVariants({
+          location: nextLoc,
+          volumeUnit: activeVehicle?.volumeUnit ?? "L",
+          currency: activeVehicle?.currency ?? "INR",
+          selectedVariant:
+            activeVehicle?.defaultFuelVariant ?? "petrol_normal",
+          fillUps: fillUpsRef.current,
+          volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
+        });
+        setLocalQuotes(quotes);
+      } finally {
+        setIsRefreshingPrices(false);
+      }
+    },
+    [activeVehicle, location.permissionStatus]
   );
 
   const selectVehicle = useCallback((vehicleId: string) => {
@@ -486,6 +517,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
       deleteFillUp,
       loadSampleData,
       refreshLocalPrices,
+      selectIndianCity,
       signInWithEmail,
       signUpWithEmail,
       signOut,
@@ -510,6 +542,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
       deleteFillUp,
       loadSampleData,
       refreshLocalPrices,
+      selectIndianCity,
       signInWithEmail,
       signUpWithEmail,
       signOut,

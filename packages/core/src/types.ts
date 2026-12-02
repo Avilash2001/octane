@@ -1,4 +1,12 @@
 export type FuelVariantId =
+  | "petrol_normal"
+  | "petrol_xp95"
+  | "petrol_xp100"
+  | "diesel_normal"
+  | "diesel_premium"
+  | "cng"
+  | "e20"
+  // Legacy / international aliases kept for backward compatibility
   | "regular_87"
   | "midgrade_89"
   | "premium_91"
@@ -7,8 +15,7 @@ export type FuelVariantId =
   | "ron_98"
   | "diesel"
   | "e10"
-  | "e85"
-  | "cng";
+  | "e85";
 
 export type VolumeUnit = "L" | "gal";
 export type DistanceUnit = "km" | "mi";
@@ -18,8 +25,9 @@ export interface FuelVariantMeta {
   label: string;
   shortLabel: string;
   gradeTag: string;
+  pumpExamples: string;
   category: "petrol" | "diesel" | "ethanol" | "gas";
-  /** Relative price multiplier vs standard unleaded petrol baseline in a region. */
+  /** Relative price multiplier vs standard fuel baseline when live city rate isn't separate. */
   relativePriceFactor: number;
   accentColor: string;
 }

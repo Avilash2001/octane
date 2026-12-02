@@ -276,7 +276,7 @@ export default function GarageScreen() {
                         >
                           {va
                             ? formatCurrency(va.totalSpent, vehicle.currency, 0)
-                            : "$0"}
+                            : "₹0"}
                         </Text>
                       </View>
                     </View>

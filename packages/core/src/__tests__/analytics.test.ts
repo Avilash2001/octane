@@ -9,11 +9,11 @@ import type { FillUp, Vehicle } from "../types.ts";
 
 const sampleVehicle: Vehicle = {
   id: "veh-1",
-  name: "Civic Touring",
+  name: "Daily Creta",
   distanceUnit: "km",
   volumeUnit: "L",
-  currency: "USD",
-  defaultFuelVariant: "regular_87",
+  currency: "INR",
+  defaultFuelVariant: "petrol_normal",
   accentColor: "#F59E0B",
   createdAt: "2026-10-01T08:00:00.000Z",
   updatedAt: "2026-10-01T08:00:00.000Z",
@@ -24,11 +24,11 @@ const sampleFills: FillUp[] = [
     id: "fill-1",
     vehicleId: "veh-1",
     fuelAmount: 40,
-    totalCost: 36,
+    totalCost: 4000,
     odometer: 10000,
-    fuelVariant: "regular_87",
+    fuelVariant: "petrol_normal",
     loggedAt: "2026-11-01T10:00:00.000Z",
-    localBenchmarkPrice: 0.95,
+    localBenchmarkPrice: 103,
     createdAt: "2026-11-01T10:00:00.000Z",
     updatedAt: "2026-11-01T10:00:00.000Z",
   },
@@ -36,11 +36,11 @@ const sampleFills: FillUp[] = [
     id: "fill-2",
     vehicleId: "veh-1",
     fuelAmount: 40,
-    totalCost: 38,
+    totalCost: 4080,
     odometer: 10600, // 600 km / 40 L = 15 km/L
-    fuelVariant: "regular_87",
+    fuelVariant: "petrol_normal",
     loggedAt: "2026-11-08T10:00:00.000Z", // 7 days elapsed
-    localBenchmarkPrice: 1.0,
+    localBenchmarkPrice: 103,
     createdAt: "2026-11-08T10:00:00.000Z",
     updatedAt: "2026-11-08T10:00:00.000Z",
   },
@@ -48,17 +48,17 @@ const sampleFills: FillUp[] = [
     id: "fill-3",
     vehicleId: "veh-1",
     fuelAmount: 35,
-    totalCost: 35,
+    totalCost: 3780,
     odometer: 11160, // 560 km / 35 L = 16 km/L
-    fuelVariant: "premium_91",
+    fuelVariant: "petrol_xp95",
     loggedAt: "2026-11-18T10:00:00.000Z", // 10 days elapsed
-    localBenchmarkPrice: 1.05,
+    localBenchmarkPrice: 110,
     createdAt: "2026-11-18T10:00:00.000Z",
     updatedAt: "2026-11-18T10:00:00.000Z",
   },
 ];
 
-describe("Octane analytics engine", () => {
+describe("Octane analytics engine (India defaults)", () => {
   it("computes elapsed time, distance delta, fuel economy, and cost/day per interval", () => {
     const intervals = computeIntervals(sampleVehicle, sampleFills);
     assert.equal(intervals.length, 2);
@@ -67,8 +67,8 @@ describe("Octane analytics engine", () => {
     assert.equal(first.elapsedDays, 7);
     assert.equal(first.distanceDelta, 600);
     assert.equal(first.fuelEconomy, 15);
-    assert.equal(first.pricePerUnit, 0.95);
-    assert.ok(Math.abs((first.costPerDay ?? 0) - 38 / 7) < 0.001);
+    assert.equal(first.pricePerUnit, 102);
+    assert.ok(Math.abs((first.costPerDay ?? 0) - 4080 / 7) < 0.01);
 
     const second = intervals[1]!;
     assert.equal(second.elapsedDays, 10);
@@ -76,13 +76,13 @@ describe("Octane analytics engine", () => {
     assert.equal(second.fuelEconomy, 16);
   });
 
-  it("aggregates vehicle analytics and local price savings", () => {
+  it("aggregates vehicle analytics and INR local price savings", () => {
     const now = new Date("2026-11-20T10:00:00.000Z");
     const va = computeVehicleAnalytics(sampleVehicle, sampleFills, now);
 
     assert.equal(va.fillUpCount, 3);
     assert.equal(va.totalFuelAdded, 115);
-    assert.equal(va.totalSpent, 109);
+    assert.equal(va.totalSpent, 11860);
     assert.equal(va.totalDistanceTracked, 1160);
     assert.equal(va.averageFuelEconomy, 15.5);
     assert.equal(va.bestFuelEconomy, 16);
@@ -90,10 +90,10 @@ describe("Octane analytics engine", () => {
     assert.equal(va.timeSinceLastFillMs, 2 * 86_400_000);
     assert.equal(va.variantBreakdown.length, 2);
 
-    // Market spend: 40*0.95 + 40*1.00 + 35*1.05 = 38 + 40 + 36.75 = 114.75
-    // User spend: 109 => net savings = 5.75
+    // Market spend: 40*103 + 40*103 + 35*110 = 4120 + 4120 + 3850 = 12090
+    // User spend: 11860 => net savings = 230
     assert.ok(va.localPriceInsight);
-    assert.ok(Math.abs(va.localPriceInsight.netSavings - 5.75) < 0.001);
+    assert.ok(Math.abs(va.localPriceInsight.netSavings - 230) < 0.01);
   });
 
   it("ignores soft-deleted records and generates fleet insights", () => {

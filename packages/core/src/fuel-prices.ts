@@ -6,183 +6,230 @@ import type {
 } from "./types.ts";
 import { LITERS_PER_GALLON, convertPricePerLiter } from "./units.ts";
 
+/**
+ * India-first fuel grades seen across IndianOil (IOCL), Bharat Petroleum (BPCL),
+ * Hindustan Petroleum (HPCL), Shell India, Jio-bp, and Nayara stations.
+ */
 export const FUEL_VARIANTS: readonly FuelVariantMeta[] = [
   {
-    id: "regular_87",
-    label: "Regular Unleaded (87)",
-    shortLabel: "Regular 87",
-    gradeTag: "87",
+    id: "petrol_normal",
+    label: "Petrol (Normal)",
+    shortLabel: "Petrol",
+    gradeTag: "91",
+    pumpExamples: "IOCL / BPCL / HPCL Normal",
     category: "petrol",
     relativePriceFactor: 1.0,
     accentColor: "#F59E0B",
   },
   {
-    id: "midgrade_89",
-    label: "Midgrade (89)",
-    shortLabel: "Midgrade 89",
-    gradeTag: "89",
+    id: "petrol_xp95",
+    label: "XP95 / Speed / Power 95",
+    shortLabel: "XP95 / Speed",
+    gradeTag: "95",
+    pumpExamples: "IOCL XP95, BPCL Speed, HP Power95, Shell V-Power",
     category: "petrol",
-    relativePriceFactor: 1.11,
+    relativePriceFactor: 1.072,
     accentColor: "#FB923C",
   },
   {
-    id: "premium_91",
-    label: "Premium (91)",
-    shortLabel: "Premium 91",
-    gradeTag: "91",
+    id: "petrol_xp100",
+    label: "XP100 / Power 100",
+    shortLabel: "XP100 / 100",
+    gradeTag: "100",
+    pumpExamples: "IOCL XP100, HPCL Power100",
     category: "petrol",
-    relativePriceFactor: 1.22,
-    accentColor: "#F97316",
-  },
-  {
-    id: "premium_93",
-    label: "Super Premium (93)",
-    shortLabel: "Super 93",
-    gradeTag: "93",
-    category: "petrol",
-    relativePriceFactor: 1.28,
+    relativePriceFactor: 1.56,
     accentColor: "#EF4444",
   },
   {
-    id: "ron_95",
-    label: "Petrol RON 95",
-    shortLabel: "RON 95",
-    gradeTag: "95",
-    category: "petrol",
-    relativePriceFactor: 1.04,
-    accentColor: "#F59E0B",
-  },
-  {
-    id: "ron_98",
-    label: "Petrol RON 98",
-    shortLabel: "RON 98",
-    gradeTag: "98",
-    category: "petrol",
-    relativePriceFactor: 1.18,
-    accentColor: "#F97316",
-  },
-  {
-    id: "e10",
-    label: "E10 / Petrol Blend",
-    shortLabel: "E10",
-    gradeTag: "E10",
-    category: "ethanol",
-    relativePriceFactor: 0.96,
-    accentColor: "#10B981",
-  },
-  {
-    id: "e85",
-    label: "E85 Flex Fuel",
-    shortLabel: "E85",
-    gradeTag: "E85",
-    category: "ethanol",
-    relativePriceFactor: 0.81,
-    accentColor: "#14B8A6",
-  },
-  {
-    id: "diesel",
-    label: "Ultra-Low Sulfur Diesel",
+    id: "diesel_normal",
+    label: "Diesel (Normal)",
     shortLabel: "Diesel",
     gradeTag: "DSL",
+    pumpExamples: "Standard High-Speed Diesel",
     category: "diesel",
-    relativePriceFactor: 1.07,
+    relativePriceFactor: 0.91,
     accentColor: "#38BDF8",
   },
   {
+    id: "diesel_premium",
+    label: "XtraGreen / Turbojet Diesel",
+    shortLabel: "Premium Diesel",
+    gradeTag: "DSL+",
+    pumpExamples: "IOCL XtraGreen, HP Turbojet, BPCL Hi-Speed",
+    category: "diesel",
+    relativePriceFactor: 0.945,
+    accentColor: "#0EA5E9",
+  },
+  {
     id: "cng",
-    label: "Compressed Natural Gas",
+    label: "CNG (Compressed Natural Gas)",
     shortLabel: "CNG",
     gradeTag: "CNG",
+    pumpExamples: "IGL / MGL / Adani Total CNG (per kg)",
     category: "gas",
-    relativePriceFactor: 0.72,
+    relativePriceFactor: 0.79,
     accentColor: "#A78BFA",
   },
+  {
+    id: "e20",
+    label: "E20 Ethanol Blend",
+    shortLabel: "E20",
+    gradeTag: "E20",
+    pumpExamples: "20% Ethanol Blended Petrol",
+    category: "ethanol",
+    relativePriceFactor: 0.97,
+    accentColor: "#10B981",
+  },
 ] as const;
+
+const LEGACY_ALIASES: Partial<Record<FuelVariantId, FuelVariantMeta>> = {
+  regular_87: FUEL_VARIANTS[0],
+  midgrade_89: FUEL_VARIANTS[1],
+  premium_91: FUEL_VARIANTS[1],
+  premium_93: FUEL_VARIANTS[2],
+  ron_95: FUEL_VARIANTS[1],
+  ron_98: FUEL_VARIANTS[2],
+  diesel: FUEL_VARIANTS[3],
+  e10: FUEL_VARIANTS[6],
+  e85: FUEL_VARIANTS[6],
+};
 
 const VARIANT_MAP = new Map<FuelVariantId, FuelVariantMeta>(
   FUEL_VARIANTS.map((v) => [v.id, v])
 );
 
 export function getFuelVariantMeta(id: FuelVariantId): FuelVariantMeta {
-  return VARIANT_MAP.get(id) ?? FUEL_VARIANTS[0]!;
+  return VARIANT_MAP.get(id) ?? LEGACY_ALIASES[id] ?? FUEL_VARIANTS[0]!;
+}
+
+export interface IndianCityFuelRate {
+  city: string;
+  state: string;
+  petrolPerLiter: number;
+  dieselPerLiter: number;
+  cngPerKg: number;
+}
+
+/**
+ * Representative Indian retail fuel pump rates (INR/L for petrol & diesel, INR/kg for CNG).
+ */
+export const INDIAN_CITY_FUEL_RATES: readonly IndianCityFuelRate[] = [
+  { city: "Delhi", state: "Delhi", petrolPerLiter: 94.77, dieselPerLiter: 87.67, cngPerKg: 75.09 },
+  { city: "Mumbai", state: "Maharashtra", petrolPerLiter: 103.50, dieselPerLiter: 90.03, cngPerKg: 77.00 },
+  { city: "Bengaluru", state: "Karnataka", petrolPerLiter: 102.92, dieselPerLiter: 89.02, cngPerKg: 82.50 },
+  { city: "Chennai", state: "Tamil Nadu", petrolPerLiter: 100.80, dieselPerLiter: 92.39, cngPerKg: 84.00 },
+  { city: "Hyderabad", state: "Telangana", petrolPerLiter: 107.46, dieselPerLiter: 95.70, cngPerKg: 90.00 },
+  { city: "Kolkata", state: "West Bengal", petrolPerLiter: 105.01, dieselPerLiter: 91.82, cngPerKg: 82.00 },
+  { city: "Pune", state: "Maharashtra", petrolPerLiter: 104.04, dieselPerLiter: 90.57, cngPerKg: 87.00 },
+  { city: "Ahmedabad", state: "Gujarat", petrolPerLiter: 94.49, dieselPerLiter: 90.17, cngPerKg: 76.98 },
+  { city: "Jaipur", state: "Rajasthan", petrolPerLiter: 104.72, dieselPerLiter: 90.21, cngPerKg: 84.50 },
+  { city: "Chandigarh", state: "Chandigarh", petrolPerLiter: 94.30, dieselPerLiter: 82.45, cngPerKg: 82.00 },
+  { city: "Kochi", state: "Kerala", petrolPerLiter: 105.61, dieselPerLiter: 94.61, cngPerKg: 85.00 },
+  { city: "Lucknow", state: "Uttar Pradesh", petrolPerLiter: 94.69, dieselPerLiter: 87.81, cngPerKg: 85.00 },
+  { city: "Gurugram", state: "Haryana", petrolPerLiter: 95.19, dieselPerLiter: 88.05, cngPerKg: 81.62 },
+  { city: "Noida", state: "Uttar Pradesh", petrolPerLiter: 94.87, dieselPerLiter: 88.01, cngPerKg: 84.70 },
+];
+
+const INDIA_DEFAULT_RATE: IndianCityFuelRate = {
+  city: "India",
+  state: "National Avg",
+  petrolPerLiter: 99.50,
+  dieselPerLiter: 89.80,
+  cngPerKg: 81.50,
+};
+
+function matchIndianCityRate(regionLabel?: string | null): IndianCityFuelRate | null {
+  if (!regionLabel) return null;
+  const lower = regionLabel.toLowerCase();
+  if (lower.includes("bangalore")) {
+    return INDIAN_CITY_FUEL_RATES.find((c) => c.city === "Bengaluru") ?? null;
+  }
+  if (lower.includes("new delhi") || lower.includes("delhi")) {
+    return INDIAN_CITY_FUEL_RATES.find((c) => c.city === "Delhi") ?? null;
+  }
+  if (lower.includes("gurgaon") || lower.includes("gurugram")) {
+    return INDIAN_CITY_FUEL_RATES.find((c) => c.city === "Gurugram") ?? null;
+  }
+  return (
+    INDIAN_CITY_FUEL_RATES.find(
+      (c) =>
+        lower.includes(c.city.toLowerCase()) ||
+        lower.includes(c.state.toLowerCase())
+    ) ?? null
+  );
 }
 
 interface RegionalBaseline {
   countryCode: string;
   regionLabel: string;
   currency: string;
-  /** Baseline regular petrol price per liter in local currency. */
   basePetrolPerLiter: number;
+  baseDieselPerLiter: number;
+  baseCngPerUnit: number;
 }
 
 const REGIONAL_BASELINES: Record<string, RegionalBaseline> = {
+  IN: {
+    countryCode: "IN",
+    regionLabel: "India (Avg)",
+    currency: "INR",
+    basePetrolPerLiter: INDIA_DEFAULT_RATE.petrolPerLiter,
+    baseDieselPerLiter: INDIA_DEFAULT_RATE.dieselPerLiter,
+    baseCngPerUnit: INDIA_DEFAULT_RATE.cngPerKg,
+  },
   US: {
     countryCode: "US",
     regionLabel: "United States",
     currency: "USD",
-    basePetrolPerLiter: 0.89, // ~$3.37/gal
-  },
-  CA: {
-    countryCode: "CA",
-    regionLabel: "Canada",
-    currency: "CAD",
-    basePetrolPerLiter: 1.56,
-  },
-  IN: {
-    countryCode: "IN",
-    regionLabel: "India",
-    currency: "INR",
-    basePetrolPerLiter: 96.5,
-  },
-  GB: {
-    countryCode: "GB",
-    regionLabel: "United Kingdom",
-    currency: "GBP",
-    basePetrolPerLiter: 1.41,
-  },
-  DE: {
-    countryCode: "DE",
-    regionLabel: "Germany",
-    currency: "EUR",
-    basePetrolPerLiter: 1.74,
-  },
-  FR: {
-    countryCode: "FR",
-    regionLabel: "France",
-    currency: "EUR",
-    basePetrolPerLiter: 1.78,
-  },
-  AU: {
-    countryCode: "AU",
-    regionLabel: "Australia",
-    currency: "AUD",
-    basePetrolPerLiter: 1.88,
+    basePetrolPerLiter: 0.89,
+    baseDieselPerLiter: 0.96,
+    baseCngPerUnit: 0.72,
   },
   AE: {
     countryCode: "AE",
     regionLabel: "United Arab Emirates",
     currency: "AED",
     basePetrolPerLiter: 2.74,
+    baseDieselPerLiter: 2.86,
+    baseCngPerUnit: 2.1,
   },
   SG: {
     countryCode: "SG",
     regionLabel: "Singapore",
     currency: "SGD",
     basePetrolPerLiter: 2.79,
+    baseDieselPerLiter: 2.55,
+    baseCngPerUnit: 2.0,
   },
-  JP: {
-    countryCode: "JP",
-    regionLabel: "Japan",
-    currency: "JPY",
-    basePetrolPerLiter: 175,
+  GB: {
+    countryCode: "GB",
+    regionLabel: "United Kingdom",
+    currency: "GBP",
+    basePetrolPerLiter: 1.41,
+    baseDieselPerLiter: 1.47,
+    baseCngPerUnit: 1.15,
   },
 };
 
-const DEFAULT_BASELINE: RegionalBaseline = REGIONAL_BASELINES.US!;
+const DEFAULT_BASELINE: RegionalBaseline = REGIONAL_BASELINES.IN!;
+
+function resolveVariantPriceFromRates(
+  variant: FuelVariantId,
+  petrolBase: number,
+  dieselBase: number,
+  cngBase: number
+): number {
+  const meta = getFuelVariantMeta(variant);
+  if (meta.id === "diesel_normal") return dieselBase;
+  if (meta.id === "diesel_premium") return dieselBase * 1.038;
+  if (meta.id === "cng") return cngBase;
+  return petrolBase * meta.relativePriceFactor;
+}
 
 /**
- * Resolves an estimated or cached local benchmark price for a fuel variant.
- * Allows external live API overrides while guaranteeing offline / zero-key resilience.
+ * Resolves a local benchmark price for a fuel variant.
+ * Uses Indian city-level pump rates when in India, or regional baseline fallback.
  */
 export function resolveLocalFuelPriceQuote(params: {
   variant: FuelVariantId;
@@ -194,14 +241,33 @@ export function resolveLocalFuelPriceQuote(params: {
   source?: LocalFuelPriceQuote["source"];
   now?: Date;
 }): LocalFuelPriceQuote {
-  const code = (params.countryCode ?? "US").toUpperCase();
+  const code = (params.countryCode ?? "IN").toUpperCase();
   const baseline = REGIONAL_BASELINES[code] ?? DEFAULT_BASELINE;
-  const meta = getFuelVariantMeta(params.variant);
+
+  let petrolBase = baseline.basePetrolPerLiter;
+  let dieselBase = baseline.baseDieselPerLiter;
+  let cngBase = baseline.baseCngPerUnit;
+  let resolvedLabel = params.regionLabel?.trim() || baseline.regionLabel;
+
+  if (code === "IN") {
+    const cityMatch = matchIndianCityRate(params.regionLabel);
+    if (cityMatch) {
+      petrolBase = cityMatch.petrolPerLiter;
+      dieselBase = cityMatch.dieselPerLiter;
+      cngBase = cityMatch.cngPerKg;
+      resolvedLabel = `${cityMatch.city}, IN`;
+    }
+  }
 
   const pricePerLiter =
     params.livePricePerLiter && params.livePricePerLiter > 0
       ? params.livePricePerLiter
-      : baseline.basePetrolPerLiter * meta.relativePriceFactor;
+      : resolveVariantPriceFromRates(
+          params.variant,
+          petrolBase,
+          dieselBase,
+          cngBase
+        );
 
   const pricePerGallon = pricePerLiter * LITERS_PER_GALLON;
   const pricePerDisplayUnit = convertPricePerLiter(
@@ -211,21 +277,23 @@ export function resolveLocalFuelPriceQuote(params: {
 
   return {
     variant: params.variant,
-    pricePerLiter: Number(pricePerLiter.toFixed(3)),
-    pricePerGallon: Number(pricePerGallon.toFixed(3)),
-    pricePerDisplayUnit: Number(pricePerDisplayUnit.toFixed(3)),
+    pricePerLiter: Number(pricePerLiter.toFixed(2)),
+    pricePerGallon: Number(pricePerGallon.toFixed(2)),
+    pricePerDisplayUnit: Number(pricePerDisplayUnit.toFixed(2)),
     currency: params.targetCurrency ?? baseline.currency,
-    regionLabel: params.regionLabel?.trim() || baseline.regionLabel,
+    regionLabel: resolvedLabel,
     countryCode: baseline.countryCode,
-    source: params.source ?? (params.livePricePerLiter ? "live-api" : "regional-index"),
+    source:
+      params.source ??
+      (params.livePricePerLiter ? "live-api" : "regional-index"),
     confidence: params.livePricePerLiter ? "high" : "estimated",
     updatedAt: (params.now ?? new Date()).toISOString(),
   };
 }
 
 /**
- * Fetches live US national/regional retail gasoline/diesel benchmarks from US EIA
- * public open data or falls back cleanly to regional baseline index.
+ * Fetches local fuel price benchmarks, preferring recent local station logs
+ * (community-cache) and falling back cleanly to Indian city rates.
  */
 export async function fetchLocationFuelPrice(params: {
   variant: FuelVariantId;
@@ -236,9 +304,8 @@ export async function fetchLocationFuelPrice(params: {
   communityAveragePerLiter?: number | null;
   fetchImpl?: typeof fetch;
 }): Promise<LocalFuelPriceQuote> {
-  const code = (params.countryCode ?? "US").toUpperCase();
+  const code = (params.countryCode ?? "IN").toUpperCase();
 
-  // If we have a recent community/user local station price in the same area, prefer it as community-cache
   if (
     params.communityAveragePerLiter &&
     params.communityAveragePerLiter > 0
@@ -252,57 +319,6 @@ export async function fetchLocationFuelPrice(params: {
       livePricePerLiter: params.communityAveragePerLiter,
       source: "community-cache",
     });
-  }
-
-  // Optional open benchmark check for US via EIA open demo or fallback cleanly
-  const fetcher = params.fetchImpl ?? globalThis.fetch;
-  if (code === "US" && typeof fetcher === "function") {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 2500);
-      const res = await fetcher(
-        "https://api.eia.gov/v2/petroleum/pri/gnd/data/?api_key=DEMO_KEY&frequency=weekly&data[0]=value&facets[area][]=NUS&sort[0][column]=period&sort[0][direction]=desc&length=6",
-        { signal: controller.signal }
-      );
-      clearTimeout(timeout);
-
-      if (res.ok) {
-        const json = (await res.json()) as {
-          response?: { data?: Array<{ product?: string; value?: number }> };
-        };
-        const rows = json?.response?.data ?? [];
-        const targetProduct =
-          params.variant === "diesel"
-            ? "EPD2D"
-            : params.variant === "premium_91" || params.variant === "premium_93"
-              ? "EPMR"
-              : "EPM0";
-        const matched = rows.find(
-          (r) =>
-            r.product === targetProduct &&
-            typeof r.value === "number" &&
-            r.value > 0
-        );
-        if (matched?.value) {
-          const basePerLiter = matched.value / LITERS_PER_GALLON;
-          const multiplier =
-            params.variant === "premium_91" || params.variant === "premium_93"
-              ? 1.18
-              : 1.0;
-          return resolveLocalFuelPriceQuote({
-            variant: params.variant,
-            countryCode: code,
-            regionLabel: params.regionLabel ?? "United States",
-            volumeUnit: params.volumeUnit,
-            targetCurrency: params.targetCurrency ?? "USD",
-            livePricePerLiter: basePerLiter * multiplier,
-            source: "live-api",
-          });
-        }
-      }
-    } catch {
-      // Network offline or rate-limited; fall back smoothly to regional index
-    }
   }
 
   return resolveLocalFuelPriceQuote({

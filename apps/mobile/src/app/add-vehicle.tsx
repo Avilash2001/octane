@@ -20,7 +20,7 @@ import { OctaneButton, OctaneCard } from "@/components/ui-primitives";
 import { useOctaneStore } from "@/state/octane-store";
 import { radius, spacing, typography, useOctaneColors } from "@/theme";
 
-const CURRENCIES = ["USD", "INR", "EUR", "GBP", "CAD", "AUD", "AED", "JPY"];
+const CURRENCIES = ["INR", "USD", "AED", "SGD", "EUR", "GBP"];
 const ACCENT_SWATCHES = ["#F59E0B", "#10B981", "#38BDF8", "#A78BFA", "#FB7185"];
 
 export default function AddVehicleScreen() {
@@ -31,9 +31,9 @@ export default function AddVehicleScreen() {
   const [makeModel, setMakeModel] = useState("");
   const [yearStr, setYearStr] = useState("");
   const [unitPreset, setUnitPreset] = useState<"metric" | "imperial">("metric");
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("INR");
   const [defaultFuelVariant, setDefaultFuelVariant] =
-    useState<FuelVariantId>("regular_87");
+    useState<FuelVariantId>("petrol_normal");
   const [accentColor, setAccentColor] = useState(ACCENT_SWATCHES[0]!);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -93,7 +93,7 @@ export default function AddVehicleScreen() {
             <TextInput
               value={name}
               onChangeText={setName}
-              placeholder="e.g. Daily Sedan, Trail Bike, Family SUV"
+              placeholder="e.g. Daily Creta, Himalayan 450, City Sedan"
               placeholderTextColor={colors.textMuted}
               autoFocus
               style={{
@@ -117,7 +117,7 @@ export default function AddVehicleScreen() {
               <TextInput
                 value={makeModel}
                 onChangeText={setMakeModel}
-                placeholder="Honda Civic"
+                placeholder="Hyundai Creta / Tata Nexon"
                 placeholderTextColor={colors.textMuted}
                 style={{
                   minHeight: 46,

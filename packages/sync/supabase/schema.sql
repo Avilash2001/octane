@@ -10,7 +10,7 @@ create table if not exists public.vehicles (
   license_plate text,
   distance_unit text not null check (distance_unit in ('km', 'mi')),
   volume_unit text not null check (volume_unit in ('L', 'gal')),
-  currency text not null default 'USD',
+  currency text not null default 'INR',
   default_fuel_variant text not null,
   tank_capacity numeric,
   accent_color text not null default '#F59E0B',

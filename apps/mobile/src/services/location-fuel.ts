@@ -32,8 +32,8 @@ export async function detectDeviceLocation(
 
     if (status !== "granted") {
       return {
-        countryCode: "US",
-        regionLabel: "United States (Est.)",
+        countryCode: "IN",
+        regionLabel: "Bengaluru, IN",
         permissionStatus: status === "denied" ? "denied" : "unasked",
       };
     }
@@ -48,9 +48,9 @@ export async function detectDeviceLocation(
     });
 
     const first = places[0];
-    const countryCode = (first?.isoCountryCode ?? "US").toUpperCase();
+    const countryCode = (first?.isoCountryCode ?? "IN").toUpperCase();
     const city = first?.city || first?.subregion || first?.region;
-    const regionLabel = city ? `${city}, ${countryCode}` : countryCode;
+    const regionLabel = city ? `${city}, ${countryCode}` : `${countryCode}`;
 
     return {
       countryCode,
@@ -61,8 +61,8 @@ export async function detectDeviceLocation(
     };
   } catch {
     return {
-      countryCode: "US",
-      regionLabel: "Local Area (Est.)",
+      countryCode: "IN",
+      regionLabel: "Bengaluru, IN",
       permissionStatus: "unasked",
     };
   }
@@ -103,7 +103,14 @@ export async function fetchQuotesForAllVariants(params: {
   fillUps: FillUp[];
   volumeUnitResolver: (vehicleId: string) => VolumeUnit;
 }): Promise<Record<FuelVariantId, LocalFuelPriceQuote>> {
-  const { location, volumeUnit, currency, selectedVariant, fillUps, volumeUnitResolver } = params;
+  const {
+    location,
+    volumeUnit,
+    currency,
+    selectedVariant,
+    fillUps,
+    volumeUnitResolver,
+  } = params;
 
   const selectedCommunity = computeCommunityAvgPerLiter(
     fillUps,
@@ -145,5 +152,8 @@ export async function fetchQuotesForAllVariants(params: {
     })
   );
 
-  return Object.fromEntries(entries) as Record<FuelVariantId, LocalFuelPriceQuote>;
+  return Object.fromEntries(entries) as Record<
+    FuelVariantId,
+    LocalFuelPriceQuote
+  >;
 }

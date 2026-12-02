@@ -1,5 +1,6 @@
 import {
   FUEL_VARIANTS,
+  INDIAN_CITY_FUEL_RATES,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
@@ -33,6 +34,7 @@ export default function AnalyticsScreen() {
     isRefreshingPrices,
     selectVehicle,
     refreshLocalPrices,
+    selectIndianCity,
   } = useOctaneStore();
 
   const econUnit = activeVehicle
@@ -320,10 +322,52 @@ export default function AnalyticsScreen() {
             >
               <MapPin size={15} color={colors.emerald} />
               <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Current regional reference prices per{" "}
-                {activeVehicle?.volumeUnit ?? "L"} across fuel grades:
+                Indian pump rates per {activeVehicle?.volumeUnit ?? "L"} (or kg
+                for CNG) in {location.regionLabel}:
               </Text>
             </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.xs }}
+            >
+              {INDIAN_CITY_FUEL_RATES.map((c) => {
+                const active = location.regionLabel
+                  .toLowerCase()
+                  .includes(c.city.toLowerCase());
+                return (
+                  <Pressable
+                    key={c.city}
+                    onPress={() => void selectIndianCity(c.city)}
+                    style={{
+                      minHeight: 36,
+                      paddingHorizontal: spacing.md,
+                      paddingVertical: spacing.xs,
+                      borderRadius: radius.full,
+                      backgroundColor: active
+                        ? colors.emeraldSoft
+                        : colors.surfaceMuted,
+                      borderWidth: 1,
+                      borderColor: active ? colors.emerald : colors.border,
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={[
+                        typography.caption,
+                        {
+                          color: active ? colors.emerald : colors.textSecondary,
+                          fontWeight: active ? "700" : "500",
+                        },
+                      ]}
+                    >
+                      {c.city}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
             <View style={{ gap: spacing.sm }}>
               {FUEL_VARIANTS.map((meta) => {

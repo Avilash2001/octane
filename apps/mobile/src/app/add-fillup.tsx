@@ -50,7 +50,7 @@ export default function AddFillUpScreen() {
   const [totalCostStr, setTotalCostStr] = useState("");
   const [odometerStr, setOdometerStr] = useState("");
   const [fuelVariant, setFuelVariant] = useState<FuelVariantId>(
-    selectedVehicle?.defaultFuelVariant ?? "regular_87"
+    selectedVehicle?.defaultFuelVariant ?? "petrol_normal"
   );
   const [stationName, setStationName] = useState("");
   const [notes, setNotes] = useState("");
@@ -210,7 +210,7 @@ export default function AddFillUpScreen() {
               <TextInput
                 value={fuelAmountStr}
                 onChangeText={setFuelAmountStr}
-                placeholder="36.5"
+                placeholder="35.0"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
                 autoFocus
@@ -229,12 +229,12 @@ export default function AddFillUpScreen() {
 
             <View style={{ flex: 1, gap: spacing.xs }}>
               <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Cost ({selectedVehicle?.currency ?? "USD"})
+                Cost ({selectedVehicle?.currency ?? "INR"})
               </Text>
               <TextInput
                 value={totalCostStr}
                 onChangeText={setTotalCostStr}
-                placeholder="34.20"
+                placeholder="3598"
                 placeholderTextColor={colors.textMuted}
                 keyboardType="decimal-pad"
                 style={{
@@ -555,7 +555,7 @@ export default function AddFillUpScreen() {
           <TextInput
             value={stationName}
             onChangeText={setStationName}
-            placeholder="Station name (optional, e.g. Shell / Costco)"
+            placeholder="Pump name (optional, e.g. IndianOil / Shell / BPCL)"
             placeholderTextColor={colors.textMuted}
             style={{
               minHeight: 46,
