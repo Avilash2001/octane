@@ -1,5 +1,5 @@
 -- Octane Supabase Cloud Sync Schema
--- Run in your Supabase project SQL editor to enable optional multi-device sync.
+-- Applied to project vytirfithszetpbdkuhx (ap-south-1)
 
 create table if not exists public.vehicles (
   id uuid primary key,
@@ -24,11 +24,30 @@ create index if not exists vehicles_user_updated_idx
 
 alter table public.vehicles enable row level security;
 
-create policy "Users manage own vehicles"
+create policy "Authenticated users select own vehicles"
   on public.vehicles
-  for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Authenticated users insert own vehicles"
+  on public.vehicles
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Authenticated users update own vehicles"
+  on public.vehicles
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create policy "Authenticated users delete own vehicles"
+  on public.vehicles
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
 create table if not exists public.fill_ups (
   id uuid primary key,
@@ -59,8 +78,27 @@ create index if not exists fill_ups_vehicle_odometer_idx
 
 alter table public.fill_ups enable row level security;
 
-create policy "Users manage own fill_ups"
+create policy "Authenticated users select own fill_ups"
   on public.fill_ups
-  for all
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create policy "Authenticated users insert own fill_ups"
+  on public.fill_ups
+  for insert
+  to authenticated
+  with check ((select auth.uid()) = user_id);
+
+create policy "Authenticated users update own fill_ups"
+  on public.fill_ups
+  for update
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+
+create policy "Authenticated users delete own fill_ups"
+  on public.fill_ups
+  for delete
+  to authenticated
+  using ((select auth.uid()) = user_id);
