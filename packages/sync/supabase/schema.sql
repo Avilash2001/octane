@@ -1,0 +1,66 @@
+-- Octane Supabase Cloud Sync Schema
+-- Run in your Supabase project SQL editor to enable optional multi-device sync.
+
+create table if not exists public.vehicles (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  name text not null,
+  make_model text,
+  year integer,
+  license_plate text,
+  distance_unit text not null check (distance_unit in ('km', 'mi')),
+  volume_unit text not null check (volume_unit in ('L', 'gal')),
+  currency text not null default 'USD',
+  default_fuel_variant text not null,
+  tank_capacity numeric,
+  accent_color text not null default '#F59E0B',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+create index if not exists vehicles_user_updated_idx
+  on public.vehicles (user_id, updated_at desc);
+
+alter table public.vehicles enable row level security;
+
+create policy "Users manage own vehicles"
+  on public.vehicles
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+create table if not exists public.fill_ups (
+  id uuid primary key,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  vehicle_id uuid not null references public.vehicles (id) on delete cascade,
+  fuel_amount numeric not null check (fuel_amount > 0),
+  total_cost numeric not null check (total_cost >= 0),
+  odometer numeric not null check (odometer >= 0),
+  fuel_variant text not null,
+  logged_at timestamptz not null,
+  station_name text,
+  location_label text,
+  country_code text,
+  latitude double precision,
+  longitude double precision,
+  local_benchmark_price numeric,
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  deleted_at timestamptz
+);
+
+create index if not exists fill_ups_user_updated_idx
+  on public.fill_ups (user_id, updated_at desc);
+
+create index if not exists fill_ups_vehicle_odometer_idx
+  on public.fill_ups (vehicle_id, odometer asc);
+
+alter table public.fill_ups enable row level security;
+
+create policy "Users manage own fill_ups"
+  on public.fill_ups
+  for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);

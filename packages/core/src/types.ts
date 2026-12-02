@@ -1,0 +1,175 @@
+export type FuelVariantId =
+  | "regular_87"
+  | "midgrade_89"
+  | "premium_91"
+  | "premium_93"
+  | "ron_95"
+  | "ron_98"
+  | "diesel"
+  | "e10"
+  | "e85"
+  | "cng";
+
+export type VolumeUnit = "L" | "gal";
+export type DistanceUnit = "km" | "mi";
+
+export interface FuelVariantMeta {
+  id: FuelVariantId;
+  label: string;
+  shortLabel: string;
+  gradeTag: string;
+  category: "petrol" | "diesel" | "ethanol" | "gas";
+  /** Relative price multiplier vs standard unleaded petrol baseline in a region. */
+  relativePriceFactor: number;
+  accentColor: string;
+}
+
+export interface Vehicle {
+  id: string;
+  name: string;
+  makeModel?: string;
+  year?: number;
+  licensePlate?: string;
+  distanceUnit: DistanceUnit;
+  volumeUnit: VolumeUnit;
+  currency: string;
+  defaultFuelVariant: FuelVariantId;
+  tankCapacity?: number;
+  accentColor: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface FillUp {
+  id: string;
+  vehicleId: string;
+  fuelAmount: number;
+  totalCost: number;
+  odometer: number;
+  fuelVariant: FuelVariantId;
+  /** Automatic timestamp captured at addition (or user-adjusted ISO timestamp). */
+  loggedAt: string;
+  stationName?: string;
+  locationLabel?: string;
+  countryCode?: string;
+  latitude?: number;
+  longitude?: number;
+  /** Market unit price (in vehicle's volume unit & currency) captured at fill-up time. */
+  localBenchmarkPrice?: number;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt?: string | null;
+}
+
+export interface IntervalMetric {
+  fillUpId: string;
+  previousFillUpId: string;
+  loggedAt: string;
+  previousLoggedAt: string;
+  elapsedMs: number;
+  elapsedHours: number;
+  elapsedDays: number;
+  distanceDelta: number;
+  fuelAmount: number;
+  totalCost: number;
+  pricePerUnit: number;
+  /** Primary display economy: km/L (metric) or MPG (imperial). */
+  fuelEconomy: number | null;
+  lPer100Km: number | null;
+  kmPerLiter: number | null;
+  mpg: number | null;
+  costPerDistance: number | null;
+  costPerDay: number | null;
+  fuelPerDay: number | null;
+  localBenchmarkPrice?: number;
+  /** Negative means user paid less than local benchmark; positive means more. */
+  priceDeltaVsLocal?: number;
+}
+
+export interface MonthlySpendPoint {
+  monthKey: string; // YYYY-MM
+  label: string;
+  totalSpent: number;
+  totalFuel: number;
+  fillCount: number;
+  avgPricePerUnit: number;
+}
+
+export interface FuelVariantSummary {
+  variant: FuelVariantId;
+  label: string;
+  fillCount: number;
+  totalFuel: number;
+  totalSpent: number;
+  avgPricePerUnit: number;
+  avgEconomy: number | null;
+}
+
+export interface LocalPriceInsight {
+  fillsWithBenchmark: number;
+  avgUserPricePerUnit: number;
+  avgLocalPricePerUnit: number;
+  netSavings: number; // positive = saved money vs local benchmark
+  percentDiff: number;
+}
+
+export interface VehicleAnalytics {
+  vehicleId: string;
+  fillUpCount: number;
+  totalFuelAdded: number;
+  totalSpent: number;
+  totalDistanceTracked: number;
+  averagePricePerUnit: number | null;
+  latestPricePerUnit: number | null;
+  averageFuelEconomy: number | null;
+  recentFuelEconomy: number | null;
+  economyTrendPct: number | null;
+  bestFuelEconomy: number | null;
+  averageCostPerDistance: number | null;
+  averageCostPerDay: number | null;
+  averageDaysBetweenFills: number | null;
+  averageSpendPerFill: number | null;
+  latestFillUp: FillUp | null;
+  /** Time elapsed since the most recent refueling entry. */
+  timeSinceLastFillMs: number | null;
+  intervals: IntervalMetric[];
+  spendByMonth: MonthlySpendPoint[];
+  variantBreakdown: FuelVariantSummary[];
+  localPriceInsight: LocalPriceInsight | null;
+}
+
+export interface InsightCard {
+  id: string;
+  title: string;
+  metric: string;
+  detail: string;
+  tone: "positive" | "warning" | "neutral";
+  category: "efficiency" | "pricing" | "cadence" | "fleet";
+}
+
+export interface FleetAnalytics {
+  totalVehicles: number;
+  totalFillUps: number;
+  totalSpent: number;
+  totalFuelAdded: number;
+  totalDistanceTracked: number;
+  activeMonthSpend: number;
+  previousMonthSpend: number;
+  monthSpendChangePct: number | null;
+  insights: InsightCard[];
+}
+
+export interface LocalFuelPriceQuote {
+  variant: FuelVariantId;
+  pricePerLiter: number;
+  pricePerGallon: number;
+  pricePerDisplayUnit: number;
+  currency: string;
+  regionLabel: string;
+  countryCode: string;
+  source: "live-api" | "regional-index" | "community-cache";
+  confidence: "high" | "estimated";
+  updatedAt: string;
+}

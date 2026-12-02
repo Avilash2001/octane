@@ -1,0 +1,16 @@
+{
+  "name": "octane-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Octane — Sleek local-first multi-vehicle fuel tracking, efficiency analytics, and regional pump price insights.",
+  "scripts": {
+    "mobile": "pnpm --filter @octane/mobile start",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

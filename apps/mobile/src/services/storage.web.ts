@@ -1,0 +1,59 @@
+import type { FillUp, Vehicle } from "@octane/core";
+
+export { buildSampleGarage, createUuid } from "./storage-shared";
+
+const WEB_VEHICLES_KEY = "octane.vehicles.v1";
+const WEB_FILLUPS_KEY = "octane.fillups.v1";
+const WEB_META_KEY = "octane.meta.v1";
+
+function readWebJson<T>(key: string, fallback: T): T {
+  try {
+    const raw = globalThis.localStorage?.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeWebJson<T>(key: string, value: T): void {
+  try {
+    globalThis.localStorage?.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors on web
+  }
+}
+
+export async function loadAllVehicles(): Promise<Vehicle[]> {
+  return readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
+}
+
+export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
+  const items = readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
+  const idx = items.findIndex((x) => x.id === vehicle.id);
+  if (idx >= 0) items[idx] = vehicle;
+  else items.push(vehicle);
+  writeWebJson(WEB_VEHICLES_KEY, items);
+}
+
+export async function loadAllFillUps(): Promise<FillUp[]> {
+  return readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
+}
+
+export async function upsertFillUp(fillUp: FillUp): Promise<void> {
+  const items = readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
+  const idx = items.findIndex((x) => x.id === fillUp.id);
+  if (idx >= 0) items[idx] = fillUp;
+  else items.push(fillUp);
+  writeWebJson(WEB_FILLUPS_KEY, items);
+}
+
+export async function getMetaValue(key: string): Promise<string | null> {
+  const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
+  return meta[key] ?? null;
+}
+
+export async function setMetaValue(key: string, value: string): Promise<void> {
+  const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
+  meta[key] = value;
+  writeWebJson(WEB_META_KEY, meta);
+}
