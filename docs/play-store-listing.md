@@ -60,7 +60,7 @@ PRIVATE BY DEFAULT, OPTIONAL CLOUD SYNC
 ## 4. Data Safety Form Answers
 - **Does your app collect or share any of the required user data types?** `Yes` (optional email if user enables Cloud Sync, and optional approximate location for local fuel price lookup).
 - **Is all of the user data collected by your app encrypted in transit?** `Yes` (HTTPS / TLS to Supabase).
-- **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://github.com/Avilash2001/octane/issues`
+- **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://avilash2001.github.io/octane/delete-account.html`
 - **Data types:**
   1. **Location → Approximate location:** `Collected` (Optional), `Not shared`, Purpose: `App functionality` (city-level fuel price comparison).
   2. **Personal info → Email address:** `Collected` (Optional — only if user creates a Cloud Sync account), `Not shared`, Purpose: `App functionality, Account management`.
