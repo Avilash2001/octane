@@ -1,0 +1,227 @@
+/// <reference types="node" />
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  computeVehicleAnalytics,
+  formatCurrency,
+  type FillUp,
+  type LocalFuelPriceQuote,
+  type Vehicle,
+} from "@octane/core";
+import {
+  buildFillUpLedger,
+  buildTelemetryStrip,
+  buildVehiclePasses,
+  resolvePassIndex,
+} from "../view-models/overview-view-model.ts";
+
+const NOW = new Date("2026-01-23T10:00:00.000Z");
+
+const CRETA: Vehicle = {
+  id: "veh-1",
+  name: "Daily Creta",
+  makeModel: "Hyundai Creta",
+  year: 2024,
+  distanceUnit: "km",
+  volumeUnit: "L",
+  currency: "INR",
+  defaultFuelVariant: "petrol_normal",
+  accentColor: "#F59E0B",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const HIMALAYAN: Vehicle = {
+  ...CRETA,
+  id: "veh-2",
+  name: "Himalayan 450",
+  makeModel: "Royal Enfield",
+  defaultFuelVariant: "petrol_xp95",
+  accentColor: "#10B981",
+};
+
+function fill(partial: Partial<FillUp> & Pick<FillUp, "id">): FillUp {
+  return {
+    vehicleId: "veh-1",
+    fuelAmount: 35,
+    totalCost: 3600,
+    odometer: 18000,
+    fuelVariant: "petrol_normal",
+    loggedAt: "2026-01-10T10:00:00.000Z",
+    createdAt: "2026-01-10T10:00:00.000Z",
+    updatedAt: "2026-01-10T10:00:00.000Z",
+    ...partial,
+  };
+}
+
+const FILL_UPS: FillUp[] = [
+  fill({ id: "fill-1" }),
+  fill({
+    id: "fill-2",
+    fuelAmount: 40,
+    totalCost: 4000,
+    odometer: 18520,
+    loggedAt: "2026-01-20T10:00:00.000Z",
+  }),
+  fill({
+    id: "fill-3",
+    vehicleId: "veh-2",
+    fuelAmount: 12,
+    totalCost: 1320,
+    odometer: 4200,
+    fuelVariant: "petrol_xp95",
+    loggedAt: "2026-01-22T10:00:00.000Z",
+  }),
+  fill({
+    id: "fill-deleted",
+    odometer: 18900,
+    loggedAt: "2026-01-21T10:00:00.000Z",
+    deletedAt: "2026-01-21T11:00:00.000Z",
+  }),
+];
+
+const LIVE_FILL_UPS = FILL_UPS.filter((f) => !f.deletedAt);
+
+const ANALYTICS = {
+  [CRETA.id]: computeVehicleAnalytics(CRETA, LIVE_FILL_UPS, NOW),
+  [HIMALAYAN.id]: computeVehicleAnalytics(HIMALAYAN, LIVE_FILL_UPS, NOW),
+};
+
+describe("buildVehiclePasses", () => {
+  const passes = buildVehiclePasses([CRETA, HIMALAYAN], ANALYTICS, CRETA.id);
+
+  it("builds one metallic Vehicle Pass per Vehicle in garage order", () => {
+    assert.deepEqual(
+      passes.map((p) => p.vehicleId),
+      ["veh-1", "veh-2"]
+    );
+    assert.equal(passes[0]!.name, "Daily Creta");
+    assert.equal(passes[0]!.finish.id, "obsidian-brass");
+    assert.equal(passes[1]!.finish.id, "racing-emerald");
+  });
+
+  it("marks only the active Vehicle", () => {
+    assert.deepEqual(
+      passes.map((p) => p.isActive),
+      [true, false]
+    );
+  });
+
+  it("shows the Fuel Variant badge, average economy, elapsed time and latest odometer", () => {
+    const creta = passes[0]!;
+    assert.equal(creta.fuelVariantLabel, "Petrol");
+    // 520 km over 40 L for the single Interval.
+    assert.equal(creta.economyValue, "13.0");
+    assert.equal(creta.economyUnit, "km/L");
+    assert.equal(creta.elapsedLabel, "3d ago");
+    assert.equal(creta.odometerLabel, "18,520 km");
+    assert.equal(creta.fillUpCountLabel, "2 Fill-Ups");
+  });
+
+  it("falls back to placeholders for a Vehicle with a single Fill-Up and no Interval", () => {
+    const bike = passes[1]!;
+    assert.equal(bike.fuelVariantLabel, "XP95 / Speed");
+    assert.equal(bike.economyValue, "--");
+    assert.equal(bike.fillUpCountLabel, "1 Fill-Up");
+  });
+
+  it("handles a Vehicle without any Fill-Ups", () => {
+    const [empty] = buildVehiclePasses([CRETA], {}, null);
+    assert.equal(empty!.economyValue, "--");
+    assert.equal(empty!.elapsedLabel, null);
+    assert.equal(empty!.odometerLabel, null);
+    assert.equal(empty!.fillUpCountLabel, "No Fill-Ups yet");
+    assert.equal(empty!.isActive, false);
+  });
+});
+
+describe("buildTelemetryStrip", () => {
+  const quote: LocalFuelPriceQuote = {
+    variant: "petrol_normal",
+    pricePerLiter: 102.92,
+    pricePerGallon: 389.6,
+    pricePerDisplayUnit: 102.92,
+    currency: "INR",
+    regionLabel: "Bengaluru, IN",
+    countryCode: "IN",
+    source: "regional-index",
+    confidence: "estimated",
+    updatedAt: "2026-01-23T00:00:00.000Z",
+  };
+
+  it("lists Total Spent, Local Benchmark Price and Cost / Distance", () => {
+    const strip = buildTelemetryStrip(CRETA, ANALYTICS[CRETA.id]!, quote);
+    assert.deepEqual(
+      strip.map((cell) => cell.label),
+      ["Total Spent", "Local Benchmark Price", "Cost / km"]
+    );
+    assert.equal(strip[0]!.value, formatCurrency(7600, "INR", 0));
+    assert.equal(strip[1]!.value, `${formatCurrency(102.92, "INR")}/L`);
+    // 4000 spent over 520 km.
+    assert.equal(strip[2]!.value, formatCurrency(4000 / 520, "INR", 2));
+  });
+
+  it("shows placeholders when no Local Benchmark Price or Interval exists", () => {
+    const strip = buildTelemetryStrip(
+      HIMALAYAN,
+      ANALYTICS[HIMALAYAN.id]!,
+      undefined
+    );
+    assert.equal(strip[1]!.value, "--");
+    assert.equal(strip[2]!.value, "--");
+  });
+});
+
+describe("buildFillUpLedger", () => {
+  const rows = buildFillUpLedger(CRETA, FILL_UPS, ANALYTICS[CRETA.id]!);
+
+  it("lists only the Vehicle's live Fill-Ups, newest first", () => {
+    assert.deepEqual(
+      rows.map((r) => r.id),
+      ["fill-2", "fill-1"]
+    );
+  });
+
+  it("shows Fuel Variant, volume, Pump Unit Price, odometer and Interval economy", () => {
+    const latest = rows[0]!;
+    assert.equal(latest.fuelVariantLabel, "Petrol");
+    assert.match(latest.fuelVariantColor, /^#/);
+    assert.equal(latest.volumeLabel, "40.0 L");
+    assert.equal(latest.pumpUnitPriceLabel, `${formatCurrency(100, "INR")}/L`);
+    assert.equal(latest.odometerLabel, "18,520 km");
+    assert.equal(latest.totalCostLabel, formatCurrency(4000, "INR"));
+    assert.equal(latest.intervalEconomyLabel, "13.0 km/L");
+    assert.equal(latest.dateLabel, "2026-01-20");
+  });
+
+  it("omits Interval economy for the first Fill-Up", () => {
+    assert.equal(rows[1]!.intervalEconomyLabel, null);
+  });
+
+  it("guards the Pump Unit Price against a zero volume", () => {
+    const [row] = buildFillUpLedger(
+      CRETA,
+      [fill({ id: "zero", fuelAmount: 0 })],
+      null
+    );
+    assert.equal(row!.pumpUnitPriceLabel, "--");
+  });
+});
+
+describe("resolvePassIndex", () => {
+  it("snaps a horizontal offset to the nearest Vehicle Pass", () => {
+    assert.equal(resolvePassIndex(0, 432, 3), 0);
+    assert.equal(resolvePassIndex(420, 432, 3), 1);
+    assert.equal(resolvePassIndex(870, 432, 3), 2);
+  });
+
+  it("clamps offsets past the last pass (Add Vehicle stub) and negative bounce", () => {
+    assert.equal(resolvePassIndex(5000, 432, 3), 2);
+    assert.equal(resolvePassIndex(-60, 432, 3), 0);
+  });
+
+  it("returns -1 for an empty garage or invalid interval", () => {
+    assert.equal(resolvePassIndex(0, 432, 0), -1);
+    assert.equal(resolvePassIndex(100, 0, 2), -1);
+  });
+});
