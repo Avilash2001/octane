@@ -200,7 +200,8 @@ describe("buildFillUpLedger", () => {
     assert.equal(latest.volumeLabel, "40.0 L");
     assert.equal(latest.pumpUnitPriceLabel, `${formatCurrency(100, "INR")}/L`);
     assert.equal(latest.odometerLabel, "18,520 km");
-    assert.equal(latest.totalCostLabel, formatCurrency(4000, "INR"));
+    // Whole-amount receipts drop the ".00".
+    assert.equal(latest.totalCostLabel, formatCurrency(4000, "INR", 0));
     assert.equal(latest.intervalEconomyLabel, "13.0 km/L");
     // Local calendar day of loggedAt (not the UTC slice).
     const logged = new Date("2026-01-20T10:00:00.000Z");
@@ -231,6 +232,17 @@ describe("buildFillUpLedger", () => {
       null
     );
     assert.equal(row!.dateLabel, "2026-01-20");
+    assert.equal(row!.dayOfMonthLabel, "20");
+    assert.equal(row!.monthLabel, "Jan");
+  });
+
+  it("keeps paise on a receipt that is not a whole amount", () => {
+    const [row] = buildFillUpLedger(
+      CRETA,
+      [fill({ id: "paise", totalCost: 3612.5 })],
+      null
+    );
+    assert.equal(row!.totalCostLabel, formatCurrency(3612.5, "INR"));
   });
 });
 

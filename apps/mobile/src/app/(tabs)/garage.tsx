@@ -5,7 +5,7 @@ import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmptyVault, VaultPassList } from "@/components/garage/collector-vault";
 import { NeoPopButton } from "@/components/neo-pop-button";
-import { TopStatusPills } from "@/components/top-status-pills";
+import { TabHeader } from "@/components/tab-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, typography } from "@/theme";
 import { buildVehiclePasses } from "@/view-models/overview-view-model";
@@ -79,34 +79,18 @@ export default function GarageScreen() {
           gap: 24,
         }}
       >
-        <View style={{ paddingHorizontal: GUTTER, gap: 6 }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: 12,
-            }}
-          >
-            <Text
-              accessibilityRole="header"
-              style={[
-                typography.editorialHeadline,
-                { fontSize: 32, lineHeight: 38, color: obsidian.ivory },
-              ]}
-            >
-              Garage
-            </Text>
-            <TopStatusPills locationLabel={location.regionLabel} syncState={syncState} />
-          </View>
-          <Text
-            testID="garage-summary"
-            style={[typography.micro, { color: obsidian.ivorySubtle }]}
-          >
-            {isEmpty
-              ? "Collector Vault"
-              : `Collector Vault • ${pluralize(vehicles.length, "Vehicle")} • ${pluralize(totalFillUps, "Fill-Up")}`}
-          </Text>
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <TabHeader
+            locationLabel={location.regionLabel}
+            syncState={syncState}
+            title="Garage"
+            summaryTestID="garage-summary"
+            summary={
+              isEmpty
+                ? "Collector Vault"
+                : `Collector Vault • ${pluralize(vehicles.length, "Vehicle")} • ${pluralize(totalFillUps, "Fill-Up")}`
+            }
+          />
         </View>
 
         {isEmpty ? (
@@ -124,7 +108,7 @@ export default function GarageScreen() {
               {vehicles.length > 1 ? (
                 <Text
                   style={[
-                    typography.caption,
+                    typography.footnote,
                     { color: obsidian.ivorySubtle, textAlign: "center" },
                   ]}
                 >

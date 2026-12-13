@@ -58,7 +58,7 @@ export function LiveReadout({
               },
             ]}
           >
-            {pumpUnitPrice.value}
+            {pumpUnitPrice.value === "--" ? "—" : pumpUnitPrice.value}
           </Text>
           <Text style={[typography.metricSmall, { color: obsidian.ivoryMuted }]}>
             {pumpUnitPrice.unit}
@@ -78,7 +78,7 @@ export function LiveReadout({
             Local Benchmark Price
           </Text>
           <Text style={[typography.metricSmall, { color: obsidian.ivory }]}>
-            {benchmark?.priceLabel ?? "--"}
+            {benchmark?.priceLabel ?? "—"}
           </Text>
           {benchmark?.deltaLabel ? (
             <Text
@@ -97,11 +97,16 @@ export function LiveReadout({
           <Text style={[typography.micro, { color: obsidian.ivorySubtle }]}>
             Interval
           </Text>
-          <Text style={[typography.metricSmall, { color: obsidian.ivory }]}>
-            {interval.value}
+          <Text
+            style={[
+              typography.metricSmall,
+              { color: interval.value === "--" ? obsidian.ivorySubtle : obsidian.ivory },
+            ]}
+          >
+            {interval.value === "--" ? "—" : interval.value}
           </Text>
           {interval.note ? (
-            <Text style={[typography.caption, { color: obsidian.ivoryMuted }]}>
+            <Text style={[typography.footnote, { fontSize: 12, lineHeight: 16, color: obsidian.ivoryMuted }]}>
               {interval.note}
             </Text>
           ) : null}

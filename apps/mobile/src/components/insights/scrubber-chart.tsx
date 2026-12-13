@@ -151,14 +151,18 @@ export function ScrubberChart({
     },
   });
 
+  // At rest the selected bar already carries the champagne highlight, so the
+  // bar chart's hairline only appears while scrubbing (it would otherwise
+  // slice through the bar's face).
+  const restHairlineOpacity = kind === "bars" ? 0 : 0.4;
   const hairlineStyle = useAnimatedStyle(() => {
     const isScrubbing = scrubbing.get() > 0;
     const x = isScrubbing ? scrubX.get() : reduced ? restX : withSpring(restX, SETTLE_SPRING);
     return {
-      opacity: withTiming(isScrubbing ? 1 : 0.4, FADE),
+      opacity: withTiming(isScrubbing ? 1 : restHairlineOpacity, FADE),
       transform: [{ translateX: x }],
     };
-  }, [reduced, restX]);
+  }, [reduced, restX, restHairlineOpacity]);
 
   const readoutStyle = useAnimatedStyle(() => {
     const isScrubbing = scrubbing.get() > 0;

@@ -1,6 +1,7 @@
 import React from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { HairlineDivider } from "@/components/hairline";
+import { StatStrip } from "@/components/stat-strip";
 import { fonts, obsidian, typography } from "@/theme";
 import type {
   BenchmarkQuoteRowModel,
@@ -30,7 +31,11 @@ export function InsightsSectionLabel({
     >
       <Text
         accessibilityRole="header"
-        style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 2 }]}
+        numberOfLines={2}
+        style={[
+          typography.micro,
+          { color: obsidian.ivorySubtle, letterSpacing: 1.8, flexShrink: 1 },
+        ]}
       >
         {title}
       </Text>
@@ -42,47 +47,18 @@ export function InsightsSectionLabel({
 /** Borderless 3-column hairline strip: cadence, daily burn, since last Fill-Up. */
 export function CadenceSummary({ cells }: { cells: SummaryCellModel[] }) {
   return (
-    <View
+    <StatStrip
       testID="cadence-summary"
-      style={{
-        flexDirection: "row",
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderBottomWidth: StyleSheet.hairlineWidth,
-        borderColor: obsidian.hairline,
-        paddingVertical: 16,
-      }}
-    >
-      {cells.map((cell, index) => (
-        <React.Fragment key={cell.key}>
-          {index > 0 ? <HairlineDivider vertical style={{ marginHorizontal: 14 }} /> : null}
-          <View
-            testID={`summary-${cell.key}`}
-            accessible
-            accessibilityLabel={`${cell.label}: ${cell.value}, ${cell.caption}`}
-            style={{ flex: 1, gap: 4 }}
-          >
-            <Text
-              numberOfLines={2}
-              style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 1.2 }]}
-            >
-              {cell.label}
-            </Text>
-            <Text
-              selectable
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.7}
-              style={[typography.metricSmall, { color: obsidian.ivory }]}
-            >
-              {cell.value}
-            </Text>
-            <Text numberOfLines={1} style={[typography.caption, { color: obsidian.ivorySubtle }]}>
-              {cell.caption}
-            </Text>
-          </View>
-        </React.Fragment>
-      ))}
-    </View>
+      cellTestIDPrefix="summary"
+      cells={cells.map((cell) => ({
+        key: cell.key,
+        label: cell.label,
+        value: cell.value,
+        caption: cell.caption,
+        color: obsidian.ivory,
+        accessibilityLabel: `${cell.label}: ${cell.value}, ${cell.caption}`,
+      }))}
+    />
   );
 }
 
@@ -90,18 +66,25 @@ export function CadenceSummary({ cells }: { cells: SummaryCellModel[] }) {
 export function PumpVsBenchmark({ model }: { model: PumpVsBenchmarkModel }) {
   const color = model.tone === "saving" ? obsidian.emerald : obsidian.crimson;
   return (
-    <View testID="pump-vs-benchmark" style={{ gap: 6 }}>
-      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
-        <Text
+    <View testID="pump-vs-benchmark" style={{ gap: 8 }}>
+      <Text
           selectable
-          style={{ fontFamily: fonts.display, fontSize: 26, lineHeight: 32, color, ...TABULAR }}
+          numberOfLines={1}
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 30,
+            lineHeight: 36,
+            color,
+            ...TABULAR,
+          }}
         >
           {model.headline}
-        </Text>
-        <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.fillsLabel}</Text>
-      </View>
-      <Text style={[typography.caption, { color: obsidian.ivoryMuted, ...TABULAR }]}>
+      </Text>
+      <Text style={[typography.footnote, { color: obsidian.ivoryMuted, ...TABULAR }]}>
         {model.detail}
+      </Text>
+      <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
+        {model.fillsLabel}
       </Text>
     </View>
   );

@@ -17,6 +17,7 @@ import {
   resolveMetallicFinish,
   type MetallicFinish,
 } from "../theme/metallic-finishes.ts";
+import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
 import { benchmarkPriceFor, formatUnitPrice, pumpUnitPrice } from "./fuel-pricing.ts";
 
 const PLACEHOLDER = "--";
@@ -54,7 +55,11 @@ export interface FillUpLedgerRowModel {
   totalCostLabel: string;
   /** Fuel economy of the Interval that ends at this Fill-Up. */
   intervalEconomyLabel: string | null;
+  /** Local calendar day, YYYY-MM-DD. */
   dateLabel: string;
+  /** Date stamp parts, e.g. "11" and "Dec". */
+  dayOfMonthLabel: string;
+  monthLabel: string;
 }
 
 /** Full odometer reading (never abbreviated), grouped per the Vehicle's locale. */
@@ -96,6 +101,23 @@ export function buildVehiclePasses(
   });
 }
 
+const MONTH_ABBREVIATIONS = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
+/** Day-of-month and short month of an ISO timestamp, in local time. */
+function dateStampParts(iso: string): { day: string; month: string } {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return { day: "--", month: "" };
+  return { day: String(d.getDate()), month: MONTH_ABBREVIATIONS[d.getMonth()]! };
+}
+
+/** Ledger totals drop ".00" when the receipt is a whole amount. */
+function formatLedgerTotal(amount: number, currency: string): string {
+  return formatCurrency(amount, currency, Number.isInteger(amount) ? 0 : 2);
+}
+
 /** Local calendar day (YYYY-MM-DD) of an ISO timestamp. */
 function formatLocalDate(iso: string): string {
   const d = new Date(iso);
@@ -126,7 +148,7 @@ export function buildTelemetryStrip(
             vehicle.volumeUnit
           )
         : PLACEHOLDER,
-      tone: "emerald",
+      tone: "ivory",
     },
     {
       key: "costPerDistance",
@@ -157,20 +179,23 @@ export function buildFillUpLedger(
       const variant = getFuelVariantMeta(f.fuelVariant);
       const economy = intervalByFillUpId.get(f.id)?.fuelEconomy ?? null;
       const unitPrice = pumpUnitPrice(f.totalCost, f.fuelAmount);
+      const stamp = dateStampParts(f.loggedAt);
       return {
         id: f.id,
         fuelVariantLabel: variant.shortLabel,
-        fuelVariantColor: variant.accentColor,
+        fuelVariantColor: fuelVariantTone(f.fuelVariant),
         volumeLabel: `${f.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
         pumpUnitPriceLabel:
           unitPrice !== null
             ? formatUnitPrice(unitPrice, vehicle.currency, vehicle.volumeUnit)
             : PLACEHOLDER,
         odometerLabel: formatOdometer(f.odometer, vehicle),
-        totalCostLabel: formatCurrency(f.totalCost, vehicle.currency),
+        totalCostLabel: formatLedgerTotal(f.totalCost, vehicle.currency),
         intervalEconomyLabel:
           economy !== null ? `${economy.toFixed(1)} ${economyUnit}` : null,
         dateLabel: formatLocalDate(f.loggedAt),
+        dayOfMonthLabel: stamp.day,
+        monthLabel: stamp.month,
       };
     });
 }

@@ -12,7 +12,7 @@ import {
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { OctaneLogo } from "@/components/octane-logo";
-import { fonts, obsidian, radius, typography } from "@/theme";
+import { fonts, obsidian, typography } from "@/theme";
 
 export interface ClubWelcomeStageProps {
   header: React.ReactNode;
@@ -33,9 +33,11 @@ export function ClubWelcomeStage({
   onAddVehicle,
   onPreviewSampleGarage,
 }: ClubWelcomeStageProps) {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  // Short phones give the stage less height so both CTAs clear the dock.
   const stageWidth = Math.min(width - 48, 320);
-  const stageHeight = stageWidth * 0.78;
+  const stageHeight = Math.round(Math.min(stageWidth * 0.66, height * 0.24));
+  const ring = Math.min(stageWidth, stageHeight) / 2;
   const [isLoadingSample, setIsLoadingSample] = React.useState(false);
 
   const previewSample = async () => {
@@ -61,12 +63,13 @@ export function ClubWelcomeStage({
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          paddingTop: topInset + 18,
-          paddingHorizontal: 24,
-          paddingBottom: bottomInset + 120,
+          paddingTop: topInset + 14,
+          paddingHorizontal: 20,
+          // Floating dock height plus breathing room.
+          paddingBottom: bottomInset + 104,
           flexGrow: 1,
           justifyContent: "space-between",
-          gap: 28,
+          gap: 24,
         }}
       >
         {header}
@@ -89,7 +92,7 @@ export function ClubWelcomeStage({
             <Circle
               cx={stageWidth / 2}
               cy={stageHeight / 2}
-              r={stageWidth * 0.34}
+              r={ring * 0.92}
               stroke={obsidian.hairlineBright}
               strokeWidth={1}
               fill="none"
@@ -97,18 +100,15 @@ export function ClubWelcomeStage({
             <Circle
               cx={stageWidth / 2}
               cy={stageHeight / 2}
-              r={stageWidth * 0.24}
+              r={ring * 0.64}
               stroke={obsidian.champagneSoft}
               strokeDasharray="4 6"
               strokeWidth={1.2}
               fill="none"
             />
           </Svg>
-          <View style={{ position: "absolute", alignItems: "center", gap: 6 }}>
-            <OctaneLogo size={54} />
-            <Text style={[typography.micro, { color: obsidian.champagne }]}>
-              Octane Club • Local First
-            </Text>
+          <View style={{ position: "absolute", alignItems: "center" }}>
+            <OctaneLogo size={Math.round(ring * 0.62)} />
           </View>
         </View>
 
@@ -116,7 +116,10 @@ export function ClubWelcomeStage({
           <View style={{ gap: 10 }}>
             <Text
               accessibilityRole="header"
-              style={[typography.editorialHeadline, { color: obsidian.ivory }]}
+              style={[
+                typography.editorialHeadline,
+                { fontSize: 34, lineHeight: 40, color: obsidian.ivory },
+              ]}
             >
               Every drop, measured in precision.
             </Text>
@@ -131,7 +134,7 @@ export function ClubWelcomeStage({
             <NeoPopButton
               testID="add-first-vehicle"
               label="Add First Vehicle"
-              icon={<Plus size={16} color="#0A0A0C" strokeWidth={2.6} />}
+              icon={<Plus size={16} color={obsidian.ink} strokeWidth={2.6} />}
               onPress={onAddVehicle}
             />
             <Pressable
@@ -142,8 +145,8 @@ export function ClubWelcomeStage({
               disabled={isLoadingSample}
               onPress={() => void previewSample()}
               style={({ pressed }) => ({
-                minHeight: 48,
-                borderRadius: radius.md + 2,
+                minHeight: 50,
+                borderRadius: 14,
                 borderCurve: "continuous",
                 borderWidth: 1,
                 borderColor: obsidian.hairlineBright,

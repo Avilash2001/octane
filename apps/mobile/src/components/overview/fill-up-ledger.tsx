@@ -43,9 +43,9 @@ export function FillUpLedger({
       >
         <Text
           accessibilityRole="header"
-          style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 2 }]}
+          style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 1.8 }]}
         >
-          {`Fill-Up Ledger (${rows.length})`}
+          {`Fill-Up Ledger · ${rows.length}`}
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -62,7 +62,7 @@ export function FillUpLedger({
 
       {rows.length === 0 ? (
         <Text
-          style={[typography.body, { color: obsidian.ivoryMuted, paddingVertical: 16 }]}
+          style={[typography.footnote, { color: obsidian.ivoryMuted, paddingVertical: 16 }]}
         >
           {`No Fill-Ups logged for ${vehicleName} yet.`}
         </Text>
@@ -89,15 +89,15 @@ function FillUpLedgerRow({
   isFirst: boolean;
   onDelete: () => void;
 }) {
-  const economyOrDate = row.intervalEconomyLabel ?? row.dateLabel;
   const summary = [
+    `logged ${row.dateLabel}`,
     `${row.volumeLabel} ${row.fuelVariantLabel}`,
     `Pump Unit Price ${row.pumpUnitPriceLabel}`,
     `odometer ${row.odometerLabel}`,
     `total ${row.totalCostLabel}`,
     row.intervalEconomyLabel
       ? `Interval economy ${row.intervalEconomyLabel}`
-      : `logged ${row.dateLabel}`,
+      : "first Fill-Up",
   ].join(", ");
 
   return (
@@ -109,7 +109,7 @@ function FillUpLedgerRow({
         paddingVertical: 14,
         borderTopWidth: isFirst ? 0 : StyleSheet.hairlineWidth,
         borderTopColor: obsidian.hairline,
-        gap: 12,
+        gap: 10,
       }}
     >
       <View
@@ -117,17 +117,37 @@ function FillUpLedgerRow({
         accessibilityLabel={`Fill-Up: ${summary}`}
         style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}
       >
+        {/* Date stamp */}
+        <View style={{ width: 30, alignItems: "center" }}>
+          <Text
+            style={[
+              { fontFamily: fonts.sansBold, fontSize: 17, lineHeight: 20, color: obsidian.ivory },
+              TABULAR,
+            ]}
+          >
+            {row.dayOfMonthLabel}
+          </Text>
+          <Text
+            style={[
+              typography.micro,
+              { fontSize: 9, letterSpacing: 1.2, color: obsidian.ivorySubtle },
+            ]}
+          >
+            {row.monthLabel}
+          </Text>
+        </View>
+
         <View
           testID={`fill-up-row-${row.id}-variant-bar`}
           style={{
-            width: 3,
-            height: 34,
-            borderRadius: 2,
+            width: 2,
+            height: 32,
+            borderRadius: 1,
             backgroundColor: row.fuelVariantColor,
           }}
         />
 
-        <View style={{ flex: 1, gap: 3 }}>
+        <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
             <Text
               style={[
@@ -144,7 +164,14 @@ function FillUpLedgerRow({
               {row.fuelVariantLabel.toUpperCase()}
             </Text>
           </View>
-          <Text style={[typography.caption, { color: obsidian.ivorySubtle }, TABULAR]}>
+          <Text
+            numberOfLines={1}
+            style={[
+              typography.caption,
+              { color: obsidian.ivorySubtle, letterSpacing: 0 },
+              TABULAR,
+            ]}
+          >
             {`${row.odometerLabel} • ${row.pumpUnitPriceLabel}`}
           </Text>
         </View>
@@ -159,33 +186,36 @@ function FillUpLedgerRow({
           >
             {row.totalCostLabel}
           </Text>
-          <Text
-            style={[
-              typography.caption,
-              {
-                color: row.intervalEconomyLabel
-                  ? obsidian.emerald
-                  : obsidian.ivorySubtle,
-              },
-              TABULAR,
-            ]}
-          >
-            {economyOrDate}
-          </Text>
+          {row.intervalEconomyLabel ? (
+            <Text style={[typography.caption, { color: obsidian.emerald }, TABULAR]}>
+              {row.intervalEconomyLabel}
+            </Text>
+          ) : (
+            <Text
+              style={[
+                typography.footnote,
+                { fontSize: 12, lineHeight: 16, color: obsidian.ivorySubtle },
+              ]}
+            >
+              First Fill-Up
+            </Text>
+          )}
         </View>
       </View>
 
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Delete Fill-Up"
-        hitSlop={14}
+        hitSlop={{ top: 8, bottom: 8, left: 4, right: 8 }}
         onPress={onDelete}
         style={({ pressed }) => ({
-          minWidth: 30,
-          minHeight: 30,
+          width: 36,
+          height: 36,
+          marginRight: -8,
+          borderRadius: 18,
           alignItems: "center",
           justifyContent: "center",
-          opacity: pressed ? 0.6 : 1,
+          backgroundColor: pressed ? obsidian.surfaceRaised : "transparent",
         })}
       >
         <Trash2 size={14} color={obsidian.ivorySubtle} />

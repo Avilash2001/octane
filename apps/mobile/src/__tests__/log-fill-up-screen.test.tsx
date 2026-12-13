@@ -90,7 +90,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
     it("updates the Pump Unit Price and Interval as the driver types", async () => {
       await renderLogFillUp();
 
-      expect(readout("readout-pump-unit-price").getByText("--")).toBeTruthy();
+      expect(readout("readout-pump-unit-price").getByText("—")).toBeTruthy();
 
       await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
       await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
@@ -172,7 +172,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(screen.getByTestId("fill-up-input-odometer-error")).toHaveTextContent(
         "Numbers only"
       );
-      expect(readout("readout-pump-unit-price").getByText("--")).toBeTruthy();
+      expect(readout("readout-pump-unit-price").getByText("—")).toBeTruthy();
     });
 
     it("flags an odometer below the last Fill-Up before it can be sealed", async () => {

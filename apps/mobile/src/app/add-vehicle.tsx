@@ -1,13 +1,11 @@
 import { FUEL_VARIANTS, type FuelVariantId } from "@octane/core";
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import { Check, X } from "lucide-react-native";
+import { Check } from "lucide-react-native";
 import React, { useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Keyboard,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -21,9 +19,10 @@ import { FinishSwatches } from "@/components/add-vehicle/finish-swatches";
 import { ObsidianField } from "@/components/add-vehicle/obsidian-field";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { NeoPopButton } from "@/components/neo-pop-button";
+import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { VehiclePass } from "@/components/vehicle-pass";
 import { useOctaneStore } from "@/state/octane-store";
-import { obsidian, radius, typography } from "@/theme";
+import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
   buildPreviewPass,
   CURRENCY_PRESETS,
@@ -40,7 +39,7 @@ const CURRENCY_OPTIONS = CURRENCY_PRESETS.map((code) => ({ id: code, label: code
 const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
   id: meta.id,
   label: meta.shortLabel,
-  dotColor: meta.accentColor,
+  dotColor: fuelVariantTone(meta.id),
 }));
 
 const INITIAL_DRAFT: VehicleDraft = {
@@ -53,13 +52,7 @@ const INITIAL_DRAFT: VehicleDraft = {
   finishId: "obsidian-brass",
 };
 
-function closeSheet() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace("/(tabs)/garage");
-  }
-}
+const closeAddVehicleSheet = () => closeSheet("/(tabs)/garage");
 
 /** Add Vehicle: obsidian inputs, presets and the curated metallic finishes (spec #1). */
 export default function AddVehicleScreen() {
@@ -110,7 +103,7 @@ export default function AddVehicleScreen() {
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      closeSheet();
+      closeAddVehicleSheet();
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Could not save this Vehicle.");
     } finally {
@@ -131,44 +124,14 @@ export default function AddVehicleScreen() {
         keyboardDismissMode="interactive"
         contentContainerStyle={{ paddingTop: 24, paddingBottom: 24, gap: 24 }}
       >
-        <View
-          style={{
-            paddingHorizontal: GUTTER,
-            flexDirection: "row",
-            alignItems: "flex-start",
-            gap: 12,
-          }}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[typography.micro, { color: obsidian.champagne }]}>
-              Collector Vault
-            </Text>
-            <Text
-              accessibilityRole="header"
-              style={[typography.title, { color: obsidian.ivory }]}
-            >
-              Add Vehicle
-            </Text>
-          </View>
-          <Pressable
-            testID="close-add-vehicle"
-            accessibilityRole="button"
-            accessibilityLabel="Close Add Vehicle"
-            onPress={closeSheet}
-            style={({ pressed }) => ({
-              width: 44,
-              height: 44,
-              borderRadius: radius.full,
-              backgroundColor: obsidian.surface,
-              borderWidth: 1,
-              borderColor: obsidian.hairline,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <X size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
-          </Pressable>
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <SheetHeader
+            title="Add Vehicle"
+            subtitle="Choose a metallic finish for its pass."
+            closeTestID="close-add-vehicle"
+            closeLabel="Close Add Vehicle"
+            onClose={closeAddVehicleSheet}
+          />
         </View>
 
         <View style={{ alignItems: "center" }}>
@@ -279,7 +242,7 @@ export default function AddVehicleScreen() {
           testID="save-vehicle"
           label="Save Vehicle"
           loading={saving}
-          icon={<Check size={16} color="#0A0A0C" strokeWidth={2.6} />}
+          icon={<Check size={16} color={obsidian.ink} strokeWidth={2.6} />}
           onPress={() => void handleSave()}
         />
       </View>

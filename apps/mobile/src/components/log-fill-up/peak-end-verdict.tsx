@@ -66,9 +66,9 @@ export function PeakEndVerdict({
         paddingHorizontal: 20,
         paddingTop: 28,
         paddingBottom: Math.max(insets.bottom, 16),
-        justifyContent: "space-between",
       }}
     >
+      <View style={{ flex: 1, justifyContent: "center", paddingBottom: 24 }}>
       <Animated.View
         style={[
           {
@@ -94,7 +94,7 @@ export function PeakEndVerdict({
               justifyContent: "center",
             }}
           >
-            <Check size={22} color="#0A0A0C" strokeWidth={3} />
+            <Check size={22} color={obsidian.ink} strokeWidth={3} />
           </View>
           <View style={{ flex: 1 }}>
             <Text
@@ -103,7 +103,7 @@ export function PeakEndVerdict({
             >
               Fill-Up Sealed
             </Text>
-            <Text style={[typography.caption, { color: obsidian.ivoryMuted }]}>
+            <Text numberOfLines={1} style={[typography.footnote, { color: obsidian.ivoryMuted }]}>
               {vehicleName}
             </Text>
           </View>
@@ -114,7 +114,12 @@ export function PeakEndVerdict({
             Interval Economy
           </Text>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
-            <Text style={[typography.heroMetric, { color: obsidian.champagne }]}>
+            <Text
+              style={[
+                typography.heroMetric,
+                { fontSize: 64, lineHeight: 70, color: obsidian.champagne },
+              ]}
+            >
               {economy.value}
             </Text>
             <Text style={[typography.metricSmall, { color: obsidian.ivoryMuted }]}>
@@ -153,11 +158,12 @@ export function PeakEndVerdict({
 
         <Text
           testID="peak-end-summary"
-          style={[typography.caption, { color: obsidian.ivorySubtle }]}
+          style={[typography.caption, { color: obsidian.ivorySubtle, letterSpacing: 0 }]}
         >
           {verdict.summary}
         </Text>
       </Animated.View>
+      </View>
 
       <NeoPopButton testID="peak-end-done" label="Done" onPress={onDone} />
     </View>

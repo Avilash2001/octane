@@ -83,6 +83,7 @@ export function VehiclePass({
     };
   }, [reducedMotion]);
 
+  const hasEconomy = pass.economyValue !== "--";
   const gradientId = `passGrad-${vehicleId}`;
   const glowId = `passGlow-${vehicleId}`;
   const a11yLabel = `${pass.name} Vehicle Pass, ${finish.label}, ${pass.economyValue} ${pass.economyUnit}, ${pass.fillUpCountLabel}${
@@ -131,7 +132,7 @@ export function VehiclePass({
       </Svg>
 
       <View style={{ flex: 1, padding: PASS_PADDING, justifyContent: "space-between" }}>
-        {/* Pass header: finish, Vehicle name, badges, elapsed time */}
+        {/* Pass header: finish, Vehicle name, make & model, elapsed time */}
         <View
           style={{
             flexDirection: "row",
@@ -142,7 +143,7 @@ export function VehiclePass({
             paddingRight: accessory ? ACCESSORY_SIZE - 8 : 0,
           }}
         >
-          <View style={{ gap: 4, flex: 1 }}>
+          <View style={{ gap: 3, flex: 1, minWidth: 0 }}>
             <Text
               testID={`${testID}-finish`}
               numberOfLines={1}
@@ -154,56 +155,22 @@ export function VehiclePass({
               numberOfLines={1}
               style={{
                 fontFamily: fonts.sansBold,
-                fontSize: 18,
+                fontSize: 19,
+                lineHeight: 24,
                 letterSpacing: -0.3,
                 color: obsidian.ivory,
               }}
             >
               {pass.name}
             </Text>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-              <View
-                testID={`${testID}-fuel-variant`}
-                style={{
-                  paddingHorizontal: 8,
-                  paddingVertical: 2,
-                  borderRadius: radius.full,
-                  borderWidth: StyleSheet.hairlineWidth,
-                  borderColor: finish.accent,
-                  backgroundColor: "rgba(0, 0, 0, 0.28)",
-                }}
+            {pass.subtitle ? (
+              <Text
+                numberOfLines={1}
+                style={[typography.footnote, { color: obsidian.ivoryMuted }]}
               >
-                <Text style={[typography.caption, { color: finish.accent }]}>
-                  {pass.fuelVariantLabel}
-                </Text>
-              </View>
-              {showActiveBadge && isActive ? (
-                <View
-                  testID={`${testID}-active-badge`}
-                  style={{
-                    paddingHorizontal: 8,
-                    paddingVertical: 2,
-                    borderRadius: radius.full,
-                    backgroundColor: finish.accent,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 5,
-                  }}
-                >
-                  <View
-                    style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: 3,
-                      backgroundColor: "#0A0A0C",
-                    }}
-                  />
-                  <Text style={[typography.micro, { color: "#0A0A0C", lineHeight: 16 }]}>
-                    Active
-                  </Text>
-                </View>
-              ) : null}
-            </View>
+                {pass.subtitle}
+              </Text>
+            ) : null}
           </View>
 
           {pass.elapsedLabel && !accessory ? (
@@ -235,18 +202,24 @@ export function VehiclePass({
           ) : null}
         </View>
 
-        {/* Oversized tabular average fuel economy */}
+        {/* Oversized tabular average fuel economy, with the grade badges */}
         <View
           style={{
             flexDirection: "row",
-            alignItems: "baseline",
+            alignItems: "flex-end",
             justifyContent: "space-between",
             gap: 8,
           }}
         >
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-            <Text selectable style={[typography.heroMetric, { color: obsidian.ivory }]}>
-              {pass.economyValue}
+            <Text
+              selectable
+              style={[
+                typography.heroMetric,
+                { color: hasEconomy ? obsidian.ivory : obsidian.ivorySubtle },
+              ]}
+            >
+              {hasEconomy ? pass.economyValue : "—"}
             </Text>
             <Text
               style={{
@@ -259,14 +232,62 @@ export function VehiclePass({
               {pass.economyUnit}
             </Text>
           </View>
-          {pass.subtitle ? (
-            <Text
-              numberOfLines={1}
-              style={[typography.caption, { color: obsidian.ivoryMuted, flexShrink: 1 }]}
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 6,
+              paddingBottom: 10,
+              flexShrink: 1,
+            }}
+          >
+            {showActiveBadge && isActive ? (
+              <View
+                testID={`${testID}-active-badge`}
+                style={{
+                  height: 22,
+                  paddingHorizontal: 8,
+                  borderRadius: radius.full,
+                  backgroundColor: finish.accent,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 5,
+                }}
+              >
+                <View
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 3,
+                    backgroundColor: obsidian.ink,
+                  }}
+                />
+                <Text style={[typography.micro, { color: obsidian.ink, letterSpacing: 1.2 }]}>
+                  Active
+                </Text>
+              </View>
+            ) : null}
+            <View
+              testID={`${testID}-fuel-variant`}
+              style={{
+                height: 22,
+                justifyContent: "center",
+                paddingHorizontal: 8,
+                borderRadius: radius.full,
+                borderWidth: StyleSheet.hairlineWidth,
+                borderColor: finish.accent,
+                backgroundColor: "rgba(0, 0, 0, 0.28)",
+                flexShrink: 1,
+              }}
             >
-              {pass.subtitle}
-            </Text>
-          ) : null}
+              <Text
+                numberOfLines={1}
+                style={[typography.caption, { color: finish.accent }]}
+              >
+                {pass.fuelVariantLabel}
+              </Text>
+            </View>
+          </View>
         </View>
 
         {/* Pass footer: latest odometer + Fill-Up count */}
@@ -275,14 +296,15 @@ export function VehiclePass({
             flexDirection: "row",
             justifyContent: "space-between",
             alignItems: "center",
+            gap: 12,
             borderTopWidth: StyleSheet.hairlineWidth,
             borderTopColor: obsidian.hairline,
             paddingTop: 10,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
-            {pass.odometerLabel ? (
-              <>
+          {pass.odometerLabel ? (
+            <>
+              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
                 <Text style={[typography.micro, { color: obsidian.ivorySubtle }]}>
                   Odometer
                 </Text>
@@ -295,22 +317,26 @@ export function VehiclePass({
                 >
                   {pass.odometerLabel}
                 </Text>
-              </>
-            ) : (
-              <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
-                Log a Fill-Up to start tracking
+              </View>
+              <Text
+                testID={`${testID}-fill-up-count`}
+                style={[
+                  typography.caption,
+                  { color: obsidian.ivory, fontFamily: fonts.monoBold },
+                ]}
+              >
+                {pass.fillUpCountLabel}
               </Text>
-            )}
-          </View>
-          <Text
-            testID={`${testID}-fill-up-count`}
-            style={[
-              typography.caption,
-              { color: obsidian.ivory, fontFamily: fonts.monoBold },
-            ]}
-          >
-            {pass.fillUpCountLabel}
-          </Text>
+            </>
+          ) : (
+            <Text
+              testID={`${testID}-fill-up-count`}
+              numberOfLines={1}
+              style={[typography.footnote, { color: obsidian.ivorySubtle, flexShrink: 1 }]}
+            >
+              {pass.fillUpCountLabel}
+            </Text>
+          )}
         </View>
       </View>
     </Animated.View>

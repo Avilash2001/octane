@@ -75,6 +75,7 @@ export default function RootLayout() {
                 name="add-fillup"
                 options={{
                   title: "Log Fill-Up",
+                  headerShown: false,
                   presentation: "formSheet",
                   sheetAllowedDetents: [0.88, 1],
                   sheetGrabberVisible: true,

@@ -20,6 +20,7 @@ import {
   type VolumeUnit,
 } from "@octane/core";
 import { benchmarkPriceFor, formatUnitPrice } from "./fuel-pricing.ts";
+import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
 import { formatOdometer } from "./overview-view-model.ts";
 
 const PLACEHOLDER = "--";
@@ -218,7 +219,7 @@ export function buildFuelVariantBreakdown(
     return {
       variant: summary.variant,
       label: meta.shortLabel,
-      color: meta.accentColor,
+      color: fuelVariantTone(summary.variant),
       fillCountLabel: pluralizeFillUps(summary.fillCount),
       volumeLabel: `${summary.totalFuel.toFixed(1)} ${vehicle.volumeUnit}`,
       avgPumpUnitPriceLabel:
@@ -277,7 +278,7 @@ export function buildBenchmarkQuoteRows(
         variant: meta.id,
         label: meta.shortLabel,
         gradeTag: meta.gradeTag,
-        color: meta.accentColor,
+        color: fuelVariantTone(meta.id),
         priceLabel: formatUnitPrice(
           benchmarkPriceFor(volumeUnit, quote),
           quote.currency,

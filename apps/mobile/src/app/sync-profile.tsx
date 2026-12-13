@@ -1,4 +1,3 @@
-import { router } from "expo-router";
 import {
   CheckCircle2,
   Cloud,
@@ -6,12 +5,20 @@ import {
   LogOut,
   RefreshCw,
   ShieldCheck,
-  X,
 } from "lucide-react-native";
 import React, { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+  type TextInputProps,
+} from "react-native";
+import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { HairlineDivider, HairlineSurface } from "@/components/hairline";
 import { NeoPopButton } from "@/components/neo-pop-button";
+import { SegmentedControl } from "@/components/segmented-control";
+import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { fonts, obsidian, radius, spacing, typography } from "@/theme";
 
@@ -72,59 +79,18 @@ export default function SyncProfileScreen() {
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           paddingTop: spacing.xl,
-          paddingHorizontal: spacing.lg,
+          paddingHorizontal: 20,
           paddingBottom: spacing.xxxl,
           gap: spacing.lg,
         }}
       >
-        {/* Sheet Header */}
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: spacing.md,
-          }}
-        >
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[typography.micro, { color: obsidian.champagne }]}>
-              MEMBERSHIP • LOCAL FIRST
-            </Text>
-            <Text style={[typography.title, { color: obsidian.ivory }]}>
-              Sync Profile
-            </Text>
-            <Text style={[typography.subhead, { color: obsidian.ivoryMuted }]}>
-              All Octane features work 100% locally without signing in.
-            </Text>
-          </View>
-
-          <Pressable
-            testID="close-sync-profile-button"
-            accessibilityRole="button"
-            accessibilityLabel="Close Sync Profile"
-            hitSlop={8}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace("/(tabs)");
-              }
-            }}
-            style={({ pressed }) => ({
-              minHeight: 44,
-              minWidth: 44,
-              borderRadius: radius.full,
-              backgroundColor: obsidian.surface,
-              borderWidth: 1,
-              borderColor: obsidian.hairline,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <X size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
-          </Pressable>
-        </View>
+        <SheetHeader
+          title="Sync Profile"
+          subtitle="All Octane features work 100% locally without signing in."
+          closeTestID="close-sync-profile-button"
+          closeLabel="Close Sync Profile"
+          onClose={() => closeSheet("/(tabs)")}
+        />
 
         {/* Local Device Vault Status */}
         <HairlineSurface style={{ gap: spacing.md }}>
@@ -163,7 +129,7 @@ export default function SyncProfileScreen() {
 
           <HairlineDivider />
 
-          <Text style={[typography.body, { color: obsidian.ivoryMuted }]}>
+          <Text style={[typography.footnote, { color: obsidian.ivoryMuted }]}>
             Sign in only if you want encrypted multi-phone sync via Supabase.
             Your existing local entries merge automatically when you connect.
           </Text>
@@ -259,7 +225,7 @@ export default function SyncProfileScreen() {
               testID="sync-now-button"
               label={syncState.isSyncing ? "Syncing..." : "Sync Now"}
               loading={syncState.isSyncing}
-              icon={<RefreshCw size={16} color="#0A0A0C" />}
+              icon={<RefreshCw size={16} color={obsidian.ink} />}
               onPress={() => void syncNow()}
             />
 
@@ -274,34 +240,29 @@ export default function SyncProfileScreen() {
           </HairlineSurface>
         ) : (
           <View style={{ gap: spacing.sm }}>
-            <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
-              CONNECT ACCOUNT FOR MULTI-PHONE SYNC
+            <Text style={[typography.micro, { color: obsidian.ivorySubtle }]}>
+              Connect account for multi-phone sync
             </Text>
             <HairlineSurface style={{ gap: spacing.md }}>
-              <View style={{ flexDirection: "row", gap: spacing.sm }}>
-                <NeoPopButton
-                  label="Sign In"
-                  tone={mode === "signin" ? "champagne" : "obsidian"}
-                  compact
-                  onPress={() => setMode("signin")}
-                  style={{ flex: 1 }}
-                />
-                <NeoPopButton
-                  label="Create Account"
-                  tone={mode === "signup" ? "champagne" : "obsidian"}
-                  compact
-                  onPress={() => setMode("signup")}
-                  style={{ flex: 1 }}
-                />
-              </View>
+              <SegmentedControl
+                accessibilityLabel="Sync account mode"
+                options={[
+                  { id: "signin", label: "Sign In" },
+                  { id: "signup", label: "Create Account" },
+                ]}
+                selectedId={mode}
+                onSelect={(id) => {
+                  setMode(id);
+                  setErrorMsg(null);
+                  setFeedback(null);
+                }}
+              />
 
               <View style={{ gap: spacing.xs }}>
-                <Text
-                  style={[typography.caption, { color: obsidian.ivoryMuted }]}
-                >
-                  EMAIL
+                <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
+                  Email
                 </Text>
-                <TextInput
+                <SyncInput
                   testID="sync-email-input"
                   value={email}
                   onChangeText={setEmail}
@@ -311,28 +272,14 @@ export default function SyncProfileScreen() {
                   keyboardType="email-address"
                   autoComplete="email"
                   textContentType="emailAddress"
-                  style={{
-                    minHeight: 48,
-                    borderRadius: radius.md,
-                    borderCurve: "continuous",
-                    borderWidth: 1,
-                    borderColor: obsidian.hairlineBright,
-                    backgroundColor: obsidian.canvasElevated,
-                    color: obsidian.ivory,
-                    paddingHorizontal: spacing.md,
-                    fontFamily: fonts.sans,
-                    fontSize: 15,
-                  }}
                 />
               </View>
 
               <View style={{ gap: spacing.xs }}>
-                <Text
-                  style={[typography.caption, { color: obsidian.ivoryMuted }]}
-                >
-                  PASSWORD
+                <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
+                  Password
                 </Text>
-                <TextInput
+                <SyncInput
                   testID="sync-password-input"
                   value={password}
                   onChangeText={setPassword}
@@ -345,18 +292,6 @@ export default function SyncProfileScreen() {
                   textContentType={
                     mode === "signup" ? "newPassword" : "password"
                   }
-                  style={{
-                    minHeight: 48,
-                    borderRadius: radius.md,
-                    borderCurve: "continuous",
-                    borderWidth: 1,
-                    borderColor: obsidian.hairlineBright,
-                    backgroundColor: obsidian.canvasElevated,
-                    color: obsidian.ivory,
-                    paddingHorizontal: spacing.md,
-                    fontFamily: fonts.sans,
-                    fontSize: 15,
-                  }}
                 />
               </View>
 
@@ -385,7 +320,7 @@ export default function SyncProfileScreen() {
                     : "Create Sync Account"
                 }
                 loading={busy}
-                icon={<Cloud size={16} color="#0A0A0C" />}
+                icon={<Cloud size={16} color={obsidian.ink} />}
                 onPress={() => void handleAuth()}
               />
             </HairlineSurface>
@@ -393,5 +328,32 @@ export default function SyncProfileScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** Obsidian auth field with the shared focus ring. */
+function SyncInput(props: TextInputProps) {
+  const { focused, onFocus, onBlur } = useFieldFocus();
+  return (
+    <TextInput
+      placeholderTextColor={obsidian.ivorySubtle}
+      keyboardAppearance="dark"
+      selectionColor={obsidian.champagne}
+      {...props}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      style={{
+        minHeight: 50,
+        borderRadius: radius.md,
+        borderCurve: "continuous",
+        ...fieldBorder(focused),
+        backgroundColor: obsidian.canvasElevated,
+        color: obsidian.ivory,
+        paddingHorizontal: 14,
+        fontFamily: fonts.sans,
+        fontSize: 15,
+        ...NO_FOCUS_OUTLINE,
+      }}
+    />
   );
 }

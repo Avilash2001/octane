@@ -26,8 +26,9 @@ import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { NeoPopButton } from "@/components/neo-pop-button";
+import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { useOctaneStore } from "@/state/octane-store";
-import { fonts, obsidian, typography } from "@/theme";
+import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
@@ -38,10 +39,12 @@ import {
 const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
   id: meta.id,
   label: meta.shortLabel,
-  dotColor: meta.accentColor,
+  dotColor: fuelVariantTone(meta.id),
 }));
 
 const EMPTY_INPUTS: FillUpInputs = { fuel: "", cost: "", odometer: "" };
+
+const closeLogFillUp = () => closeSheet("/(tabs)");
 
 interface SealedFillUp {
   fillUp: FillUp;
@@ -168,21 +171,25 @@ export default function AddFillUpScreen() {
         style={{
           flex: 1,
           backgroundColor: obsidian.canvas,
-          padding: 24,
-          justifyContent: "center",
+          paddingHorizontal: 20,
+          paddingTop: 24,
+          paddingBottom: Math.max(insets.bottom, 16),
           gap: 16,
         }}
       >
-        <Text style={{ fontFamily: fonts.display, fontSize: 30, color: obsidian.ivory }}>
-          Add a Vehicle first
-        </Text>
-        <Text style={[typography.body, { color: obsidian.ivoryMuted }]}>
+        <SheetHeader
+          title="Add a Vehicle first"
+          closeTestID="close-log-fill-up"
+          closeLabel="Close Log Fill-Up"
+          onClose={closeLogFillUp}
+        />
+        <Text style={[typography.body, { color: obsidian.ivoryMuted, flex: 1 }]}>
           Octane tracks each Fill-Up against a Vehicle so Interval distance and
           economy stay accurate.
         </Text>
         <NeoPopButton
           label="Add Vehicle"
-          icon={<Plus size={18} color="#0A0A0C" />}
+          icon={<Plus size={18} color={obsidian.ink} />}
           onPress={() => router.replace("/add-vehicle")}
         />
       </View>
@@ -194,7 +201,7 @@ export default function AddFillUpScreen() {
       <PeakEndVerdict
         vehicleName={vehicle.name}
         verdict={buildPeakEndVerdict({ vehicle, ...sealed })}
-        onDone={() => router.back()}
+        onDone={closeLogFillUp}
       />
     );
   }
@@ -207,6 +214,21 @@ export default function AddFillUpScreen() {
       behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, backgroundColor: obsidian.canvas }}
     >
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 24,
+          paddingBottom: 4,
+          backgroundColor: obsidian.canvasElevated,
+        }}
+      >
+        <SheetHeader
+          title="Log Fill-Up"
+          closeTestID="close-log-fill-up"
+          closeLabel="Close Log Fill-Up"
+          onClose={closeLogFillUp}
+        />
+      </View>
       <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
 
       <ScrollView

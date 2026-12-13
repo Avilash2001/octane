@@ -175,7 +175,7 @@ export function EmptyVault({ onAddVehicle }: { onAddVehicle: () => void }) {
       <NeoPopButton
         testID="garage-add-vehicle"
         label="Add Vehicle"
-        icon={<Plus size={16} color="#0A0A0C" strokeWidth={2.6} />}
+        icon={<Plus size={16} color={obsidian.ink} strokeWidth={2.6} />}
         onPress={onAddVehicle}
       />
     </View>

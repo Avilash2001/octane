@@ -12,7 +12,7 @@ import {
 import { ScrubberChart } from "@/components/insights/scrubber-chart";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { NeoPopButton } from "@/components/neo-pop-button";
-import { TopStatusPills } from "@/components/top-status-pills";
+import { TabHeader } from "@/components/tab-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, typography } from "@/theme";
 import {
@@ -76,22 +76,14 @@ export default function InsightsScreen() {
           gap: 28,
         }}
       >
-        <View
-          style={{
-            paddingHorizontal: GUTTER,
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-          }}
-        >
-          <Text
-            accessibilityRole="header"
-            style={[typography.editorialHeadline, { fontSize: 32, lineHeight: 38, color: obsidian.ivory }]}
-          >
-            Insights
-          </Text>
-          <TopStatusPills locationLabel={location.regionLabel} syncState={syncState} />
+        <View style={{ paddingHorizontal: GUTTER }}>
+          <TabHeader
+            locationLabel={location.regionLabel}
+            syncState={syncState}
+            title="Insights"
+            // With several Vehicles the pills below name the active one.
+            summary={vehicles.length === 1 && activeVehicle ? activeVehicle.name : undefined}
+          />
         </View>
 
         {vehicleOptions.length > 1 && activeVehicle ? (

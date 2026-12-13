@@ -1,25 +1,19 @@
 import * as Haptics from "expo-haptics";
-import { router } from "expo-router";
-import { Check, LocateFixed, MapPin, X } from "lucide-react-native";
+import { Check, LocateFixed, MapPin } from "lucide-react-native";
 import React from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { HairlineDivider } from "@/components/hairline";
 import { BenchmarkQuoteList, InsightsSectionLabel } from "@/components/insights/insights-sections";
 import { NeoPopButton } from "@/components/neo-pop-button";
+import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { useOctaneStore } from "@/state/octane-store";
-import { obsidian, radius, spacing, typography } from "@/theme";
+import { obsidian, spacing, typography } from "@/theme";
 import {
   buildBenchmarkCityOptions,
   buildBenchmarkQuoteRows,
 } from "@/view-models/insights-view-model";
 
-function closeSheet() {
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace("/(tabs)/analytics");
-  }
-}
+const closeBenchmarkSheet = () => closeSheet("/(tabs)/analytics");
 
 /**
  * Benchmark Selector sheet, opened from the location status pill: switch the
@@ -53,7 +47,7 @@ export default function BenchmarkSelectorScreen() {
     if (!isActive) {
       void selectIndianCity(city);
     }
-    closeSheet();
+    closeBenchmarkSheet();
   };
 
   return (
@@ -62,19 +56,17 @@ export default function BenchmarkSelectorScreen() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           paddingTop: spacing.xl,
-          paddingHorizontal: spacing.lg,
+          paddingHorizontal: 20,
           paddingBottom: spacing.xxxl,
           gap: spacing.xl,
         }}
       >
-        <View style={{ flexDirection: "row", alignItems: "flex-start", gap: spacing.md }}>
-          <View style={{ flex: 1, gap: 4 }}>
-            <Text style={[typography.micro, { color: obsidian.champagne }]}>
-              Local Benchmark Price
-            </Text>
-            <Text accessibilityRole="header" style={[typography.title, { color: obsidian.ivory }]}>
-              Benchmark Selector
-            </Text>
+        <SheetHeader
+          title="Benchmark Selector"
+          closeTestID="close-benchmark-selector"
+          closeLabel="Close Benchmark Selector"
+          onClose={closeBenchmarkSheet}
+          subtitle={
             <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
               <MapPin size={12} color={obsidian.emerald} strokeWidth={2.2} />
               <Text
@@ -85,28 +77,8 @@ export default function BenchmarkSelectorScreen() {
                 {location.regionLabel}
               </Text>
             </View>
-          </View>
-          <Pressable
-            testID="close-benchmark-selector"
-            accessibilityRole="button"
-            accessibilityLabel="Close Benchmark Selector"
-            hitSlop={8}
-            onPress={closeSheet}
-            style={({ pressed }) => ({
-              minHeight: 44,
-              minWidth: 44,
-              borderRadius: radius.full,
-              backgroundColor: obsidian.surface,
-              borderWidth: 1,
-              borderColor: obsidian.hairline,
-              alignItems: "center",
-              justifyContent: "center",
-              opacity: pressed ? 0.72 : 1,
-            })}
-          >
-            <X size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
-          </Pressable>
-        </View>
+          }
+        />
 
         <View style={{ gap: spacing.sm }}>
           <NeoPopButton

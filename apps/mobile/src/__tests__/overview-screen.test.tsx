@@ -317,13 +317,14 @@ describe("Overview — Vault Deck", () => {
       expect(latest.getByText("40.0 L")).toBeTruthy();
       expect(latest.getByText("PETROL")).toBeTruthy();
       expect(latest.getByText("18,520 km • ₹100.00/L")).toBeTruthy();
-      expect(latest.getByText("₹4,000.00")).toBeTruthy();
+      expect(latest.getByText("₹4,000")).toBeTruthy();
       expect(latest.getByText("13.0 km/L")).toBeTruthy();
 
-      // The first Fill-Up has no Interval, so it shows its date instead.
-      expect(
-        within(screen.getByTestId("fill-up-row-fill-1")).getByText("2026-01-10")
-      ).toBeTruthy();
+      // Every row carries its date stamp; the first Fill-Up has no Interval yet.
+      const first = within(screen.getByTestId("fill-up-row-fill-1"));
+      expect(first.getByText("10")).toBeTruthy();
+      expect(first.getByText("Jan")).toBeTruthy();
+      expect(first.getByText("First Fill-Up")).toBeTruthy();
     });
 
     it("asks for native confirmation before deleting a Fill-Up", async () => {
