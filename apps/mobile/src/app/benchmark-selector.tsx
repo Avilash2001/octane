@@ -100,7 +100,7 @@ export default function BenchmarkSelectorScreen() {
         </View>
 
         <View>
-          <InsightsSectionLabel title={`Per ${volumeUnit} in ${location.regionLabel}`} />
+          <InsightsSectionLabel title={`Local Benchmark Price · per ${volumeUnit}`} />
           <BenchmarkQuoteList rows={quoteRows} testID="selector-quotes" />
         </View>
 

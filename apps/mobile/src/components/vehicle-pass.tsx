@@ -234,8 +234,8 @@ export function VehiclePass({
           </View>
           <View
             style={{
-              flexDirection: "row",
-              alignItems: "center",
+              // Stacked so Active + a long Fuel Variant never crowd the figure.
+              alignItems: "flex-end",
               gap: 6,
               paddingBottom: 10,
               flexShrink: 1,

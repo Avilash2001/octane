@@ -21,6 +21,7 @@ import {
 const PASS_GAP = 12;
 const ADD_STUB_WIDTH = 96;
 const EDGE_INSET = 20;
+const PEEK = 28;
 
 export interface VehiclePassCarouselProps {
   passes: VehiclePassModel[];
@@ -41,7 +42,9 @@ export function VehiclePassCarousel({
   const { width } = useWindowDimensions();
   const reduced = useReducedMotion();
   const scrollRef = React.useRef<ScrollViewInstance>(null);
-  const passWidth = Math.min(width - EDGE_INSET * 2, 420);
+  // Narrower than the screen so the next pass (or the Add Vehicle stub) peeks
+  // in from the right edge, telling the deck it can be swiped.
+  const passWidth = Math.min(width - EDGE_INSET * 2 - PEEK, 420);
   const snapInterval = passWidth + PASS_GAP;
   const activeIndex = passes.findIndex((p) => p.isActive);
   // Wide screens: pad the tail so the last pass can still reach its snap offset.

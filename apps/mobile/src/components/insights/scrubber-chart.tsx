@@ -183,8 +183,39 @@ export function ScrubberChart({
 
   if (count < minPoints) {
     return (
-      <View testID={`${testID}-empty`} style={{ paddingVertical: 28 }}>
-        <Text style={[typography.subhead, { color: obsidian.ivoryMuted }]}>{emptyMessage}</Text>
+      // Holds the chart's footprint so sections don't jump as data arrives.
+      <View
+        testID={`${testID}-empty`}
+        style={{
+          height: CHART_HEIGHT,
+          justifyContent: "flex-end",
+          borderBottomWidth: StyleSheet.hairlineWidth,
+          borderColor: obsidian.hairlineBright,
+          paddingBottom: 18,
+        }}
+      >
+        <Svg
+          width={width}
+          height={CHART_HEIGHT}
+          style={{ position: "absolute", top: 0, left: 0 }}
+          pointerEvents="none"
+        >
+          {[0.33, 0.66].map((f) => (
+            <Line
+              key={f}
+              x1={0}
+              x2={width}
+              y1={CHART_HEIGHT * f}
+              y2={CHART_HEIGHT * f}
+              stroke={obsidian.hairline}
+              strokeWidth={StyleSheet.hairlineWidth}
+              strokeDasharray="3 5"
+            />
+          ))}
+        </Svg>
+        <Text style={[typography.footnote, { color: obsidian.ivoryMuted, maxWidth: 280 }]}>
+          {emptyMessage}
+        </Text>
       </View>
     );
   }

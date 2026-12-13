@@ -82,7 +82,7 @@ export function ObsidianField({
         <Text
           testID={`${testID}-error`}
           accessibilityLiveRegion="polite"
-          style={[typography.caption, { color: obsidian.crimson }]}
+          style={[typography.footnote, { fontSize: 12, lineHeight: 16, color: obsidian.crimson }]}
         >
           {error}
         </Text>

@@ -8,6 +8,7 @@ import {
 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
+  Pressable,
   ScrollView,
   Text,
   TextInput,
@@ -208,7 +209,12 @@ export default function SyncProfileScreen() {
             >
               Last synced:{" "}
               {syncState.lastSyncedAt
-                ? new Date(syncState.lastSyncedAt).toLocaleString()
+                ? new Date(syncState.lastSyncedAt).toLocaleString(undefined, {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
                 : "Not synced yet"}
             </Text>
 
@@ -229,14 +235,26 @@ export default function SyncProfileScreen() {
               onPress={() => void syncNow()}
             />
 
-            <NeoPopButton
+            <Pressable
               testID="sign-out-button"
-              label="Sign Out (Keep Local Data)"
-              tone="obsidian"
-              compact
-              icon={<LogOut size={15} color={obsidian.ivory} />}
+              accessibilityRole="button"
+              accessibilityLabel="Sign Out (Keep Local Data)"
               onPress={() => void signOut()}
-            />
+              style={({ pressed }) => ({
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
+                borderRadius: radius.md,
+                backgroundColor: pressed ? obsidian.surface : "transparent",
+              })}
+            >
+              <LogOut size={15} color={obsidian.ivoryMuted} />
+              <Text style={[typography.subhead, { color: obsidian.ivoryMuted }]}>
+                Sign out · keep local data
+              </Text>
+            </Pressable>
           </HairlineSurface>
         ) : (
           <View style={{ gap: spacing.sm }}>
