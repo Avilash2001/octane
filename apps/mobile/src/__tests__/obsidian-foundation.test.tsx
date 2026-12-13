@@ -219,6 +219,7 @@ describe("Obsidian Foundation UI & Navigation", () => {
         lastSyncedAt: null,
         isSyncing: false,
         error: null,
+        notice: null,
       };
       await render(
         <TopStatusPills locationLabel="Bengaluru, IN" syncState={syncState} />

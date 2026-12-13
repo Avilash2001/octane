@@ -5,6 +5,8 @@ import {
   LogOut,
   RefreshCw,
   ShieldCheck,
+  TriangleAlert,
+  X,
 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
@@ -32,6 +34,7 @@ export default function SyncProfileScreen() {
     signUpWithEmail,
     signOut,
     syncNow,
+    dismissSyncNotice,
   } = useOctaneStore();
 
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -92,6 +95,10 @@ export default function SyncProfileScreen() {
           closeLabel="Close Sync Profile"
           onClose={() => closeSheet("/(tabs)")}
         />
+
+        {syncState.notice ? (
+          <SyncNotice message={syncState.notice} onDismiss={dismissSyncNotice} />
+        ) : null}
 
         {/* Local Device Vault Status */}
         <HairlineSurface style={{ gap: spacing.md }}>
@@ -346,6 +353,33 @@ export default function SyncProfileScreen() {
         )}
       </ScrollView>
     </View>
+  );
+}
+
+/** Why this phone was signed out, e.g. the Sync Profile was deleted from another device. */
+function SyncNotice({ message, onDismiss }: { message: string; onDismiss: () => void }) {
+  return (
+    <HairlineSurface
+      style={{ flexDirection: "row", alignItems: "center", gap: spacing.md }}
+    >
+      <TriangleAlert size={18} color={obsidian.champagne} />
+      <Text
+        selectable
+        accessibilityLiveRegion="polite"
+        style={[typography.subhead, { flex: 1, color: obsidian.ivory }]}
+      >
+        {message}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Dismiss notice"
+        hitSlop={8}
+        onPress={onDismiss}
+        style={{ minWidth: 44, minHeight: 44, alignItems: "center", justifyContent: "center" }}
+      >
+        <X size={16} color={obsidian.ivoryMuted} />
+      </Pressable>
+    </HairlineSurface>
   );
 }
 
