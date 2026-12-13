@@ -6,6 +6,7 @@ import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
 import SettingsScreen from "../app/settings";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
@@ -55,10 +56,8 @@ async function renderWithStore(
         storage={createMemoryStorageAdapter({ vehicles: [VEHICLE] })}
         supabaseClient={signedInAs ? (fakeSignedInSupabase(signedInAs) as never) : null}
         supabaseConfigured={Boolean(signedInAs)}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: `${city}, IN`,
-          permissionStatus: "granted",
+        locationPort={createFixedLocationPort({
+          location: { countryCode: "IN", regionLabel: `${city}, IN` },
         })}
       >
         {ui}

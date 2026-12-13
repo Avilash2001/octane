@@ -23,6 +23,7 @@ import {
   createMemoryStorageAdapter,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
+import { createFixedLocationPort } from "../services/location-port";
 import { OctaneStoreProvider } from "../state/octane-store";
 
 const VEHICLE: Vehicle = {
@@ -77,11 +78,7 @@ async function launch(storage: OctaneStorageAdapter) {
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: "Bengaluru, IN",
-          permissionStatus: "unasked",
-        })}
+        locationPort={createFixedLocationPort({ status: "unasked" })}
       >
         <OverviewScreen />
         <LaunchHandoff />
