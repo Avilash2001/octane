@@ -306,6 +306,21 @@ describe("syncWithSupabase and the Erase Point", () => {
     assert.deepEqual(run.cloudVehicleIds, ["old-v"]);
   });
 
+  it("treats the same Erase Point written another way as handled", async () => {
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [vehicle("old-v", BEFORE_SYNC)],
+      fillUps: [],
+      handledErasePoint: "2026-12-10T09:30:00.123Z",
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.equal(run.result.eraseApplied, false);
+    assert.deepEqual(run.deviceVehicleIds, ["old-v"]);
+  });
+
   it("applies a later Erase Point than the one the device handled", async () => {
     const later = "2026-12-12T07:00:00.5+00:00";
     const cloud: FakeCloud = { erasePoint: later, vehicles: [], fillUps: [] };

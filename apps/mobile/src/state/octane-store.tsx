@@ -213,7 +213,18 @@ const CLOUD_ERASE_FAILED_MESSAGE = "Couldn't reach the cloud. Nothing was erased
 const SIGNED_IN_USER_META_KEY = "signed_in_user_id";
 
 const DELETED_ELSEWHERE_NOTICE = "Your Sync Profile was deleted from another device.";
+const WAIT_FOR_SYNC_MESSAGE = "Wait for Sync Now to finish, then try again.";
+const DELETE_FAILED_MESSAGE =
+  "Couldn't delete your Sync Profile. Nothing was deleted. Try again.";
 
+/** The active Vehicle: the preferred one if still live, else the first live one. */
+function chooseActiveVehicle(
+  vehicles: Vehicle[],
+  preferredId: string | null
+): Vehicle | null {
+  const live = vehicles.filter((v) => !v.deletedAt);
+  return live.find((v) => v.id === preferredId) ?? live[0] ?? null;
+}
 /** The one-time notice after a sync applied another device's Erase Point. */
 function erasedElsewhereNotice(erasePoint: string): string {
   const at = parseErasePoint(erasePoint);
@@ -225,9 +236,6 @@ function erasedElsewhereNotice(erasePoint: string): string {
   });
   return `Your data was erased from another device on ${date}.`;
 }
-const WAIT_FOR_SYNC_MESSAGE = "Wait for Sync Now to finish, then try again.";
-const DELETE_FAILED_MESSAGE =
-  "Couldn't delete your Sync Profile. Nothing was deleted. Try again.";
 
 /** A saved city name, if it is still one of the benchmark cities. */
 function knownBenchmarkCity(saved: string | null): string | null {
@@ -427,9 +435,7 @@ export function OctaneStoreProvider({
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
-      const liveVehicles = loadedVehicles.filter((v) => !v.deletedAt);
-      const chosen =
-        liveVehicles.find((v) => v.id === savedActiveId) ?? liveVehicles[0] ?? null;
+      const chosen = chooseActiveVehicle(loadedVehicles, savedActiveId);
       setActiveVehicleId(chosen?.id ?? null);
       setLastSyncedAt(savedSynced);
       setIsHydrated(true);
@@ -809,9 +815,7 @@ export function OctaneStoreProvider({
           ]);
           setVehicles(remainingVehicles);
           setFillUps(remainingFills);
-          const live = remainingVehicles.filter((v) => !v.deletedAt);
-          const chosen =
-            live.find((v) => v.id === activeVehicleId) ?? live[0] ?? null;
+          const chosen = chooseActiveVehicle(remainingVehicles, activeVehicleId);
           setActiveVehicleId(chosen?.id ?? null);
           // Quotes may lean on the erased Fill-Ups; a failed re-price is no sync failure.
           await refreshPricesInternal(

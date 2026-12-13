@@ -1,5 +1,11 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
+/** Some of this phone's Vehicles and Fill-Ups, by id. */
+export interface RecordIds {
+  vehicleIds: string[];
+  fillUpIds: string[];
+}
+
 export interface OctaneStorageAdapter {
   loadAllVehicles: () => Promise<Vehicle[]>;
   upsertVehicle: (vehicle: Vehicle) => Promise<void>;
@@ -18,7 +24,7 @@ export interface OctaneStorageAdapter {
    * applied during sync. The active-vehicle choice is cleared if its Vehicle
    * goes; every other setting stays.
    */
-  eraseRecords: (records: { vehicleIds: string[]; fillUpIds: string[] }) => Promise<void>;
+  eraseRecords: (records: RecordIds) => Promise<void>;
 }
 
 /** Meta key for the Vehicle the user last focused. */

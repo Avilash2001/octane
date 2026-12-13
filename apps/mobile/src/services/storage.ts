@@ -1,7 +1,7 @@
 import type { FillUp, Vehicle } from "@octane/core";
 import * as SQLite from "expo-sqlite";
 
-import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -271,10 +271,7 @@ export async function eraseAll(): Promise<void> {
 export async function eraseRecords({
   vehicleIds,
   fillUpIds,
-}: {
-  vehicleIds: string[];
-  fillUpIds: string[];
-}): Promise<void> {
+}: RecordIds): Promise<void> {
   const db = await getDb();
   await db.withTransactionAsync(async () => {
     for (const id of fillUpIds) {

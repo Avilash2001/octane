@@ -215,8 +215,9 @@ export function isNewErasePoint(
   const handled = parseErasePoint(handledErasePoint);
   // Unreadable: it differs from the handled one, and Erase Points only move forward.
   if (Number.isNaN(point) || Number.isNaN(handled)) return true;
-  // Equal ms but a different string: a later erase within the same millisecond.
-  return point >= handled;
+  // Equal ms but a different string is the same Erase Point formatted another
+  // way; treating it as new would erase this phone's own fresh data again.
+  return point > handled;
 }
 
 /**
@@ -301,10 +302,11 @@ export async function syncWithSupabase(params: {
     ? cloudErasePoint
     : null;
   // A device that has never synced has nothing the erase covered.
-  const eraseApplied = erasePoint !== null && lastSyncedAt !== null;
+  const eraseSince = erasePoint !== null ? lastSyncedAt : null;
+  const eraseApplied = eraseSince !== null;
 
-  if (erasePoint !== null && lastSyncedAt !== null) {
-    const erased = recordsErasedBy(lastSyncedAt, localVehicles, localFillUps);
+  if (eraseSince !== null) {
+    const erased = recordsErasedBy(eraseSince, localVehicles, localFillUps);
     if (erased.vehicleIds.length > 0 || erased.fillUpIds.length > 0) {
       await eraseLocalRecords(erased);
     }

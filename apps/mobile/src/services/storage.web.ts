@@ -1,6 +1,6 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
-import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -77,10 +77,7 @@ export async function eraseAll(): Promise<void> {
 export async function eraseRecords({
   vehicleIds,
   fillUpIds,
-}: {
-  vehicleIds: string[];
-  fillUpIds: string[];
-}): Promise<void> {
+}: RecordIds): Promise<void> {
   const storage = globalThis.localStorage;
   if (!storage) return; // nothing was ever saved
   const erasedFillUps = new Set(fillUpIds);
