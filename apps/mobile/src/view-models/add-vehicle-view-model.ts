@@ -7,6 +7,7 @@
 import {
   computeVehicleAnalytics,
   convertFillUpUnits,
+  unitsDiffer,
   type DistanceUnit,
   type FillUp,
   type FuelVariantId,
@@ -221,8 +222,7 @@ export function describeFillUpImpact(
   fillUpCount: number
 ): FillUpImpact | null {
   if (fillUpCount === 0) return null;
-  const unitsChanged =
-    values.distanceUnit !== vehicle.distanceUnit || values.volumeUnit !== vehicle.volumeUnit;
+  const unitsChanged = unitsDiffer(values, vehicle);
   const currencyChanged = values.currency !== vehicle.currency;
   if (!unitsChanged && !currencyChanged) return null;
 

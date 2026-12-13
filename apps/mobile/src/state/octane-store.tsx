@@ -5,6 +5,7 @@ import {
   convertFillUpUnits,
   convertVolume,
   matchIndianCityRate,
+  unitsDiffer,
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
@@ -673,9 +674,7 @@ export function OctaneStoreProvider({
       if (unchanged) return target;
 
       const now = new Date().toISOString();
-      const unitsChanged =
-        details.distanceUnit !== target.distanceUnit ||
-        details.volumeUnit !== target.volumeUnit;
+      const unitsChanged = unitsDiffer(details, target);
       const updated: Vehicle = {
         ...target,
         ...details,

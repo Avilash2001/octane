@@ -39,6 +39,10 @@ export interface VehicleUnits {
   volumeUnit: VolumeUnit;
 }
 
+export function unitsDiffer(a: VehicleUnits, b: VehicleUnits): boolean {
+  return a.distanceUnit !== b.distanceUnit || a.volumeUnit !== b.volumeUnit;
+}
+
 /**
  * The same Fill-Up re-expressed in another Vehicle's units: odometer, fuel and
  * the per-unit Local Benchmark Price convert, the total cost stays. Fuel economy
