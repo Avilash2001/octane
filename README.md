@@ -29,3 +29,11 @@ pnpm --filter @octane/mobile start
 
 1. Create a Supabase project and run [`packages/sync/supabase/schema.sql`](packages/sync/supabase/schema.sql) in the SQL Editor.
 2. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`.
+
+## Contributing & Feedback
+
+Octane is open source. Found a bug, have an idea, or tested the app? Open an issue using one of the [issue forms](https://github.com/Avilash2001/octane/issues/new/choose): bug report, feature idea, or tester feedback.
+
+## License
+
+[MIT](LICENSE) © 2026 Avilash Ghosh
