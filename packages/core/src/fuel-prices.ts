@@ -153,7 +153,7 @@ function meanRate(pick: (rate: IndianCityFuelRate) => number): number {
 }
 
 /** "India (Avg)": the mean of the benchmark cities, so it can't drift from them. */
-const INDIA_DEFAULT_RATE: IndianCityFuelRate = {
+const INDIA_AVERAGE_RATE: IndianCityFuelRate = {
   city: "India",
   state: "National Avg",
   petrolPerLiter: meanRate((r) => r.petrolPerLiter),
@@ -199,9 +199,9 @@ const REGIONAL_BASELINES: Record<string, RegionalBaseline> = {
     countryCode: "IN",
     regionLabel: "India (Avg)",
     currency: "INR",
-    basePetrolPerLiter: INDIA_DEFAULT_RATE.petrolPerLiter,
-    baseDieselPerLiter: INDIA_DEFAULT_RATE.dieselPerLiter,
-    baseCngPerUnit: INDIA_DEFAULT_RATE.cngPerKg,
+    basePetrolPerLiter: INDIA_AVERAGE_RATE.petrolPerLiter,
+    baseDieselPerLiter: INDIA_AVERAGE_RATE.dieselPerLiter,
+    baseCngPerUnit: INDIA_AVERAGE_RATE.cngPerKg,
   },
   US: {
     countryCode: "US",
@@ -306,10 +306,8 @@ export function resolveLocalFuelPriceQuote(params: {
     currency: params.targetCurrency ?? baseline.currency,
     regionLabel: resolvedLabel,
     countryCode: baseline.countryCode,
-    source:
-      params.source ??
-      (params.livePricePerLiter ? "live-api" : "regional-index"),
-    confidence: params.livePricePerLiter ? "high" : "estimated",
+    source: params.source ?? (livePrice !== null ? "live-api" : "regional-index"),
+    confidence: livePrice !== null ? "high" : "estimated",
     // An estimate is only as fresh as the rate table behind it.
     updatedAt:
       livePrice === null && code === "IN"

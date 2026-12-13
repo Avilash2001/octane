@@ -1,7 +1,12 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { FillUp, LocalFuelPriceQuote, Vehicle } from "@octane/core";
+import {
+  resolveLocalFuelPriceQuote,
+  type FillUp,
+  type LocalFuelPriceQuote,
+  type Vehicle,
+} from "@octane/core";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
@@ -134,6 +139,30 @@ describe("buildLiveReadout", () => {
       quote: undefined,
     });
     assert.equal(readout.benchmark, null);
+  });
+
+  // Issue #20: a Delhi-area driver paying well over ₹100/L saw a ~₹95 benchmark,
+  // the table's pre-May-2026 rate.
+  it("benchmarks against the Benchmark City's current pump rate", () => {
+    const delhiPetrol = resolveLocalFuelPriceQuote({
+      variant: "petrol_normal",
+      countryCode: "IN",
+      regionLabel: "Delhi, IN",
+      volumeUnit: "L",
+    });
+    const readout = buildLiveReadout({
+      vehicle: CRETA,
+      fuel: "10",
+      cost: "1080",
+      odometer: "",
+      previousFillUp: PREVIOUS,
+      quote: delhiPetrol,
+    });
+    assert.deepEqual(readout.benchmark, {
+      priceLabel: "₹102.12/L",
+      deltaLabel: "5.8% above",
+      tone: "premium",
+    });
   });
 });
 

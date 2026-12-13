@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import type { FuelVariantId } from "../types.ts";
 import {
-  INDIAN_CITY_FUEL_RATES,
   INDIAN_FUEL_RATES_AS_OF,
   fetchLocationFuelPrice,
   matchIndianCityRate,
@@ -58,7 +58,7 @@ describe("Indian fuel price intelligence", () => {
 });
 
 describe("Indian benchmark city rates", () => {
-  const metroRate = (regionLabel: string, variant: "petrol_normal" | "diesel_normal") =>
+  const metroRate = (regionLabel: string, variant: FuelVariantId) =>
     resolveLocalFuelPriceQuote({ variant, countryCode: "IN", regionLabel, volumeUnit: "L" })
       .pricePerLiter;
 
@@ -103,15 +103,21 @@ describe("Indian benchmark city rates", () => {
     assert.equal(live.updatedAt, "2027-03-01T00:00:00.000Z");
   });
 
+  it("treats a non-positive live price as no live price", () => {
+    const quote = resolveLocalFuelPriceQuote({
+      variant: "petrol_normal",
+      countryCode: "IN",
+      regionLabel: "Delhi, IN",
+      volumeUnit: "L",
+      livePricePerLiter: -1,
+    });
+    assert.equal(quote.pricePerLiter, 102.12);
+    assert.equal(quote.source, "regional-index");
+    assert.equal(quote.confidence, "estimated");
+  });
+
   it("prices India (Avg) as the mean of the benchmark cities", () => {
-    const mean = (pick: (c: (typeof INDIAN_CITY_FUEL_RATES)[number]) => number) =>
-      Number(
-        (
-          INDIAN_CITY_FUEL_RATES.reduce((s, c) => s + pick(c), 0) /
-          INDIAN_CITY_FUEL_RATES.length
-        ).toFixed(2)
-      );
-    const avg = (variant: "petrol_normal" | "diesel_normal" | "cng") =>
+    const avg = (variant: FuelVariantId) =>
       resolveLocalFuelPriceQuote({
         variant,
         countryCode: "IN",
@@ -119,10 +125,12 @@ describe("Indian benchmark city rates", () => {
         volumeUnit: "L",
       });
     assert.equal(avg("petrol_normal").regionLabel, "India (Avg)");
-    assert.equal(avg("petrol_normal").pricePerLiter, mean((c) => c.petrolPerLiter));
-    assert.equal(avg("diesel_normal").pricePerLiter, mean((c) => c.dieselPerLiter));
-    assert.equal(avg("cng").pricePerLiter, mean((c) => c.cngPerKg));
+    assert.deepEqual(
+      (["petrol_normal", "diesel_normal", "cng"] as const).map((v) => avg(v).pricePerLiter),
+      [107.99, 97.86, 100.13]
+    );
   });
+
 });
 
 describe("matchIndianCityRate", () => {
