@@ -17,3 +17,6 @@ Thumbs.db
 *play-key*.json
 *.tsbuildinfo
 coverage/
+
+# Local visual-audit screenshots
+.scratch/
