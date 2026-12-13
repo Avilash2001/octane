@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Octane — Email Confirmed</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #070709;
+      --surface: #121216;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --ivory: #f5f1e8;
+      --muted: #a39e93;
+      --champagne: #dfc07c;
+      --champagne-shadow: #7e6431;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at 50% 0%, #18181e 0%, var(--canvas) 60%);
+      color: var(--ivory);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      line-height: 1.6;
+    }
+    main {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 24px;
+      padding: 40px 32px;
+      text-align: center;
+    }
+    .mark {
+      width: 64px;
+      height: 64px;
+      margin: 0 auto 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(52, 211, 153, 0.12);
+      color: var(--emerald);
+      font-size: 32px;
+    }
+    .eyebrow {
+      font-family: ui-monospace, "JetBrains Mono", Menlo, monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.24em;
+      color: var(--champagne);
+      margin: 0 0 8px;
+    }
+    h1 {
+      margin: 0 0 12px;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    p { color: var(--muted); margin: 0 0 28px; }
+    .cta {
+      display: inline-block;
+      padding: 14px 28px;
+      border-radius: 14px;
+      background: var(--champagne);
+      color: #0e0e12;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+      box-shadow: 4px 4px 0 var(--champagne-shadow);
+    }
+    .note { margin: 24px 0 0; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">&#10003;</div>
+    <p class="eyebrow">OCTANE</p>
+    <h1>Email confirmed</h1>
+    <p>Your Sync Profile is ready. Go back to Octane and sign in with the same email and password to start syncing.</p>
+    <a class="cta" href="octane://">OPEN OCTANE</a>
+    <p class="note">If the button doesn't open the app, just switch back to Octane on your phone.</p>
+  </main>
+</body>
+</html>
