@@ -1,10 +1,9 @@
 import { router } from "expo-router";
 import { Fuel } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, ScrollView, View } from "react-native";
+import { ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NeoPopButton } from "@/components/neo-pop-button";
-import { OctaneLogo } from "@/components/octane-logo";
 import { ClubWelcomeStage } from "@/components/overview/club-welcome-stage";
 import { FillUpLedger } from "@/components/overview/fill-up-ledger";
 import { TelemetryStrip } from "@/components/overview/telemetry-strip";
@@ -64,21 +63,9 @@ export default function OverviewScreen() {
     [activeVehicle, fillUps, activeVehicleAnalytics]
   );
 
+  // The launch splash covers hydration, so there is nothing of our own to show.
   if (!isHydrated) {
-    return (
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: obsidian.canvas,
-          alignItems: "center",
-          justifyContent: "center",
-          gap: 12,
-        }}
-      >
-        <OctaneLogo size={52} />
-        <ActivityIndicator color={obsidian.champagne} />
-      </View>
-    );
+    return <View style={{ flex: 1, backgroundColor: obsidian.canvas }} />;
   }
 
   const header = (

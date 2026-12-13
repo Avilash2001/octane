@@ -8,11 +8,6 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#070709"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.octane.fueltracker",
@@ -49,7 +44,16 @@
           "locationWhenInUsePermission": "Octane uses your approximate location to compare your pump price against current local fuel prices."
         }
       ],
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#070709"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

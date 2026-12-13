@@ -14,13 +14,21 @@ import {
 import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import { DarkTheme, ThemeProvider } from "expo-router/react-navigation";
+import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { LaunchHandoff } from "@/components/launch-handoff";
 import { OctaneStoreProvider } from "@/state/octane-store";
 import { obsidian } from "@/theme";
+
+// Hold the native splash until fonts are loaded and the store has hydrated;
+// LaunchHandoff hides it. The native hide is instant: the one visible
+// fade/scale is LaunchHandoff's own.
+SplashScreen.setOptions({ duration: 0, fade: false });
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const ObsidianDarkTheme = {
   ...DarkTheme,
@@ -50,6 +58,7 @@ export default function RootLayout() {
     void SystemUI.setBackgroundColorAsync(obsidian.canvas).catch(() => {});
   }, []);
 
+  // The native splash is still up while fonts load.
   if (!fontsLoaded && !fontError) {
     return null;
   }
@@ -122,6 +131,7 @@ export default function RootLayout() {
                 }}
               />
             </Stack>
+            <LaunchHandoff />
           </OctaneStoreProvider>
         </ThemeProvider>
       </SafeAreaProvider>
