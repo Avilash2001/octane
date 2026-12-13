@@ -88,11 +88,10 @@ const SAFE_AREA_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-async function renderOverview(seed?: {
-  vehicles?: Vehicle[];
-  fillUps?: FillUp[];
-}) {
-  const storage = createMemoryStorageAdapter(seed);
+async function renderOverview(
+  seed?: { vehicles?: Vehicle[]; fillUps?: FillUp[] },
+  storage = createMemoryStorageAdapter(seed)
+) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
@@ -165,6 +164,34 @@ describe("Overview — Vault Deck", () => {
       expect(screen.getByText("Himalayan 450")).toBeTruthy();
       expect(ledgerRowIds().length).toBeGreaterThan(0);
       expect(screen.queryByText("Every drop, measured in precision.")).toBeNull();
+    });
+
+    it("reports a failed sample load instead of leaving an unhandled rejection", async () => {
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      const storage = {
+        ...createMemoryStorageAdapter(),
+        upsertVehicle: jest.fn(async () => {
+          throw new Error("disk full");
+        }),
+      };
+      await renderOverview(undefined, storage);
+
+      await fireEvent.press(
+        await screen.findByRole("button", { name: "Preview Sample Garage" })
+      );
+
+      await waitFor(() => {
+        expect(alertSpy).toHaveBeenCalledWith(
+          "Sample Garage unavailable",
+          expect.any(String)
+        );
+      });
+      expect(screen.getByText("Every drop, measured in precision.")).toBeTruthy();
+      expect(
+        screen.getByRole("button", { name: "Preview Sample Garage" }).props
+          .accessibilityState
+      ).toEqual(expect.objectContaining({ disabled: false }));
+      alertSpy.mockRestore();
     });
   });
 

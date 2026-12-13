@@ -2,6 +2,7 @@ import * as Haptics from "expo-haptics";
 import { Plus, Sparkles } from "lucide-react-native";
 import React from "react";
 import {
+  Alert,
   Pressable,
   ScrollView,
   Text,
@@ -11,7 +12,7 @@ import {
 import Svg, { Circle, Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { OctaneLogo } from "@/components/octane-logo";
-import { fonts, obsidian, typography } from "@/theme";
+import { fonts, obsidian, radius, typography } from "@/theme";
 
 export interface ClubWelcomeStageProps {
   header: React.ReactNode;
@@ -45,6 +46,11 @@ export function ClubWelcomeStage({
     setIsLoadingSample(true);
     try {
       await onPreviewSampleGarage();
+    } catch {
+      Alert.alert(
+        "Sample Garage unavailable",
+        "The Sample Garage couldn't be loaded. Please try again."
+      );
     } finally {
       setIsLoadingSample(false);
     }
@@ -137,7 +143,7 @@ export function ClubWelcomeStage({
               onPress={() => void previewSample()}
               style={({ pressed }) => ({
                 minHeight: 48,
-                borderRadius: 14,
+                borderRadius: radius.md + 2,
                 borderCurve: "continuous",
                 borderWidth: 1,
                 borderColor: obsidian.hairlineBright,

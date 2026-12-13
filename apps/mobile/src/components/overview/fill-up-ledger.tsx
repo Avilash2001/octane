@@ -60,7 +60,8 @@ export function FillUpLedger({
           accessibilityRole="button"
           accessibilityLabel="Open Insights"
           onPress={onOpenInsights}
-          hitSlop={12}
+          hitSlop={{ left: 12, right: 12 }}
+          style={{ minHeight: 44, minWidth: 44, justifyContent: "center" }}
         >
           <Text style={[typography.caption, { color: obsidian.champagne }]}>
             Insights →

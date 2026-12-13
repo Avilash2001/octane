@@ -95,6 +95,22 @@ export function buildVehiclePasses(
   });
 }
 
+/**
+ * Quotes are cached per Fuel Variant and their `pricePerDisplayUnit` follows
+ * whichever Vehicle refreshed them, so price explicitly in this Vehicle's unit.
+ */
+function benchmarkPriceFor(vehicle: Vehicle, quote: LocalFuelPriceQuote): number {
+  return vehicle.volumeUnit === "gal" ? quote.pricePerGallon : quote.pricePerLiter;
+}
+
+/** Local calendar day (YYYY-MM-DD) of an ISO timestamp. */
+function formatLocalDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 export function buildTelemetryStrip(
   vehicle: Vehicle,
   analytics: VehicleAnalytics,
@@ -111,7 +127,7 @@ export function buildTelemetryStrip(
       key: "localBenchmarkPrice",
       label: "Local Benchmark Price",
       value: localQuote
-        ? `${formatCurrency(localQuote.pricePerDisplayUnit, localQuote.currency)}/${vehicle.volumeUnit}`
+        ? `${formatCurrency(benchmarkPriceFor(vehicle, localQuote), localQuote.currency)}/${vehicle.volumeUnit}`
         : PLACEHOLDER,
       tone: "emerald",
     },
@@ -156,7 +172,7 @@ export function buildFillUpLedger(
         totalCostLabel: formatCurrency(f.totalCost, vehicle.currency),
         intervalEconomyLabel:
           economy !== null ? `${economy.toFixed(1)} ${economyUnit}` : null,
-        dateLabel: f.loggedAt.slice(0, 10),
+        dateLabel: formatLocalDate(f.loggedAt),
       };
     });
 }

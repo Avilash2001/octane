@@ -161,6 +161,17 @@ describe("buildTelemetryStrip", () => {
     assert.equal(strip[2]!.value, formatCurrency(4000 / 520, "INR", 2));
   });
 
+  it("prices the Local Benchmark Price in the active Vehicle's volume unit", () => {
+    // The quote's display unit may belong to whichever Vehicle refreshed it.
+    const gallonVehicle: Vehicle = { ...CRETA, volumeUnit: "gal" };
+    const strip = buildTelemetryStrip(
+      gallonVehicle,
+      ANALYTICS[CRETA.id]!,
+      quote
+    );
+    assert.equal(strip[1]!.value, `${formatCurrency(389.6, "INR")}/gal`);
+  });
+
   it("shows placeholders when no Local Benchmark Price or Interval exists", () => {
     const strip = buildTelemetryStrip(
       HIMALAYAN,
@@ -191,7 +202,12 @@ describe("buildFillUpLedger", () => {
     assert.equal(latest.odometerLabel, "18,520 km");
     assert.equal(latest.totalCostLabel, formatCurrency(4000, "INR"));
     assert.equal(latest.intervalEconomyLabel, "13.0 km/L");
-    assert.equal(latest.dateLabel, "2026-01-20");
+    // Local calendar day of loggedAt (not the UTC slice).
+    const logged = new Date("2026-01-20T10:00:00.000Z");
+    assert.equal(
+      latest.dateLabel,
+      `${logged.getFullYear()}-${String(logged.getMonth() + 1).padStart(2, "0")}-${String(logged.getDate()).padStart(2, "0")}`
+    );
   });
 
   it("omits Interval economy for the first Fill-Up", () => {
@@ -205,6 +221,16 @@ describe("buildFillUpLedger", () => {
       null
     );
     assert.equal(row!.pumpUnitPriceLabel, "--");
+  });
+
+  it("uses the local calendar day for late-night Fill-Ups", () => {
+    const lateNight = new Date(2026, 0, 20, 23, 45).toISOString();
+    const [row] = buildFillUpLedger(
+      CRETA,
+      [fill({ id: "late", loggedAt: lateNight })],
+      null
+    );
+    assert.equal(row!.dateLabel, "2026-01-20");
   });
 });
 

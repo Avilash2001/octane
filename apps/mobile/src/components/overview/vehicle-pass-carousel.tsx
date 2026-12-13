@@ -28,7 +28,7 @@ import Svg, {
   Rect,
   Stop,
 } from "react-native-svg";
-import { fonts, motion, obsidian, typography } from "@/theme";
+import { fonts, motion, obsidian, radius, shadows, typography } from "@/theme";
 import {
   resolvePassIndex,
   type VehiclePassModel,
@@ -36,7 +36,8 @@ import {
 
 const PASS_HEIGHT = 214;
 const PASS_GAP = 12;
-const PASS_RADIUS = 22;
+const PASS_RADIUS = radius.xl;
+const ADD_STUB_WIDTH = 96;
 const EDGE_INSET = 20;
 const INACTIVE_SCALE_DROP = 0.04;
 const INACTIVE_OPACITY_DROP = 0.38;
@@ -64,6 +65,11 @@ export function VehiclePassCarousel({
   const passWidth = Math.min(width - EDGE_INSET * 2, 420);
   const snapInterval = passWidth + PASS_GAP;
   const activeIndex = passes.findIndex((p) => p.isActive);
+  // Wide screens: pad the tail so the last pass can still reach its snap offset.
+  const trailingInset = Math.max(
+    EDGE_INSET,
+    width - EDGE_INSET - snapInterval - ADD_STUB_WIDTH
+  );
 
   // Keep the active pass in view when selection changes (tap, sample load, other tabs).
   React.useEffect(() => {
@@ -99,7 +105,11 @@ export function VehiclePassCarousel({
       snapToInterval={snapInterval}
       snapToAlignment="start"
       onMomentumScrollEnd={onMomentumScrollEnd}
-      contentContainerStyle={{ paddingHorizontal: EDGE_INSET, gap: PASS_GAP }}
+      contentContainerStyle={{
+        paddingLeft: EDGE_INSET,
+        paddingRight: trailingInset,
+        gap: PASS_GAP,
+      }}
     >
       {passes.map((pass) => (
         <VehiclePass
@@ -117,7 +127,7 @@ export function VehiclePassCarousel({
         accessibilityLabel="Add another Vehicle"
         onPress={onAddVehicle}
         style={({ pressed }) => ({
-          width: 96,
+          width: ADD_STUB_WIDTH,
           height: PASS_HEIGHT,
           borderRadius: PASS_RADIUS,
           borderCurve: "continuous",
@@ -131,7 +141,14 @@ export function VehiclePassCarousel({
         })}
       >
         <Plus size={22} color={obsidian.champagne} strokeWidth={2} />
-        <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>Add</Text>
+        <Text
+          style={[
+            typography.micro,
+            { color: obsidian.ivoryMuted, textAlign: "center", paddingHorizontal: 8 },
+          ]}
+        >
+          Add Vehicle
+        </Text>
       </Pressable>
     </ScrollView>
   );
@@ -192,7 +209,7 @@ function VehiclePass({
             overflow: "hidden",
             borderWidth: 1,
             borderColor: isActive ? obsidian.specularTop : obsidian.hairline,
-            boxShadow: isActive ? "0 18px 40px rgba(0, 0, 0, 0.65)" : undefined,
+            boxShadow: isActive ? shadows.floatingDock : undefined,
           },
           emphasisStyle,
         ]}
@@ -255,7 +272,7 @@ function VehiclePass({
                   alignSelf: "flex-start",
                   paddingHorizontal: 8,
                   paddingVertical: 2,
-                  borderRadius: 999,
+                  borderRadius: radius.full,
                   borderWidth: StyleSheet.hairlineWidth,
                   borderColor: finish.accent,
                   backgroundColor: "rgba(0, 0, 0, 0.28)",
@@ -274,7 +291,7 @@ function VehiclePass({
                 style={{
                   paddingHorizontal: 9,
                   paddingVertical: 4,
-                  borderRadius: 999,
+                  borderRadius: radius.full,
                   backgroundColor: "rgba(0, 0, 0, 0.35)",
                   borderWidth: 1,
                   borderColor: obsidian.hairline,
@@ -345,7 +362,7 @@ function VehiclePass({
               {pass.odometerLabel ? (
                 <>
                   <Text style={[typography.micro, { color: obsidian.ivorySubtle }]}>
-                    Odo
+                    Odometer
                   </Text>
                   <Text
                     style={[

@@ -11,7 +11,7 @@ import { TelemetryStrip } from "@/components/overview/telemetry-strip";
 import { VehiclePassCarousel } from "@/components/overview/vehicle-pass-carousel";
 import { TopStatusPills } from "@/components/top-status-pills";
 import { useOctaneStore } from "@/state/octane-store";
-import { fonts, obsidian, resolveMetallicFinish } from "@/theme";
+import { fonts, obsidian } from "@/theme";
 import {
   buildFillUpLedger,
   buildTelemetryStrip,
@@ -41,6 +41,9 @@ export default function OverviewScreen() {
     () => buildVehiclePasses(vehicles, allVehicleAnalytics, activeVehicle?.id ?? null),
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
+
+  const activeAccent =
+    passes.find((p) => p.isActive)?.finish.accent ?? obsidian.champagne;
 
   const activeQuote = activeVehicle
     ? localQuotes[activeVehicle.defaultFuelVariant]
@@ -122,7 +125,7 @@ export default function OverviewScreen() {
         {telemetryCells ? (
           <TelemetryStrip
             cells={telemetryCells}
-            accent={resolveMetallicFinish(activeVehicle?.accentColor).accent}
+            accent={activeAccent}
           />
         ) : null}
 
