@@ -28,3 +28,8 @@ Canonical labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-hu
 ### Domain docs
 
 Single-context layout (`GLOSSARY.md` and `docs/adr/` at repo root). See `docs/agents/domain.md`.
+
+### Release & Live Setup Handoff
+
+Live Supabase project, EAS build/signing setup, GitHub Pages URLs, and Google Play Console status live in `docs/RELEASE_HANDOFF.md`.
+
