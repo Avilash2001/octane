@@ -1,5 +1,53 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
+export interface OctaneStorageAdapter {
+  loadAllVehicles: () => Promise<Vehicle[]>;
+  upsertVehicle: (vehicle: Vehicle) => Promise<void>;
+  loadAllFillUps: () => Promise<FillUp[]>;
+  upsertFillUp: (fillUp: FillUp) => Promise<void>;
+  getMetaValue: (key: string) => Promise<string | null>;
+  setMetaValue: (key: string, value: string) => Promise<void>;
+}
+
+export function createMemoryStorageAdapter(seed?: {
+  vehicles?: Vehicle[];
+  fillUps?: FillUp[];
+  meta?: Record<string, string>;
+}): OctaneStorageAdapter {
+  const vehiclesMap = new Map<string, Vehicle>(
+    (seed?.vehicles ?? []).map((v) => [v.id, v])
+  );
+  const fillUpsMap = new Map<string, FillUp>(
+    (seed?.fillUps ?? []).map((f) => [f.id, f])
+  );
+  const metaMap = new Map<string, string>(Object.entries(seed?.meta ?? {}));
+
+  return {
+    async loadAllVehicles() {
+      return [...vehiclesMap.values()].sort(
+        (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)
+      );
+    },
+    async upsertVehicle(vehicle) {
+      vehiclesMap.set(vehicle.id, vehicle);
+    },
+    async loadAllFillUps() {
+      return [...fillUpsMap.values()].sort(
+        (a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt)
+      );
+    },
+    async upsertFillUp(fillUp) {
+      fillUpsMap.set(fillUp.id, fillUp);
+    },
+    async getMetaValue(key) {
+      return metaMap.get(key) ?? null;
+    },
+    async setMetaValue(key, value) {
+      metaMap.set(key, value);
+    },
+  };
+}
+
 export function createUuid(): string {
   if (
     typeof globalThis.crypto !== "undefined" &&

@@ -8,7 +8,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Check, Clock, MapPin, Plus } from "lucide-react-native";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Pressable,
@@ -58,11 +58,14 @@ export default function AddFillUpScreen() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (selectedVehicle) {
-      setFuelVariant(selectedVehicle.defaultFuelVariant);
-    }
-  }, [selectedVehicle?.id]);
+  // Timestamp auto-captured when the sheet opens (stable across re-renders).
+  const [openedAtMs] = useState(() => Date.now());
+
+  const handleSelectVehicle = (vehicleId: string) => {
+    setSelectedVehicleId(vehicleId);
+    const next = vehicles.find((v) => v.id === vehicleId);
+    if (next) setFuelVariant(next.defaultFuelVariant);
+  };
 
   const latestFill = selectedVehicle
     ? allVehicleAnalytics[selectedVehicle.id]?.latestFillUp ?? null
@@ -88,7 +91,7 @@ export default function AddFillUpScreen() {
   const elapsedMs = latestFill
     ? Math.max(
         0,
-        (customTimestampIso ? Date.parse(customTimestampIso) : Date.now()) -
+        (customTimestampIso ? Date.parse(customTimestampIso) : openedAtMs) -
           Date.parse(latestFill.loggedAt)
       )
     : null;
@@ -195,7 +198,7 @@ export default function AddFillUpScreen() {
           <VehiclePillStrip
             vehicles={vehicles}
             activeVehicleId={selectedVehicle?.id ?? null}
-            onSelect={setSelectedVehicleId}
+            onSelect={handleSelectVehicle}
             onAddVehicle={() => router.push("/add-vehicle")}
           />
         </View>
@@ -487,7 +490,7 @@ export default function AddFillUpScreen() {
             </Text>
           </View>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            {new Date(customTimestampIso ?? Date.now()).toLocaleString()}
+            {new Date(customTimestampIso ?? openedAtMs).toLocaleString()}
           </Text>
 
           <View style={{ flexDirection: "row", gap: spacing.sm }}>

@@ -19,6 +19,7 @@ import React, {
   useCallback,
   useEffect,
   useMemo,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -37,6 +38,7 @@ import {
   upsertFillUp,
   upsertVehicle,
 } from "@/services/storage";
+import type { OctaneStorageAdapter } from "@/services/storage-shared";
 
 export interface AddVehicleInput {
   name: string;
@@ -108,7 +110,32 @@ const supabaseConfig = {
   anonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
 };
 
-export function OctaneStoreProvider({ children }: { children: React.ReactNode }) {
+const defaultStorageAdapter: OctaneStorageAdapter = {
+  loadAllVehicles,
+  upsertVehicle,
+  loadAllFillUps,
+  upsertFillUp,
+  getMetaValue,
+  setMetaValue,
+};
+
+export interface OctaneStoreProviderProps {
+  children: React.ReactNode;
+  storage?: OctaneStorageAdapter;
+  detectLocation?: (interactivePrompt: boolean) => Promise<DetectedLocation>;
+  supabaseClient?: ReturnType<typeof createOctaneSupabaseClient>;
+  supabaseConfigured?: boolean;
+  syncRunner?: typeof syncWithSupabase;
+}
+
+export function OctaneStoreProvider({
+  children,
+  storage = defaultStorageAdapter,
+  detectLocation = detectDeviceLocation,
+  supabaseClient: supabaseClientOverride,
+  supabaseConfigured,
+  syncRunner = syncWithSupabase,
+}: OctaneStoreProviderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fillUps, setFillUps] = useState<FillUp[]>([]);
@@ -130,8 +157,11 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const supabase = useMemo(
-    () => createOctaneSupabaseClient(supabaseConfig, AsyncStorage),
-    []
+    () =>
+      supabaseClientOverride !== undefined
+        ? supabaseClientOverride
+        : createOctaneSupabaseClient(supabaseConfig, AsyncStorage),
+    [supabaseClientOverride]
   );
 
   const activeVehicles = useMemo(
@@ -160,7 +190,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     ) => {
       setIsRefreshingPrices(true);
       try {
-        const loc = await detectDeviceLocation(interactivePrompt);
+        const loc = await detectLocation(interactivePrompt);
         setLocation(loc);
         const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
         const quotes = await fetchQuotesForAllVariants({
@@ -176,7 +206,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
         setIsRefreshingPrices(false);
       }
     },
-    []
+    [detectLocation]
   );
 
   // Initial local hydration (instant, zero auth required)
@@ -185,10 +215,10 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     (async () => {
       const [loadedVehicles, loadedFills, savedActiveId, savedSynced] =
         await Promise.all([
-          loadAllVehicles(),
-          loadAllFillUps(),
-          getMetaValue(ACTIVE_VEHICLE_META_KEY),
-          getMetaValue(LAST_SYNCED_META_KEY),
+          storage.loadAllVehicles(),
+          storage.loadAllFillUps(),
+          storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
+          storage.getMetaValue(LAST_SYNCED_META_KEY),
         ]);
 
       if (!mounted) return;
@@ -208,7 +238,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     return () => {
       mounted = false;
     };
-  }, [refreshPricesInternal]);
+  }, [refreshPricesInternal, storage]);
 
   // Optional Supabase auth listener
   useEffect(() => {
@@ -229,10 +259,13 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     };
   }, [supabase]);
 
+  // Latest-value refs for async callbacks; synced after commit, never during render.
   const vehiclesRef = useRef(vehicles);
-  vehiclesRef.current = vehicles;
   const fillUpsRef = useRef(fillUps);
-  fillUpsRef.current = fillUps;
+  useLayoutEffect(() => {
+    vehiclesRef.current = vehicles;
+    fillUpsRef.current = fillUps;
+  }, [vehicles, fillUps]);
 
   const refreshLocalPrices = useCallback(
     async (interactiveLocationPrompt = false) => {
@@ -276,35 +309,41 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     [activeVehicle, location.permissionStatus]
   );
 
-  const selectVehicle = useCallback((vehicleId: string) => {
-    setActiveVehicleId(vehicleId);
-    void setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicleId);
-  }, []);
+  const selectVehicle = useCallback(
+    (vehicleId: string) => {
+      setActiveVehicleId(vehicleId);
+      void storage.setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicleId);
+    },
+    [storage]
+  );
 
-  const addVehicle = useCallback(async (input: AddVehicleInput) => {
-    const now = new Date().toISOString();
-    const vehicle: Vehicle = {
-      id: createUuid(),
-      name: input.name.trim(),
-      makeModel: input.makeModel?.trim() || undefined,
-      year: input.year,
-      licensePlate: input.licensePlate?.trim() || undefined,
-      distanceUnit: input.distanceUnit,
-      volumeUnit: input.volumeUnit,
-      currency: input.currency,
-      defaultFuelVariant: input.defaultFuelVariant,
-      tankCapacity: input.tankCapacity,
-      accentColor: input.accentColor,
-      createdAt: now,
-      updatedAt: now,
-      deletedAt: null,
-    };
-    await upsertVehicle(vehicle);
-    setVehicles((prev) => [...prev, vehicle]);
-    setActiveVehicleId(vehicle.id);
-    await setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicle.id);
-    return vehicle;
-  }, []);
+  const addVehicle = useCallback(
+    async (input: AddVehicleInput) => {
+      const now = new Date().toISOString();
+      const vehicle: Vehicle = {
+        id: createUuid(),
+        name: input.name.trim(),
+        makeModel: input.makeModel?.trim() || undefined,
+        year: input.year,
+        licensePlate: input.licensePlate?.trim() || undefined,
+        distanceUnit: input.distanceUnit,
+        volumeUnit: input.volumeUnit,
+        currency: input.currency,
+        defaultFuelVariant: input.defaultFuelVariant,
+        tankCapacity: input.tankCapacity,
+        accentColor: input.accentColor,
+        createdAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      };
+      await storage.upsertVehicle(vehicle);
+      setVehicles((prev) => [...prev, vehicle]);
+      setActiveVehicleId(vehicle.id);
+      await storage.setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicle.id);
+      return vehicle;
+    },
+    [storage]
+  );
 
   const deleteVehicle = useCallback(
     async (vehicleId: string) => {
@@ -312,7 +351,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
       if (!target) return;
       const now = new Date().toISOString();
       const tombstoned: Vehicle = { ...target, deletedAt: now, updatedAt: now };
-      await upsertVehicle(tombstoned);
+      await storage.upsertVehicle(tombstoned);
       setVehicles((prev) =>
         prev.map((v) => (v.id === vehicleId ? tombstoned : v))
       );
@@ -323,7 +362,7 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
         setActiveVehicleId(next?.id ?? null);
       }
     },
-    [activeVehicleId]
+    [activeVehicleId, storage]
   );
 
   const addFillUp = useCallback(
@@ -349,30 +388,35 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
         updatedAt: now,
         deletedAt: null,
       };
-      await upsertFillUp(fillUp);
+      await storage.upsertFillUp(fillUp);
       setFillUps((prev) => [fillUp, ...prev]);
       return fillUp;
     },
-    [localQuotes, location]
+    [localQuotes, location, storage]
   );
 
-  const deleteFillUp = useCallback(async (fillUpId: string) => {
-    const target = fillUpsRef.current.find((f) => f.id === fillUpId);
-    if (!target) return;
-    const now = new Date().toISOString();
-    const tombstoned: FillUp = { ...target, deletedAt: now, updatedAt: now };
-    await upsertFillUp(tombstoned);
-    setFillUps((prev) => prev.map((f) => (f.id === fillUpId ? tombstoned : f)));
-  }, []);
+  const deleteFillUp = useCallback(
+    async (fillUpId: string) => {
+      const target = fillUpsRef.current.find((f) => f.id === fillUpId);
+      if (!target) return;
+      const now = new Date().toISOString();
+      const tombstoned: FillUp = { ...target, deletedAt: now, updatedAt: now };
+      await storage.upsertFillUp(tombstoned);
+      setFillUps((prev) =>
+        prev.map((f) => (f.id === fillUpId ? tombstoned : f))
+      );
+    },
+    [storage]
+  );
 
   const loadSampleData = useCallback(async () => {
     const { vehicles: sampleVehicles, fillUps: sampleFills } =
       buildSampleGarage();
     for (const v of sampleVehicles) {
-      await upsertVehicle(v);
+      await storage.upsertVehicle(v);
     }
     for (const f of sampleFills) {
-      await upsertFillUp(f);
+      await storage.upsertFillUp(f);
     }
     const mergedV = [...vehiclesRef.current, ...sampleVehicles];
     const mergedF = [...sampleFills, ...fillUpsRef.current];
@@ -381,10 +425,10 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     const first = sampleVehicles[0];
     if (first) {
       setActiveVehicleId(first.id);
-      await setMetaValue(ACTIVE_VEHICLE_META_KEY, first.id);
+      await storage.setMetaValue(ACTIVE_VEHICLE_META_KEY, first.id);
       await refreshPricesInternal(false, mergedV, mergedF, first);
     }
-  }, [refreshPricesInternal]);
+  }, [refreshPricesInternal, storage]);
 
   const syncNow = useCallback(async () => {
     if (!supabase || !userId) {
@@ -394,28 +438,28 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
     setIsSyncing(true);
     setSyncError(null);
     try {
-      const result = await syncWithSupabase({
+      const result = await syncRunner({
         client: supabase,
         userId,
         localVehicles: vehiclesRef.current,
         localFillUps: fillUpsRef.current,
         applyRemoteVehicles: async (remoteVehicles) => {
-          for (const rv of remoteVehicles) await upsertVehicle(rv);
-          setVehicles(await loadAllVehicles());
+          for (const rv of remoteVehicles) await storage.upsertVehicle(rv);
+          setVehicles(await storage.loadAllVehicles());
         },
         applyRemoteFillUps: async (remoteFills) => {
-          for (const rf of remoteFills) await upsertFillUp(rf);
-          setFillUps(await loadAllFillUps());
+          for (const rf of remoteFills) await storage.upsertFillUp(rf);
+          setFillUps(await storage.loadAllFillUps());
         },
       });
       setLastSyncedAt(result.syncedAt);
-      await setMetaValue(LAST_SYNCED_META_KEY, result.syncedAt);
+      await storage.setMetaValue(LAST_SYNCED_META_KEY, result.syncedAt);
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : "Cloud sync failed.");
     } finally {
       setIsSyncing(false);
     }
-  }, [supabase, userId]);
+  }, [storage, supabase, syncRunner, userId]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
@@ -486,14 +530,14 @@ export function OctaneStoreProvider({ children }: { children: React.ReactNode })
 
   const syncState: SyncAccountState = useMemo(
     () => ({
-      isConfigured: isSupabaseConfigured(supabaseConfig),
+      isConfigured: supabaseConfigured ?? isSupabaseConfigured(supabaseConfig),
       userId,
       userEmail,
       lastSyncedAt,
       isSyncing,
       error: syncError,
     }),
-    [userId, userEmail, lastSyncedAt, isSyncing, syncError]
+    [supabaseConfigured, userId, userEmail, lastSyncedAt, isSyncing, syncError]
   );
 
   const value = useMemo<OctaneContextValue>(

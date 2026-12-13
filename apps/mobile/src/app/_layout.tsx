@@ -1,50 +1,107 @@
+import {
+  JetBrainsMono_500Medium,
+  JetBrainsMono_700Bold,
+} from "@expo-google-fonts/jetbrains-mono";
+import {
+  PlayfairDisplay_600SemiBold_Italic,
+  PlayfairDisplay_700Bold,
+} from "@expo-google-fonts/playfair-display";
+import {
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+} from "@expo-google-fonts/plus-jakarta-sans";
+import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
+import { DarkTheme, ThemeProvider } from "expo-router/react-navigation";
 import { StatusBar } from "expo-status-bar";
-import React from "react";
-import { useColorScheme } from "react-native";
+import * as SystemUI from "expo-system-ui";
+import React, { useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { OctaneStoreProvider } from "@/state/octane-store";
-import { useOctaneColors } from "@/theme";
+import { obsidian } from "@/theme";
+
+const ObsidianDarkTheme = {
+  ...DarkTheme,
+  colors: {
+    ...DarkTheme.colors,
+    background: obsidian.canvas,
+    card: obsidian.canvasElevated,
+    text: obsidian.ivory,
+    border: obsidian.hairline,
+    primary: obsidian.champagne,
+    notification: obsidian.champagne,
+  },
+};
 
 export default function RootLayout() {
-  const colors = useOctaneColors();
-  const scheme = useColorScheme();
+  const [fontsLoaded, fontError] = useFonts({
+    PlayfairDisplay_700Bold,
+    PlayfairDisplay_600SemiBold_Italic,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    JetBrainsMono_500Medium,
+    JetBrainsMono_700Bold,
+  });
+
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(obsidian.canvas).catch(() => {});
+  }, []);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
+  }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: obsidian.canvas }}
+    >
       <SafeAreaProvider>
-        <OctaneStoreProvider>
-          <StatusBar style={scheme === "light" ? "dark" : "light"} />
-          <Stack
-            screenOptions={{
-              contentStyle: { backgroundColor: colors.canvas },
-              headerStyle: { backgroundColor: colors.surface },
-              headerTintColor: colors.textPrimary,
-              headerShadowVisible: false,
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen
-              name="add-fillup"
-              options={{
-                title: "Log Refueling",
-                presentation: "formSheet",
-                sheetAllowedDetents: [0.88, 1],
-                sheetGrabberVisible: true,
+        <ThemeProvider value={ObsidianDarkTheme}>
+          <OctaneStoreProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                contentStyle: { backgroundColor: obsidian.canvas },
+                headerStyle: { backgroundColor: obsidian.canvasElevated },
+                headerTintColor: obsidian.ivory,
+                headerShadowVisible: false,
               }}
-            />
-            <Stack.Screen
-              name="add-vehicle"
-              options={{
-                title: "Add Vehicle",
-                presentation: "formSheet",
-                sheetAllowedDetents: [0.85, 1],
-                sheetGrabberVisible: true,
-              }}
-            />
-          </Stack>
-        </OctaneStoreProvider>
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="add-fillup"
+                options={{
+                  title: "Log Fill-Up",
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.88, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
+                name="add-vehicle"
+                options={{
+                  title: "Add Vehicle",
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.85, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
+                name="sync-profile"
+                options={{
+                  title: "Sync Profile",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.85, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+            </Stack>
+          </OctaneStoreProvider>
+        </ThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

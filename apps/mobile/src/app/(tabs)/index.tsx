@@ -11,7 +11,6 @@ import {
   Clock,
   Droplets,
   Fuel,
-  MapPin,
   Plus,
   Sparkles,
   Trash2,
@@ -29,6 +28,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { OctaneLogo } from "@/components/octane-logo";
+import { TopStatusPills } from "@/components/top-status-pills";
 import {
   OctaneButton,
   OctaneCard,
@@ -50,6 +50,7 @@ export default function OverviewScreen() {
     fleetAnalytics,
     location,
     localQuotes,
+    syncState,
     selectVehicle,
     deleteFillUp,
     loadSampleData,
@@ -142,35 +143,11 @@ export default function OverviewScreen() {
             </View>
           </View>
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Refresh local fuel prices using location"
-            onPress={() => void refreshLocalPrices(true)}
-            style={({ pressed }) => ({
-              minHeight: 38,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.xs,
-              borderRadius: radius.full,
-              backgroundColor: colors.surface,
-              borderWidth: 1,
-              borderColor: colors.border,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.xs,
-              opacity: pressed ? 0.75 : 1,
-            })}
-          >
-            <MapPin size={14} color={colors.emerald} strokeWidth={2} />
-            <Text
-              numberOfLines={1}
-              style={[
-                typography.caption,
-                { color: colors.textSecondary, maxWidth: 145 },
-              ]}
-            >
-              {location.regionLabel}
-            </Text>
-          </Pressable>
+          <TopStatusPills
+            locationLabel={location.regionLabel}
+            syncState={syncState}
+            onRefreshPrices={() => void refreshLocalPrices(true)}
+          />
         </View>
 
         {vehicles.length === 0 ? (

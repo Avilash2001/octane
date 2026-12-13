@@ -13,6 +13,7 @@ import {
   EconomyTrendChart,
   MonthlySpendChart,
 } from "@/components/telemetry-charts";
+import { TopStatusPills } from "@/components/top-status-pills";
 import {
   OctaneCard,
   SectionHeader,
@@ -32,6 +33,7 @@ export default function AnalyticsScreen() {
     location,
     localQuotes,
     isRefreshingPrices,
+    syncState,
     selectVehicle,
     refreshLocalPrices,
     selectIndianCity,
@@ -48,17 +50,31 @@ export default function AnalyticsScreen() {
         contentContainerStyle={{
           paddingTop: insets.top + spacing.md,
           paddingHorizontal: spacing.lg,
-          paddingBottom: spacing.xxxl,
+          paddingBottom: 118,
           gap: spacing.lg,
         }}
       >
-        <View style={{ gap: 2 }}>
-          <Text style={[typography.title, { color: colors.textPrimary }]}>
-            Telemetry & Local Prices
-          </Text>
-          <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-            Efficiency curves, elapsed cadence, and regional pump benchmarks
-          </Text>
+        <View
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "flex-start",
+            gap: spacing.md,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={[typography.title, { color: colors.textPrimary }]}>
+              Telemetry & Local Prices
+            </Text>
+            <Text style={[typography.subhead, { color: colors.textSecondary }]}>
+              Efficiency curves, elapsed cadence, and regional pump benchmarks
+            </Text>
+          </View>
+          <TopStatusPills
+            locationLabel={location.regionLabel}
+            syncState={syncState}
+            onRefreshPrices={() => void refreshLocalPrices(true)}
+          />
         </View>
 
         {vehicles.length > 0 ? (

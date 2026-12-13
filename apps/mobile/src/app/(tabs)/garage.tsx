@@ -10,6 +10,7 @@ import { Car, CheckCircle2, Plus, Trash2 } from "lucide-react-native";
 import React from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TopStatusPills } from "@/components/top-status-pills";
 import { OctaneButton, OctaneCard } from "@/components/ui-primitives";
 import { useOctaneStore } from "@/state/octane-store";
 import { radius, spacing, typography, useOctaneColors } from "@/theme";
@@ -21,8 +22,11 @@ export default function GarageScreen() {
     vehicles,
     activeVehicleId,
     allVehicleAnalytics,
+    location,
+    syncState,
     selectVehicle,
     deleteVehicle,
+    refreshLocalPrices,
   } = useOctaneStore();
 
   const confirmDeleteVehicle = (id: string, name: string) => {
@@ -71,6 +75,11 @@ export default function GarageScreen() {
               tracked locally
             </Text>
           </View>
+          <TopStatusPills
+            locationLabel={location.regionLabel}
+            syncState={syncState}
+            onRefreshPrices={() => void refreshLocalPrices(true)}
+          />
         </View>
 
         {vehicles.length === 0 ? (

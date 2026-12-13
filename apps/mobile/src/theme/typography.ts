@@ -1,45 +1,71 @@
 import type { TextStyle } from "react-native";
+import { fonts } from "./obsidian";
 
+/**
+ * Editorial & telemetry typography ramp.
+ * Uses bundled static fontFamily names (without fontWeight) so iOS/Android
+ * render the exact Playfair Display, Plus Jakarta Sans, and JetBrains Mono faces.
+ */
 export const typography = {
   heroMetric: {
-    fontSize: 34,
-    lineHeight: 40,
-    fontWeight: "700",
-    letterSpacing: -0.8,
+    fontFamily: fonts.display,
+    fontSize: 48,
+    lineHeight: 54,
+    letterSpacing: -1,
     fontVariant: ["tabular-nums"],
   },
+  editorialHeadline: {
+    fontFamily: fonts.display,
+    fontSize: 36,
+    lineHeight: 42,
+    letterSpacing: -0.6,
+  },
   title: {
+    fontFamily: fonts.sansBold,
     fontSize: 22,
     lineHeight: 28,
-    fontWeight: "700",
     letterSpacing: -0.4,
   },
   headline: {
+    fontFamily: fonts.sansBold,
     fontSize: 17,
     lineHeight: 22,
-    fontWeight: "600",
     letterSpacing: -0.2,
   },
   body: {
+    fontFamily: fonts.sans,
     fontSize: 15,
-    lineHeight: 21,
-    fontWeight: "400",
+    lineHeight: 22,
   },
   subhead: {
+    fontFamily: fonts.sansSemi,
     fontSize: 13,
     lineHeight: 18,
-    fontWeight: "500",
   },
   caption: {
-    fontSize: 12,
+    fontFamily: fonts.mono,
+    fontSize: 11,
     lineHeight: 16,
-    fontWeight: "500",
-    letterSpacing: 0.2,
+    letterSpacing: 0.4,
+  },
+  micro: {
+    fontFamily: fonts.monoBold,
+    fontSize: 10,
+    lineHeight: 14,
+    letterSpacing: 1.8,
+    textTransform: "uppercase",
   },
   metricSmall: {
-    fontSize: 19,
-    lineHeight: 24,
-    fontWeight: "700",
+    fontFamily: fonts.monoBold,
+    fontSize: 18,
+    lineHeight: 23,
     fontVariant: ["tabular-nums"],
+  },
+  button: {
+    fontFamily: fonts.sansBold,
+    fontSize: 14,
+    lineHeight: 18,
+    letterSpacing: 0.9,
+    textTransform: "uppercase",
   },
 } as const satisfies Record<string, TextStyle>;
