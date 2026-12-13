@@ -7,6 +7,18 @@ const PROFILE_GONE_CODES = new Set([
   "bad_jwt",
 ]);
 
+/** The fields supabase-js auth errors carry, read off anything thrown or returned. */
+interface AuthErrorShape {
+  name?: unknown;
+  status?: unknown;
+  code?: unknown;
+  message?: unknown;
+}
+
+function asAuthError(error: unknown): AuthErrorShape | null {
+  return error && typeof error === "object" ? (error as AuthErrorShape) : null;
+}
+
 /**
  * True when an auth error says the Sync Profile was deleted or this phone's
  * session was revoked: the auth server no longer knows the user or the
@@ -15,32 +27,32 @@ const PROFILE_GONE_CODES = new Set([
  * about who the caller is.
  */
 export function isSyncProfileGoneError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const { name, status, code } = error as {
-    name?: unknown;
-    status?: unknown;
-    code?: unknown;
-  };
-  if (name === "AuthSessionMissingError") return true;
-  if (typeof code === "string" && PROFILE_GONE_CODES.has(code)) return true;
+  const err = asAuthError(error);
+  if (!err) return false;
+  if (err.name === "AuthSessionMissingError") return true;
+  if (typeof err.code === "string" && PROFILE_GONE_CODES.has(err.code)) return true;
   // Only the auth server's own answers: a retryable fetch error carries 0 or 5xx.
-  return name === "AuthApiError" && (status === 401 || status === 403);
+  return err.name === "AuthApiError" && (err.status === 401 || err.status === 403);
 }
 
 /** True when signing in failed because the email and password don't match. */
 export function isWrongPasswordError(error: unknown): boolean {
-  if (!error || typeof error !== "object") return false;
-  const { name, status, code, message } = error as {
-    name?: unknown;
-    status?: unknown;
-    code?: unknown;
-    message?: unknown;
-  };
-  if (code === "invalid_credentials") return true;
+  const err = asAuthError(error);
+  if (!err) return false;
+  if (err.code === "invalid_credentials") return true;
   return (
-    name === "AuthApiError" &&
-    status === 400 &&
-    typeof message === "string" &&
-    /invalid login credentials/i.test(message)
+    err.name === "AuthApiError" &&
+    err.status === 400 &&
+    typeof err.message === "string" &&
+    /invalid login credentials/i.test(err.message)
   );
+}
+
+/** True when the auth server couldn't be reached (offline, or a 5xx/timeout). */
+export function isRetryableFetchError(error: unknown): boolean {
+  const err = asAuthError(error);
+  if (!err) return false;
+  if (err.name === "AuthRetryableFetchError") return true;
+  // A fetch that never got an answer, e.g. "Network request failed".
+  return err.name === "TypeError";
 }

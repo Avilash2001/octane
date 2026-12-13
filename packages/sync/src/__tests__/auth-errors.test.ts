@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isSyncProfileGoneError, isWrongPasswordError } from "../auth-errors.ts";
+import {
+  isRetryableFetchError,
+  isSyncProfileGoneError,
+  isWrongPasswordError,
+} from "../auth-errors.ts";
 
 describe("isSyncProfileGoneError", () => {
   it("is true when the auth server no longer knows the user or the session", () => {
@@ -81,5 +85,20 @@ describe("isWrongPasswordError", () => {
       false
     );
     assert.equal(isWrongPasswordError(null), false);
+  });
+});
+
+describe("isRetryableFetchError", () => {
+  it("is true when the auth server couldn't be reached", () => {
+    assert.equal(isRetryableFetchError({ name: "AuthRetryableFetchError", status: 0 }), true);
+    assert.equal(isRetryableFetchError(new TypeError("Network request failed")), true);
+  });
+
+  it("is false for an answer from the auth server", () => {
+    assert.equal(
+      isRetryableFetchError({ name: "AuthApiError", status: 429, code: "over_request_rate_limit" }),
+      false
+    );
+    assert.equal(isRetryableFetchError(null), false);
   });
 });

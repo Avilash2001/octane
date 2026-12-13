@@ -178,13 +178,13 @@ async function expectLocalDataKept(storage: OctaneStorageAdapter) {
   expect(await storage.loadAllFillUps()).toHaveLength(1);
 }
 
-describe("Delete Account", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    process.env.EXPO_OS = "ios";
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  });
+beforeEach(() => {
+  jest.clearAllMocks();
+  process.env.EXPO_OS = "ios";
+  jest.spyOn(Alert, "alert").mockImplementation(() => {});
+});
 
+describe("Delete Account", () => {
   describe("in Settings", () => {
     it("is not offered when signed out", async () => {
       await renderWithStore(<SettingsScreen />, { supabase: null });
@@ -363,6 +363,57 @@ describe("Delete Account", () => {
         expect.stringContaining("stay on this phone")
       );
     });
+
+    it("still signs out when erasing this phone fails, and points to Erase Data", async () => {
+      const storage = storageWithData();
+      storage.eraseAll = jest.fn(async () => {
+        throw new Error("Disk full");
+      });
+      const { supabase } = await renderWithStore(
+        <>
+          <SettingsScreen />
+          <DeleteAccountScreen />
+        </>,
+        { storage }
+      );
+
+      await enterPassword(PASSWORD);
+      await pressDelete();
+
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(supabase!.functions.invoke).toHaveBeenCalledTimes(1);
+      expect(row("settings-sync-profile").getByText("Signed out")).toBeTruthy();
+      expect(Alert.alert).toHaveBeenCalledWith(
+        "Sync Profile deleted",
+        expect.stringContaining("Use Erase Data in Settings to try again.")
+      );
+    });
+
+    it("finishes when the function's answer was lost but the Sync Profile is gone", async () => {
+      const supabase = createFakeSupabase();
+      supabase.functions.invoke.mockResolvedValueOnce({
+        data: null,
+        error: Object.assign(new Error("Failed to send a request to the Edge Function"), {
+          name: "FunctionsFetchError",
+        }),
+      });
+      supabase.auth.getUser.mockResolvedValue({
+        data: { user: null },
+        error: authError("AuthApiError", 403, "user_not_found"),
+      });
+      const { storage } = await renderWithStore(<DeleteAccountScreen />, { supabase });
+
+      await enterPassword(PASSWORD);
+      await pressDelete();
+
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(supabase.auth.signOut).toHaveBeenCalledWith({ scope: "local" });
+      expect(await storage.loadAllVehicles()).toEqual([]);
+    });
   });
 
   describe("a failed deletion", () => {
@@ -419,12 +470,6 @@ describe("Delete Account", () => {
 });
 
 describe("Sync Profile deleted from another device", () => {
-  beforeEach(() => {
-    jest.clearAllMocks();
-    process.env.EXPO_OS = "ios";
-    jest.spyOn(Alert, "alert").mockImplementation(() => {});
-  });
-
   it("signs out when Sync Now finds the Sync Profile gone, keeps local data, and says why", async () => {
     const supabase = createFakeSupabase();
     supabase.auth.getUser.mockResolvedValue({
@@ -469,6 +514,31 @@ describe("Sync Profile deleted from another device", () => {
     expect(await screen.findAllByText(DELETED_ELSEWHERE)).not.toHaveLength(0);
     expect(row("settings-sync-profile").getByText("Signed out")).toBeTruthy();
     await expectLocalDataKept(storage);
+  });
+
+  it("says why at launch when the session was refused while the app was closed", async () => {
+    const supabase = createFakeSupabase();
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null } } as never);
+    const storage = createMemoryStorageAdapter({
+      vehicles: [VEHICLE],
+      fillUps: [FILL_UP],
+      meta: { signed_in_user_id: "user-123" },
+    });
+    await renderWithStore(<SyncProfileScreen />, { supabase, storage });
+
+    expect(await screen.findByText(DELETED_ELSEWHERE)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign In & Enable Sync" })).toBeTruthy();
+    await expectLocalDataKept(storage);
+    expect(await storage.getMetaValue("signed_in_user_id")).toBe("");
+  });
+
+  it("says nothing at launch for a phone that was never signed in", async () => {
+    const supabase = createFakeSupabase();
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null } } as never);
+    await renderWithStore(<SyncProfileScreen />, { supabase });
+
+    await screen.findByRole("button", { name: "Sign In & Enable Sync" });
+    expect(screen.queryByText(DELETED_ELSEWHERE)).toBeNull();
   });
 
   it("lets the user dismiss the notice", async () => {

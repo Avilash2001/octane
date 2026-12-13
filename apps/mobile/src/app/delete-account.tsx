@@ -36,13 +36,15 @@ export default function DeleteAccountScreen() {
     }
     setBusy(true);
     try {
-      await deleteAccount(password, { alsoEraseLocal });
+      const { localEraseFailed } = await deleteAccount(password, { alsoEraseLocal });
       router.dismissTo("/(tabs)");
       Alert.alert(
         "Sync Profile deleted",
-        alsoEraseLocal
-          ? "You're signed out, and this phone's data was erased too."
-          : "You're signed out. Your Vehicles and Fill-Ups stay on this phone."
+        localEraseFailed
+          ? "You're signed out, but this phone's data couldn't be erased. Use Erase Data in Settings to try again."
+          : alsoEraseLocal
+            ? "You're signed out, and this phone's data was erased too."
+            : "You're signed out. Your Vehicles and Fill-Ups stay on this phone."
       );
     } catch (err) {
       if (process.env.EXPO_OS === "ios") {

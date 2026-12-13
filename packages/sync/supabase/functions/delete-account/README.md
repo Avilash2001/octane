@@ -5,7 +5,7 @@
 What it does, in order:
 
 1. Verifies the caller's JWT with the auth server (`auth.getUser(token)`), so a forged or expired token, a revoked session or an already-deleted user is refused with `401`.
-2. Hard-deletes the auth user with `auth.admin.deleteUser`. In one transaction this removes the user's sessions and refresh tokens (ending every session on every phone) and, by `on delete cascade`, their `vehicles`, `fill_ups` and Erase Point rows. If it fails, nothing is deleted and the function returns `500 delete_failed`.
+2. Hard-deletes the auth user with `auth.admin.deleteUser`. In one transaction this removes the user's sessions and refresh tokens (ending every session on every phone) and, by `on delete cascade`, their `vehicles`, `fill_ups` and Erase Point (`erase_points`, from the Erase Point migration) rows. If it fails, nothing is deleted and the function returns `500 delete_failed`.
 3. Sweeps `fill_ups`, `vehicles` and `erase_points` for the user id, so what is removed is explicit. A table that doesn't exist yet is skipped; any other sweep error is logged, and the call still succeeds because the Sync Profile is already gone.
 
 Responses are JSON: `200 { "ok": true }`, or `{ "ok": false, "error": "method_not_allowed" | "unauthorized" | "server_misconfigured" | "delete_failed" }`.

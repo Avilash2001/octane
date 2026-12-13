@@ -6,9 +6,10 @@
 // sweeps the caller's rows from every table that holds them.
 //
 // All or nothing: the auth user is deleted first, in one statement that
-// cascades to `vehicles`, `fill_ups` and the Erase Point row (all reference
-// `auth.users` with `on delete cascade`) and removes every session and
-// refresh token of the user, which ends their sessions everywhere. If that
+// cascades to `vehicles`, `fill_ups` and `erase_points` (the Erase Point
+// migration's table; all reference `auth.users` with `on delete cascade`) and
+// removes every session and refresh token of the user, which ends their
+// sessions everywhere. If that
 // fails, nothing has been deleted. The explicit sweep afterwards states what
 // is removed and catches any row a missing cascade would leave behind.
 //
