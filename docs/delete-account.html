@@ -3,74 +3,191 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="How to delete your Octane Sync Profile and data, in the app or by request, and what is kept." />
   <title>Octane — Account &amp; Data Deletion</title>
   <style>
     :root {
       color-scheme: dark;
-      --bg: #0b0f17;
-      --card: #121826;
-      --border: rgba(255, 255, 255, 0.08);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #f59e0b;
-      --emerald: #10b981;
+      --canvas: #070709;
+      --surface: #121216;
+      --raised: #1a1a20;
+      --hairline: rgba(255, 255, 255, 0.08);
+      --ivory: #f5f1e8;
+      --muted: #a39e93;
+      --champagne: #dfc07c;
+      --champagne-shadow: #7e6431;
+      --emerald: #34d399;
+      --crimson: #f87171;
     }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
+      padding: 32px 16px 48px;
+      background: radial-gradient(circle at 50% 0%, #18181e 0%, var(--canvas) 60%) fixed;
+      color: var(--ivory);
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
       line-height: 1.65;
-      padding: 32px 16px;
     }
     main {
-      max-width: 720px;
+      max-width: 760px;
       margin: 0 auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 32px;
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 24px;
+      padding: 36px 32px;
     }
-    h1 { margin-top: 0; font-size: 1.85rem; letter-spacing: -0.02em; }
-    h2 { margin-top: 1.6rem; font-size: 1.15rem; color: var(--accent); }
-    p, li { color: var(--muted); }
     .badge {
       display: inline-block;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
-      color: var(--emerald);
-      background: rgba(16, 185, 129, 0.14);
-      padding: 4px 10px;
+      letter-spacing: 0.08em;
+      color: var(--champagne);
+      border: 1px solid rgba(223, 192, 124, 0.35);
+      padding: 4px 12px;
       border-radius: 999px;
-      margin-bottom: 12px;
+      margin-bottom: 16px;
     }
-    a { color: var(--accent); }
-    code { color: var(--text); }
+    h1 {
+      margin: 0 0 12px;
+      font-family: "Playfair Display", Georgia, serif;
+      font-size: 2.1rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    h2 {
+      margin: 2.4rem 0 0.8rem;
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--champagne);
+    }
+    h3 { margin: 0 0 0.4rem; font-size: 1.08rem; color: var(--ivory); }
+    p, li { color: var(--muted); }
+    strong { color: var(--ivory); }
+    a { color: var(--champagne); }
+    code { color: var(--ivory); font-size: 0.92em; }
+    ol, ul { padding-left: 1.3rem; }
+    li + li { margin-top: 0.3rem; }
+    .card {
+      background: var(--raised);
+      border: 1px solid var(--hairline);
+      border-radius: 18px;
+      padding: 20px 22px;
+      margin: 14px 0;
+    }
+    .card.danger { border-color: rgba(248, 113, 113, 0.22); }
+    .card.danger .tag { color: var(--crimson); }
+    .tag {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--emerald);
+      margin-bottom: 6px;
+    }
+    .path { color: var(--ivory); font-weight: 600; }
+    .cta {
+      display: inline-block;
+      margin: 6px 0 4px;
+      padding: 12px 22px;
+      border-radius: 14px;
+      background: var(--champagne);
+      color: #0e0e12;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-decoration: none;
+      box-shadow: 4px 4px 0 var(--champagne-shadow);
+    }
+    .kept { color: var(--emerald); font-weight: 700; }
+    .gone { color: var(--crimson); font-weight: 700; }
+    .note { font-size: 0.9rem; }
+    .back { margin-top: 2.4rem; }
   </style>
 </head>
 <body>
   <main>
-    <span class="badge">OCTANE: FUEL &amp; MILEAGE TRACKER • DEVELOPER: AVILASH2001</span>
+    <span class="badge">OCTANE — FUEL &amp; MILEAGE TRACKER · DEVELOPER: AVILASH2001</span>
     <h1>Account &amp; Data Deletion</h1>
-    <p>This page explains how to delete your optional Cloud Sync account and any associated data stored by <strong>Octane: Fuel &amp; Mileage Tracker</strong> (published by <strong>Avilash2001</strong>).</p>
+    <p>This page explains how to delete your data from <strong>Octane — Fuel &amp; Mileage Tracker</strong>, published on Google Play by <strong>Avilash2001</strong>, and what is kept afterwards.</p>
+    <p>Octane works without an account. Its only account is the optional <strong>Sync Profile</strong> (an email and password) that syncs your Vehicles and Fill-Ups between your phones. If you never signed in, none of your data is on our servers.</p>
 
-    <h2>1. Steps to Request Account &amp; Data Deletion</h2>
+    <h2>1. Delete in the app</h2>
+    <p>Both actions are in Octane's Settings: open the <span class="path">Garage</span> tab, tap the <span class="path">gear</span> next to the title, and scroll to <span class="path">Danger Zone</span>. Both take effect immediately and can't be undone.</p>
+
+    <div class="card danger">
+      <span class="tag">Delete your Sync Profile</span>
+      <h3>Delete Account</h3>
+      <p>Deletes your Sync Profile and every Vehicle and Fill-Up stored in the cloud. Shown only while you're signed in.</p>
+      <ol>
+        <li>Go to <span class="path">Settings → Danger Zone → Delete Account</span>.</li>
+        <li>Enter your Sync Profile password.</li>
+        <li>Choose whether to <strong>also erase data on this phone</strong> (ticked by default). Untick it to keep using Octane on this phone without an account.</li>
+        <li>Tap <span class="path">Delete Account</span>. You're signed out once it's done.</li>
+      </ol>
+      <p class="note">This needs an internet connection. If the password is wrong or the cloud can't be reached, nothing is deleted and Octane tells you why.</p>
+    </div>
+
+    <div class="card danger">
+      <span class="tag">Delete your data, keep your Sync Profile</span>
+      <h3>Erase Data</h3>
+      <p>Removes every Vehicle and Fill-Up from this phone, the Sample Garage included. When you're signed in, it also removes them from the cloud and from your other phones the next time they sync. Your Sync Profile stays and you stay signed in.</p>
+      <ol>
+        <li>Go to <span class="path">Settings → Danger Zone → Erase Data</span>.</li>
+        <li>Check the counts in the confirmation and tap <span class="path">Erase</span>.</li>
+      </ol>
+      <p class="note">When signed in, the cloud is erased first. If it can't be reached, nothing is erased, on the phone or in the cloud. Erase Data is offered only while this phone holds data: on a new or empty phone, tap <span class="path">Sync Now</span> in <span class="path">Settings → Sync Profile</span> first, so the phone holds your cloud data and the counts are right.</p>
+    </div>
+
+    <h2>2. Request deletion without the app</h2>
+    <p>If you no longer have Octane installed, ask the developer to delete your data:</p>
     <ol>
-      <li>Send an email to <a href="mailto:avilashghosh2001@gmail.com?subject=Octane%20Account%20Deletion%20Request">avilashghosh2001@gmail.com</a> with the subject <code>Octane Account Deletion Request</code> from your registered email address (or open a request at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a>).</li>
-      <li>Specify whether you want <strong>full account deletion</strong> or <strong>cloud sync data deletion only</strong> (deleting synced vehicles and refueling logs while keeping your account).</li>
-      <li>Requests are verified and processed within <strong>7 days</strong>.</li>
+      <li>Email <a href="mailto:avilashghosh2001@gmail.com?subject=Octane%20Account%20Deletion%20Request">avilashghosh2001@gmail.com</a> from the email address of your Sync Profile, with the subject <code>Octane Account Deletion Request</code>.</li>
+      <li>Say what you want deleted: your <strong>whole Sync Profile</strong> (the same as Delete Account), or <strong>only your cloud Vehicles and Fill-Ups</strong> (the same as Erase Data, keeping the Sync Profile).</li>
+      <li>We confirm the request comes from the Sync Profile's owner, carry it out within <strong>7 days</strong>, and reply when it's done.</li>
     </ol>
+    <p><a class="cta" href="mailto:avilashghosh2001@gmail.com?subject=Octane%20Account%20Deletion%20Request">EMAIL A REQUEST</a></p>
+    <p class="note">Can't email? Open an issue at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a>. GitHub issues are public, so don't post your email address there: we'll reply with a private way to confirm the request.</p>
 
-    <h2>2. Deleting Local Device Data Anytime</h2>
-    <p>If you use Octane locally without signing in, no personal data is stored on our servers. You can delete individual vehicles or fill-ups inside the app, or clear all local data by uninstalling Octane.</p>
+    <h2>3. What is deleted and what is kept</h2>
 
-    <h2>3. Data Deleted &amp; Retention Policy</h2>
-    <ul>
-      <li><strong>Deleted immediately upon processing:</strong> Your Supabase authentication account (email address &amp; user ID), all synced <code>vehicles</code> records, and all synced <code>fill_ups</code> records (including optional station names, notes, and approximate city/coordinates attached to synced entries).</li>
-      <li><strong>Retained data:</strong> None. No personal user data or synced logs are retained after deletion is completed.</li>
-    </ul>
+    <div class="card">
+      <h3>Delete Account, or a request for full deletion</h3>
+      <ul>
+        <li><span class="gone">Deleted:</span> your Sync Profile (email address, user ID and password) and every session it has, on every device.</li>
+        <li><span class="gone">Deleted:</span> every Vehicle and Fill-Up of yours in the cloud, with everything in them: amounts, costs, odometer readings, station names, notes, and the city and approximate coordinates attached to a Fill-Up. Vehicles and Fill-Ups you had already deleted one by one go too.</li>
+        <li><span class="gone">Deleted:</span> the record of when you last used Erase Data.</li>
+        <li><strong>Nothing of yours stays in our database.</strong></li>
+        <li><span class="kept">Kept on your phones:</span> the data on this phone, if you untick "Also erase data on this phone". Your other phones are signed out when they next sync or renew their sign-in, and keep the data stored on them until you erase it there (Settings → Erase Data) or uninstall Octane.</li>
+      </ul>
+    </div>
 
-    <p><a href="./">&larr; Back to Octane Privacy Policy</a></p>
+    <div class="card">
+      <h3>Erase Data, or a request for cloud data only</h3>
+      <ul>
+        <li><span class="gone">Deleted:</span> every Vehicle and Fill-Up on this phone.</li>
+        <li><span class="gone">Deleted, when signed in:</span> every Vehicle and Fill-Up of yours in the cloud, with everything in them, including ones you had already deleted one by one.</li>
+        <li><span class="gone">Deleted on your other phones:</span> their copies, the next time each one syncs. A phone keeps only what was added or changed on it since its own last sync, which it then syncs as usual; a phone that has never synced keeps everything. Your other phones need Octane 0.3.0 or later for this: update them before erasing, or an older version may sync the data back.</li>
+        <li><span class="kept">Kept:</span> your Sync Profile (email address and user ID), so you stay signed in and can keep syncing.</li>
+        <li><span class="kept">Kept:</span> the time of the erase, so your other phones know to erase too. It holds no Vehicle or Fill-Up data, and it's deleted with your Sync Profile.</li>
+        <li><span class="kept">Kept on the phone:</span> your Benchmark City and app settings.</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h3>Deleting one Vehicle or Fill-Up</h3>
+      <p>Deleting a single Vehicle or Fill-Up hides it, but Octane keeps the deleted record, with its contents, so your other phones learn about the deletion when they sync. When you sync, that record is stored in the cloud too. Use Erase Data or Delete Account to remove those records.</p>
+    </div>
+
+    <div class="card">
+      <h3>Without a Sync Profile</h3>
+      <p>Everything stays on your phone. Erase Data removes it all, and uninstalling Octane removes it too.</p>
+    </div>
+
+    <p class="note">Your cloud data is stored with Supabase, our hosting provider. Deleted data is never restored. Copies in the provider's routine backups and service logs, if any, expire on the provider's own schedule.</p>
+
+    <p class="back"><a href="./">&larr; Octane Privacy Policy</a></p>
   </main>
 </body>
 </html>
