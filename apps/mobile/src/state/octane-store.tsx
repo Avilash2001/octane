@@ -163,13 +163,12 @@ const OctaneContext = createContext<OctaneContextValue | null>(null);
 const LAST_SYNCED_META_KEY = "last_synced_at";
 // The latest Erase Point this phone has handled, exactly as the server stamped it.
 const HANDLED_ERASE_POINT_META_KEY = "handled_erase_point";
-
-export const CLOUD_ERASE_FAILED_MESSAGE =
-  "Couldn't reach the cloud. Nothing was erased.";
 // The hand-picked Benchmark City; an empty value means none (detect instead).
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
 // Set once the Location Primer has been answered, whatever the answer.
 const LOCATION_PRIMER_META_KEY = "location_primer_answered";
+
+const CLOUD_ERASE_FAILED_MESSAGE = "Couldn't reach the cloud. Nothing was erased.";
 
 /** A saved city name, if it is still one of the benchmark cities. */
 function knownBenchmarkCity(saved: string | null): string | null {
@@ -600,13 +599,13 @@ export function OctaneStoreProvider({
   // Erase Data and Sync Now never overlap: a sync in flight would write the
   // erased rows back, to the cloud or to this phone.
   const isSyncingRef = useRef(false);
-  const erasesInFlightRef = useRef(0);
+  const isErasingRef = useRef(false);
 
   const eraseData = useCallback(async () => {
     if (isSyncingRef.current) {
       throw new Error("Wait for Sync Now to finish, then try again.");
     }
-    erasesInFlightRef.current += 1;
+    isErasingRef.current = true;
     try {
       // Signed in: cloud first, all or nothing. Nothing local changes unless
       // the cloud erase and its Erase Point landed.
@@ -640,7 +639,7 @@ export function OctaneStoreProvider({
           .catch(() => {});
       }
     } finally {
-      erasesInFlightRef.current -= 1;
+      isErasingRef.current = false;
     }
     // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
     await refreshPricesInternal(false, [], [], null).catch(() => {});
@@ -651,7 +650,7 @@ export function OctaneStoreProvider({
       setSyncError("Sign in to sync across devices.");
       return;
     }
-    if (erasesInFlightRef.current > 0) {
+    if (isErasingRef.current) {
       setSyncError("Wait for Erase Data to finish, then try again.");
       return;
     }

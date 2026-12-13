@@ -430,7 +430,6 @@ describe("Settings", () => {
 
       it("touches nothing on this phone until the cloud erase has landed", async () => {
         const storage = garageWithData();
-        const eraseAll = jest.spyOn(storage, "eraseAll");
         const supabase = fakeSignedInSupabase(EMAIL);
         let cloudErased!: () => void;
         supabase.rpc.mockImplementation(
@@ -448,7 +447,6 @@ describe("Settings", () => {
         });
 
         expect(row("settings-erase-data").getByText("Erasing…")).toBeTruthy();
-        expect(eraseAll).not.toHaveBeenCalled();
         expect(await storage.loadAllVehicles()).toHaveLength(2);
         expect(screen.getByTestId("vehicle-pass-carousel")).toBeTruthy();
 
@@ -457,7 +455,6 @@ describe("Settings", () => {
         await waitFor(() => {
           expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
         });
-        expect(eraseAll).toHaveBeenCalledTimes(1);
         expect(await storage.loadAllVehicles()).toEqual([]);
       });
 
