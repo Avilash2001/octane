@@ -4,6 +4,7 @@ import { router } from "expo-router";
 import { Check, X } from "lucide-react-native";
 import React, { useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
   Keyboard,
   KeyboardAvoidingView,
   Pressable,
@@ -89,8 +90,17 @@ export default function AddVehicleScreen() {
   const handleSave = async () => {
     setSubmitted(true);
     setSaveError(null);
-    const { values } = validateVehicleDraft(draft, { submitted: true, currentYear });
-    if (!values || savingRef.current) return;
+    const { values, errors } = validateVehicleDraft(draft, {
+      submitted: true,
+      currentYear,
+    });
+    if (!values) {
+      // accessibilityLiveRegion is Android-only; announce for VoiceOver too.
+      const firstError = errors.name ?? errors.year;
+      if (firstError) AccessibilityInfo.announceForAccessibility(firstError);
+      return;
+    }
+    if (savingRef.current) return;
 
     savingRef.current = true;
     Keyboard.dismiss();

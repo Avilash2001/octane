@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Defs, LinearGradient, Stop } from "react-native-svg";
 import { obsidian, radius, typography } from "@/theme";
 import {
+  getMetallicFinish,
   METALLIC_FINISHES,
   type MetallicFinish,
   type MetallicFinishId,
@@ -20,8 +21,7 @@ export function FinishSwatches({
   selectedId: MetallicFinishId;
   onSelect: (id: MetallicFinishId) => void;
 }) {
-  const selected =
-    METALLIC_FINISHES.find((f) => f.id === selectedId) ?? METALLIC_FINISHES[0]!;
+  const selected = getMetallicFinish(selectedId);
 
   return (
     <View style={{ gap: 12, paddingHorizontal: 20 }}>

@@ -10,7 +10,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
-import { StyleSheet } from "react-native";
+import { AccessibilityInfo, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddVehicleScreen from "../app/add-vehicle";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
@@ -164,12 +164,17 @@ describe("Add Vehicle — metallic finish flow", () => {
   });
 
   it("asks for a name before saving and stays open", async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, "announceForAccessibility")
+      .mockImplementation(() => {});
     const storage = await renderAddVehicle();
     expect(screen.queryByTestId("add-vehicle-name-error")).toBeNull();
 
     await fireEvent.press(screen.getByTestId("save-vehicle"));
 
     expect(screen.getByTestId("add-vehicle-name-error")).toHaveTextContent(/name/i);
+    // VoiceOver has no live regions, so the error is announced explicitly.
+    expect(announce).toHaveBeenCalledWith(expect.stringMatching(/name/i));
     expect(router.back).not.toHaveBeenCalled();
     expect(await savedVehicles(storage)).toHaveLength(0);
   });

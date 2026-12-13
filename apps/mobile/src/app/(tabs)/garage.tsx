@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EmptyVault, VaultPassList } from "@/components/garage/collector-vault";
 import { NeoPopButton } from "@/components/neo-pop-button";
@@ -40,6 +40,14 @@ export default function GarageScreen() {
     0
   );
   const openAddVehicle = () => router.push("/add-vehicle");
+  const archiveVehicle = (vehicleId: string) => {
+    deleteVehicle(vehicleId).catch((err: unknown) => {
+      Alert.alert(
+        "Couldn't archive Vehicle",
+        err instanceof Error ? err.message : "Please try again."
+      );
+    });
+  };
 
   if (!isHydrated) {
     return (
@@ -110,7 +118,7 @@ export default function GarageScreen() {
             <VaultPassList
               passes={passes}
               onSelectVehicle={selectVehicle}
-              onArchiveVehicle={(id) => void deleteVehicle(id)}
+              onArchiveVehicle={archiveVehicle}
             />
             <View style={{ paddingHorizontal: GUTTER, gap: 12 }}>
               {vehicles.length > 1 ? (

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  getMetallicFinish,
   METALLIC_FINISHES,
   resolveMetallicFinish,
 } from "../theme/metallic-finishes.ts";
@@ -33,6 +34,11 @@ describe("Obsidian Design Tokens", () => {
 });
 
 describe("Curated Metallic Finishes", () => {
+  it("looks up a finish by id", () => {
+    assert.equal(getMetallicFinish("crimson-satin").label, "Crimson Satin");
+    assert.equal(getMetallicFinish("brushed-titanium").accent, "#CBD5E1");
+  });
+
   it("exposes the 5 curated metallic finishes with required gradient and accent metadata", () => {
     assert.equal(METALLIC_FINISHES.length, 5);
     assert.deepEqual(

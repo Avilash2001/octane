@@ -5,7 +5,7 @@
  */
 import type { DistanceUnit, FuelVariantId, Vehicle, VolumeUnit } from "@octane/core";
 import {
-  METALLIC_FINISHES,
+  getMetallicFinish,
   type MetallicFinishId,
 } from "../theme/metallic-finishes.ts";
 import { buildVehiclePasses, type VehiclePassModel } from "./overview-view-model.ts";
@@ -64,7 +64,7 @@ function unitPresetFor(id: UnitPresetId): UnitPreset {
 }
 
 function finishAccentFor(id: MetallicFinishId): string {
-  return (METALLIC_FINISHES.find((f) => f.id === id) ?? METALLIC_FINISHES[0]!).accent;
+  return getMetallicFinish(id).accent;
 }
 
 function parseYear(raw: string): number | undefined {

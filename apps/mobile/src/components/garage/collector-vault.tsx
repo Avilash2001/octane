@@ -1,9 +1,10 @@
 import * as Haptics from "expo-haptics";
 import { Archive, Plus } from "lucide-react-native";
 import React from "react";
-import { Alert, Pressable, Text, View, useWindowDimensions } from "react-native";
+import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import { confirmDestructive } from "@/components/confirm-destructive";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { PASS_HEIGHT, PASS_RADIUS, VehiclePass } from "@/components/vehicle-pass";
 import { obsidian, radius, typography } from "@/theme";
@@ -12,24 +13,15 @@ import type { VehiclePassModel } from "@/view-models/overview-view-model";
 const GUTTER = 20;
 const MAX_PASS_WIDTH = 560;
 
-/**
- * Native confirmation before a Vehicle is archived (Alert on iOS/Android,
- * `window.confirm` on web where `Alert.alert` is a no-op).
- */
+/** Native confirmation before a Vehicle is archived (a tombstone, not undoable in-app). */
 export function confirmVehicleArchive(vehicleName: string, onConfirm: () => void) {
-  const title = `Archive ${vehicleName}?`;
-  const message =
-    "This Vehicle and its Fill-Ups leave your Garage, Overview and Insights.";
-
-  if (process.env.EXPO_OS === "web") {
-    if (globalThis.confirm?.(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-
-  Alert.alert(title, message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Archive", style: "destructive", onPress: onConfirm },
-  ]);
+  confirmDestructive({
+    title: `Archive ${vehicleName}?`,
+    message:
+      "This Vehicle and its Fill-Ups leave your Garage, Overview and Insights. This can't be undone.",
+    actionLabel: "Archive",
+    onConfirm,
+  });
 }
 
 function useVaultPassWidth() {

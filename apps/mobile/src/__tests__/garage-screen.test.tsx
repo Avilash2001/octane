@@ -87,8 +87,10 @@ const SAFE_AREA_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-async function renderGarage(seed?: { vehicles?: Vehicle[]; fillUps?: FillUp[] }) {
-  const storage = createMemoryStorageAdapter(seed);
+async function renderGarage(
+  seed?: { vehicles?: Vehicle[]; fillUps?: FillUp[] },
+  storage = createMemoryStorageAdapter(seed)
+) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
@@ -239,6 +241,25 @@ describe("Garage — Collector Vault", () => {
     await waitFor(() => {
       expect(screen.getByTestId("vehicle-pass-veh-2-active-badge")).toBeTruthy();
     });
+  });
+
+  it("alerts when an archive cannot be saved", async () => {
+    const storage = createMemoryStorageAdapter({ vehicles: VEHICLES, fillUps: FILL_UPS });
+    storage.upsertVehicle = async () => {
+      throw new Error("Disk full");
+    };
+    await renderGarage(undefined, storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("vault-pass-veh-2")).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Archive Himalayan 450" }));
+    await pressAlertButton("Archive");
+
+    await waitFor(() => {
+      expect(Alert.alert).toHaveBeenLastCalledWith("Couldn't archive Vehicle", "Disk full");
+    });
+    expect(screen.getByTestId("vault-pass-veh-2")).toBeTruthy();
   });
 
   it("gives every archive control a 44pt touch target", async () => {

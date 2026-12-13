@@ -1,29 +1,20 @@
 import { Trash2 } from "lucide-react-native";
 import React from "react";
-import { Alert, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { confirmDestructive } from "@/components/confirm-destructive";
 import { fonts, obsidian, typography } from "@/theme";
 import type { FillUpLedgerRowModel } from "@/view-models/overview-view-model";
 
 const TABULAR = { fontVariant: ["tabular-nums" as const] };
 
-/**
- * Native confirmation before a Fill-Up is removed (Alert on iOS/Android,
- * `window.confirm` on web where `Alert.alert` is a no-op).
- */
+/** Native confirmation before a Fill-Up is removed from the ledger. */
 export function confirmFillUpDeletion(onConfirm: () => void) {
-  const title = "Delete Fill-Up?";
-  const message =
-    "This Fill-Up will be removed from the ledger and its Interval analytics.";
-
-  if (process.env.EXPO_OS === "web") {
-    if (globalThis.confirm?.(`${title}\n\n${message}`)) onConfirm();
-    return;
-  }
-
-  Alert.alert(title, message, [
-    { text: "Cancel", style: "cancel" },
-    { text: "Delete", style: "destructive", onPress: onConfirm },
-  ]);
+  confirmDestructive({
+    title: "Delete Fill-Up?",
+    message: "This Fill-Up will be removed from the ledger and its Interval analytics.",
+    actionLabel: "Delete",
+    onConfirm,
+  });
 }
 
 export interface FillUpLedgerProps {

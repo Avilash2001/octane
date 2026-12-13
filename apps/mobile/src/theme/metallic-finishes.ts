@@ -70,6 +70,11 @@ export const METALLIC_FINISHES: readonly MetallicFinish[] = [
 
 const DEFAULT_FINISH = METALLIC_FINISHES[0]!;
 
+/** Looks up a curated finish by id, falling back to Obsidian Brass. */
+export function getMetallicFinish(id: MetallicFinishId): MetallicFinish {
+  return METALLIC_FINISHES.find((f) => f.id === id) ?? DEFAULT_FINISH;
+}
+
 const LEGACY_FINISH_MATCHERS: readonly {
   tokens: readonly string[];
   finish: MetallicFinish;
