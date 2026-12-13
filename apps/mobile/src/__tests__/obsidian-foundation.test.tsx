@@ -224,7 +224,7 @@ describe("Obsidian Foundation UI & Navigation", () => {
       );
 
       expect(screen.getByText("Local")).toBeTruthy();
-      expect(screen.getByText("Bengaluru, IN")).toBeTruthy();
+      expect(screen.getByText("Bengaluru")).toBeTruthy();
 
       await fireEvent.press(
         screen.getByRole("button", { name: /Open Sync Profile/i })

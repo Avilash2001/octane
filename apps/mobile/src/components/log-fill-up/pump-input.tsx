@@ -1,12 +1,12 @@
 import React from "react";
 import {
-  StyleSheet,
   Text,
   TextInput,
   View,
   type ReturnKeyTypeOptions,
   type TextInputInstance,
 } from "react-native";
+import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { fonts, obsidian, radius, typography } from "@/theme";
 
 /** Large thumb-zone numeric input with a unit suffix and an inline error. */
@@ -35,8 +35,9 @@ export function PumpInput({
   onSubmitEditing?: () => void;
   inputRef?: React.Ref<TextInputInstance>;
 }) {
+  const { focused, onFocus, onBlur } = useFieldFocus();
   return (
-    <View style={{ flex: 1, gap: 6 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
       <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>{label}</Text>
       <View
         style={{
@@ -48,8 +49,7 @@ export function PumpInput({
           borderRadius: radius.md,
           borderCurve: "continuous",
           backgroundColor: obsidian.surface,
-          borderWidth: error ? 1 : StyleSheet.hairlineWidth,
-          borderColor: error ? obsidian.crimson : obsidian.hairlineBright,
+          ...fieldBorder(focused, error),
         }}
       >
         <TextInput
@@ -67,17 +67,23 @@ export function PumpInput({
           submitBehavior={returnKeyType === "done" ? "blurAndSubmit" : "submit"}
           onSubmitEditing={onSubmitEditing}
           autoFocus={autoFocus}
+          onFocus={onFocus}
+          onBlur={onBlur}
           selectionColor={obsidian.champagne}
           style={{
             flex: 1,
+            // Lets the field shrink so the unit suffix always stays visible.
+            minWidth: 0,
+            width: "100%",
             minHeight: 58,
+            ...NO_FOCUS_OUTLINE,
             color: obsidian.ivory,
             fontFamily: fonts.monoBold,
             fontSize: 24,
             fontVariant: ["tabular-nums"],
           }}
         />
-        <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
+        <Text style={[typography.caption, { color: obsidian.ivoryMuted }]}>
           {unit}
         </Text>
       </View>

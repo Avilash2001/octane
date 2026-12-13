@@ -30,7 +30,10 @@ export function SelectorPills<Id extends string>({
       accessibilityLabel={accessibilityLabel}
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ gap: 8, paddingHorizontal: 20 }}
+      // ScrollViews grow by default; inside a flexGrow form that stretches the
+      // pills into tall ovals. Hold the row to its content height.
+      style={{ flexGrow: 0, flexShrink: 0 }}
+      contentContainerStyle={{ gap: 8, paddingHorizontal: 20, alignItems: "center" }}
     >
       {options.map((option) => {
         const selected = option.id === selectedId;
@@ -48,9 +51,9 @@ export function SelectorPills<Id extends string>({
               }
               onSelect(option.id);
             }}
-            style={{
+            style={({ pressed }) => ({
               minHeight: 44,
-              paddingHorizontal: 14,
+              paddingHorizontal: 16,
               borderRadius: radius.full,
               borderWidth: selected ? 1 : StyleSheet.hairlineWidth,
               borderColor: selected ? obsidian.champagne : obsidian.hairlineBright,
@@ -58,19 +61,21 @@ export function SelectorPills<Id extends string>({
               flexDirection: "row",
               alignItems: "center",
               gap: 8,
-            }}
+              opacity: pressed && !selected ? 0.75 : 1,
+            })}
           >
             {option.dotColor ? (
               <View
                 style={{
-                  width: 7,
-                  height: 7,
-                  borderRadius: 4,
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
                   backgroundColor: option.dotColor,
                 }}
               />
             ) : null}
             <Text
+              numberOfLines={1}
               style={{
                 fontFamily: selected ? fonts.sansBold : fonts.sansSemi,
                 fontSize: 13,

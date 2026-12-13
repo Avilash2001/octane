@@ -1,6 +1,6 @@
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { Cloud, MapPin } from "lucide-react-native";
+import { MapPin } from "lucide-react-native";
 import React from "react";
 import { Pressable, Text, View } from "react-native";
 import type { SyncAccountState } from "@/state/octane-store";
@@ -24,6 +24,8 @@ export function TopStatusPills({
 }: TopStatusPillsProps) {
   const isConnected = Boolean(syncState.userId);
   const statusLabel = isConnected ? "Synced" : "Local";
+  // "Bengaluru, IN" → "Bengaluru": the pill only needs the city to stay compact.
+  const cityLabel = locationLabel.split(",")[0]?.trim() || locationLabel;
 
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -59,10 +61,10 @@ export function TopStatusPills({
             fontFamily: fonts.mono,
             fontSize: 11,
             color: obsidian.ivoryMuted,
-            maxWidth: 110,
+            maxWidth: 96,
           }}
         >
-          {locationLabel}
+          {cityLabel}
         </Text>
       </Pressable>
       <Pressable
@@ -87,7 +89,7 @@ export function TopStatusPills({
         style={({ pressed }) => ({
           minHeight: 34,
           minWidth: 44,
-          paddingHorizontal: 10,
+          paddingHorizontal: 12,
           borderRadius: 999,
           backgroundColor: obsidian.surface,
           borderWidth: 1,
@@ -107,7 +109,6 @@ export function TopStatusPills({
             backgroundColor: isConnected ? obsidian.emerald : obsidian.champagne,
           }}
         />
-        <Cloud size={13} color={obsidian.ivoryMuted} strokeWidth={2} />
         <Text
           style={{
             fontFamily: fonts.mono,

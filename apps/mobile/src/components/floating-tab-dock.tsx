@@ -261,14 +261,14 @@ export function FloatingTabDock({
                   ctaAnimatedStyle,
                 ]}
               >
-                <Plus size={18} color="#0A0A0C" strokeWidth={2.6} />
+                <Plus size={18} color={obsidian.ink} strokeWidth={2.6} />
                 <Text
                   style={{
                     fontFamily: fonts.sansBold,
                     fontSize: 11,
                     letterSpacing: 0.7,
                     textTransform: "uppercase",
-                    color: "#0A0A0C",
+                    color: obsidian.ink,
                   }}
                 >
                   Log

@@ -1,6 +1,5 @@
 import React from "react";
 import {
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -8,6 +7,7 @@ import {
   type ReturnKeyTypeOptions,
   type TextInputInstance,
 } from "react-native";
+import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { fonts, obsidian, radius, typography } from "@/theme";
 
 /** Labelled obsidian text input with a hairline border and an inline error. */
@@ -40,8 +40,9 @@ export function ObsidianField({
   inputRef?: React.Ref<TextInputInstance>;
   style?: { flex?: number };
 }) {
+  const { focused, onFocus, onBlur } = useFieldFocus();
   return (
-    <View style={[{ gap: 6 }, style]}>
+    <View style={[{ gap: 6, minWidth: 0 }, style]}>
       <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>{label}</Text>
       <TextInput
         ref={inputRef}
@@ -60,14 +61,17 @@ export function ObsidianField({
         returnKeyType={returnKeyType}
         submitBehavior={returnKeyType === "done" ? "blurAndSubmit" : "submit"}
         onSubmitEditing={onSubmitEditing}
+        onFocus={onFocus}
+        onBlur={onBlur}
         selectionColor={obsidian.champagne}
         style={{
           minHeight: 52,
+          minWidth: 0,
+          ...NO_FOCUS_OUTLINE,
           paddingHorizontal: 14,
           borderRadius: radius.md,
           borderCurve: "continuous",
-          borderWidth: error ? 1 : StyleSheet.hairlineWidth,
-          borderColor: error ? obsidian.crimson : obsidian.hairlineBright,
+          ...fieldBorder(focused, error),
           backgroundColor: obsidian.surface,
           color: obsidian.ivory,
           fontFamily: fonts.sansSemi,

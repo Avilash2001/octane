@@ -42,6 +42,12 @@ export const typography = {
     fontSize: 13,
     lineHeight: 18,
   },
+  /** Sans helper copy (hints, empty states); mono `caption` stays for data. */
+  footnote: {
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: 18,
+  },
   caption: {
     fontFamily: fonts.mono,
     fontSize: 11,

@@ -13,6 +13,8 @@ export const obsidian = {
   hairlineBright: "rgba(255, 255, 255, 0.16)",
   specularTop: "rgba(255, 255, 255, 0.22)",
   ivory: "#F5F1E8",
+  /** Text and icons on champagne faces. */
+  ink: "#0A0A0C",
   ivoryMuted: "#A39E93",
   ivorySubtle: "#6E6A61",
   champagne: "#DFC07C",

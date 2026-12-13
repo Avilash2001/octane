@@ -1,7 +1,8 @@
 import { MS_PER_DAY } from "@octane/core";
 import { ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react-native";
 import React from "react";
-import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { ObsidianField } from "@/components/add-vehicle/obsidian-field";
 import { fonts, obsidian, radius, typography } from "@/theme";
 
 /** How far back a receipt can be backfilled. */
@@ -68,11 +69,26 @@ export function FillUpDetails({
           paddingTop: 10,
         }}
       >
-        <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
+        <Text
+          numberOfLines={1}
+          style={[typography.micro, { color: obsidian.ivoryMuted, flexShrink: 0 }]}
+        >
           Time, station & notes
         </Text>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-          <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "flex-end",
+            gap: 6,
+            flexShrink: 1,
+            marginLeft: 12,
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={[typography.caption, { color: obsidian.ivorySubtle, flexShrink: 1 }]}
+          >
             {summary}
           </Text>
           <Chevron size={16} color={obsidian.ivoryMuted} />
@@ -118,19 +134,21 @@ export function FillUpDetails({
               <ChevronRight size={18} color={obsidian.ivory} />
             </StepButton>
           </View>
-          <DetailInput
+          <ObsidianField
             testID="fill-up-station"
-            label="Station"
+            label="Station · optional"
             value={stationName}
             onChangeText={onStationNameChange}
-            placeholder="e.g. IndianOil, Shell, BPCL"
+            placeholder="IndianOil, Shell, BPCL…"
           />
-          <DetailInput
+          <ObsidianField
             testID="fill-up-notes"
-            label="Notes"
+            label="Notes · optional"
             value={notes}
             onChangeText={onNotesChange}
             placeholder="Trip or driving notes"
+            autoCapitalize="sentences"
+            returnKeyType="done"
           />
         </View>
       ) : null}
@@ -169,45 +187,5 @@ function StepButton({
     >
       {children}
     </Pressable>
-  );
-}
-
-function DetailInput({
-  testID,
-  label,
-  value,
-  onChangeText,
-  placeholder,
-}: {
-  testID: string;
-  label: string;
-  value: string;
-  onChangeText: (text: string) => void;
-  placeholder: string;
-}) {
-  return (
-    <TextInput
-      testID={testID}
-      accessibilityLabel={label}
-      value={value}
-      onChangeText={onChangeText}
-      placeholder={`${label} (optional), ${placeholder}`}
-      placeholderTextColor={obsidian.ivorySubtle}
-      keyboardAppearance="dark"
-      returnKeyType="done"
-      selectionColor={obsidian.champagne}
-      style={{
-        minHeight: 48,
-        paddingHorizontal: 14,
-        borderRadius: radius.md,
-        borderCurve: "continuous",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: obsidian.hairlineBright,
-        backgroundColor: obsidian.surface,
-        color: obsidian.ivory,
-        fontFamily: fonts.sans,
-        fontSize: 15,
-      }}
-    />
   );
 }

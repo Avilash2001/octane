@@ -57,7 +57,7 @@ export function NeoPopButton({
   const borderColor = isChampagne
     ? obsidian.champagneBright
     : obsidian.hairlineBright;
-  const textColor = isChampagne ? "#0A0A0C" : obsidian.ivory;
+  const textColor = isChampagne ? obsidian.ink : obsidian.ivory;
   const depth = compact ? 3 : 4;
   const isDisabled = disabled || loading;
 
@@ -159,6 +159,7 @@ export function NeoPopButton({
             <>
               {icon}
               <Text
+                numberOfLines={1}
                 style={{
                   fontFamily: fonts.sansBold,
                   fontSize: compact ? 13 : 14,
