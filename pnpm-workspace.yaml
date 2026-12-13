@@ -4,3 +4,6 @@ packages:
 
 minimumReleaseAgeExclude:
   - "node-releases"
+
+overrides:
+  react-dom: 19.3.0
