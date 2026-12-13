@@ -139,7 +139,12 @@ const INDIA_DEFAULT_RATE: IndianCityFuelRate = {
   cngPerKg: 81.50,
 };
 
-function matchIndianCityRate(regionLabel?: string | null): IndianCityFuelRate | null {
+/**
+ * The Indian city whose pump rates price a region label: a city named in the
+ * label wins over a state match, so "Pune, Maharashtra" resolves to Pune, not
+ * Mumbai; a state-only label falls back to that state's listed city.
+ */
+export function matchIndianCityRate(regionLabel?: string | null): IndianCityFuelRate | null {
   if (!regionLabel) return null;
   const lower = regionLabel.toLowerCase();
   if (lower.includes("bangalore")) {
@@ -152,11 +157,9 @@ function matchIndianCityRate(regionLabel?: string | null): IndianCityFuelRate | 
     return INDIAN_CITY_FUEL_RATES.find((c) => c.city === "Gurugram") ?? null;
   }
   return (
-    INDIAN_CITY_FUEL_RATES.find(
-      (c) =>
-        lower.includes(c.city.toLowerCase()) ||
-        lower.includes(c.state.toLowerCase())
-    ) ?? null
+    INDIAN_CITY_FUEL_RATES.find((c) => lower.includes(c.city.toLowerCase())) ??
+    INDIAN_CITY_FUEL_RATES.find((c) => lower.includes(c.state.toLowerCase())) ??
+    null
   );
 }
 

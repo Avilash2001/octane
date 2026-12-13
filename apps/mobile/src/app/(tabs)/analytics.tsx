@@ -139,7 +139,7 @@ export default function InsightsScreen() {
 
             {model.pumpVsBenchmark ? (
               <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
-                <InsightsSectionLabel title="Pump Unit Price vs Local Benchmark" />
+                <InsightsSectionLabel title="Pump Unit Price vs Local Benchmark Price" />
                 <PumpVsBenchmark model={model.pumpVsBenchmark} />
               </View>
             ) : null}

@@ -10,6 +10,7 @@ import {
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
+  matchIndianCityRate,
   type FuelVariantId,
   type IntervalMetric,
   type LocalFuelPriceQuote,
@@ -19,6 +20,7 @@ import {
   type VolumeUnit,
 } from "@octane/core";
 import { benchmarkPriceFor, formatUnitPrice } from "./fuel-pricing.ts";
+import { formatOdometer } from "./overview-view-model.ts";
 
 const PLACEHOLDER = "--";
 const MONTH_NAMES = [
@@ -99,16 +101,15 @@ function formatDayMonth(iso: string): string {
   return `${d.getDate()} ${MONTH_NAMES[d.getMonth()]}`;
 }
 
-/** "Jan 2026" for a YYYY-MM month key. */
-function formatMonthYear(monthKey: string): string {
-  const [year, month] = monthKey.split("-");
-  const name = MONTH_NAMES[Number(month) - 1];
-  return name && year ? `${name} ${year}` : monthKey;
+/** "Jan" for a YYYY-MM month key, or null when it doesn't parse. */
+function monthName(monthKey: string): string | null {
+  return MONTH_NAMES[Number(monthKey.slice(5, 7)) - 1] ?? null;
 }
 
-function formatDistance(distance: number, vehicle: Vehicle): string {
-  const locale = vehicle.currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
-  return `${Math.round(distance).toLocaleString(locale)} ${vehicle.distanceUnit}`;
+/** "Jan 2026" for a YYYY-MM month key. */
+function formatMonthYear(monthKey: string): string {
+  const name = monthName(monthKey);
+  return name ? `${name} ${monthKey.slice(0, 4)}` : monthKey;
 }
 
 /**
@@ -128,7 +129,7 @@ export function buildEconomySeries(
     .map((iv) => {
       const valueLabel = iv.fuelEconomy.toFixed(1);
       const dateLabel = formatDayMonth(iv.loggedAt);
-      const distance = `+${formatDistance(iv.distanceDelta, vehicle)}`;
+      const distance = `+${formatOdometer(iv.distanceDelta, vehicle)}`;
       const elapsed = formatElapsed(iv.elapsedMs);
       return {
         id: iv.fillUpId,
@@ -168,7 +169,7 @@ export function buildSpendSeries(
   });
   return {
     readouts,
-    axisLabels: recent.map((m) => MONTH_NAMES[Number(m.monthKey.slice(5, 7)) - 1] ?? m.label),
+    axisLabels: recent.map((m) => monthName(m.monthKey) ?? m.label),
   };
 }
 
@@ -289,20 +290,13 @@ export function buildBenchmarkQuoteRows(
 }
 
 /**
- * Indian city benchmarks, marking the one the current region label names.
- * Matches the city itself (not its state) so "Pune, Maharashtra" never lights
- * up Mumbai.
+ * Indian city benchmarks, marking the one whose pump rates core uses to price
+ * the current region label.
  */
 export function buildBenchmarkCityOptions(
   regionLabel: string
 ): BenchmarkCityOptionModel[] {
-  const lower = regionLabel.toLowerCase();
-  const aliases: Record<string, string> = { bangalore: "Bengaluru", gurgaon: "Gurugram" };
-  const aliased = Object.entries(aliases).find(([alias]) => lower.includes(alias))?.[1];
-  const active =
-    aliased ??
-    INDIAN_CITY_FUEL_RATES.find((c) => lower.includes(c.city.toLowerCase()))?.city ??
-    null;
+  const active = matchIndianCityRate(regionLabel)?.city ?? null;
   return INDIAN_CITY_FUEL_RATES.map((c) => ({
     city: c.city,
     state: c.state,

@@ -9,7 +9,6 @@ import { fonts, obsidian } from "@/theme";
 export interface TopStatusPillsProps {
   locationLabel: string;
   syncState: SyncAccountState;
-  onOpenBenchmarkSelector?: () => void;
   onOpenSyncProfile?: () => void;
 }
 
@@ -21,7 +20,6 @@ export interface TopStatusPillsProps {
 export function TopStatusPills({
   locationLabel,
   syncState,
-  onOpenBenchmarkSelector,
   onOpenSyncProfile,
 }: TopStatusPillsProps) {
   const isConnected = Boolean(syncState.userId);
@@ -37,11 +35,7 @@ export function TopStatusPills({
           if (process.env.EXPO_OS === "ios") {
             void Haptics.selectionAsync();
           }
-          if (onOpenBenchmarkSelector) {
-            onOpenBenchmarkSelector();
-          } else {
-            router.push("/benchmark-selector");
-          }
+          router.push("/benchmark-selector");
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={({ pressed }) => ({

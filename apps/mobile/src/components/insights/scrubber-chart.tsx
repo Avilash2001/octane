@@ -37,6 +37,8 @@ import type { ChartSeries } from "@/view-models/insights-view-model";
 const CHART_HEIGHT = 156;
 const READOUT_BAND = 58;
 const SETTLE_SPRING = { damping: 22, stiffness: 320, reduceMotion: ReduceMotion.System };
+// Opacity only, so it is kept under Reduced Motion (spec #1: drop translations
+// and springs, keep clear opacity/colour transitions).
 const FADE = { duration: 140, reduceMotion: ReduceMotion.Never };
 
 export interface ScrubberChartProps {
@@ -292,7 +294,7 @@ export function ScrubberChart({
                       width={bar.width}
                       height={Math.max(0, bar.height - 3)}
                       rx={3}
-                      fill={isSelected ? obsidian.champagneShadow : "#000000"}
+                      fill={isSelected ? obsidian.champagneShadow : obsidian.canvas}
                     />
                     <Rect
                       testID={`${testID}-bar-${i}`}

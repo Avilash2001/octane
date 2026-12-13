@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { fetchLocationFuelPrice, resolveLocalFuelPriceQuote } from "../fuel-prices.ts";
+import {
+  fetchLocationFuelPrice,
+  matchIndianCityRate,
+  resolveLocalFuelPriceQuote,
+} from "../fuel-prices.ts";
 
 describe("Indian fuel price intelligence", () => {
   it("computes Indian city-level quotes for Petrol, XP95, Diesel, and CNG in INR", () => {
@@ -45,5 +49,20 @@ describe("Indian fuel price intelligence", () => {
     assert.equal(quote.source, "community-cache");
     assert.equal(quote.confidence, "high");
     assert.equal(quote.pricePerDisplayUnit, 109.5);
+  });
+});
+
+describe("matchIndianCityRate", () => {
+  it("prefers a named city over its state", () => {
+    assert.equal(matchIndianCityRate("Pune, Maharashtra")?.city, "Pune");
+    assert.equal(matchIndianCityRate("Noida, Uttar Pradesh")?.city, "Noida");
+  });
+
+  it("falls back to the state's listed city, then to aliases or nothing", () => {
+    assert.equal(matchIndianCityRate("Nagpur, Maharashtra")?.city, "Mumbai");
+    assert.equal(matchIndianCityRate("Bangalore Urban")?.city, "Bengaluru");
+    assert.equal(matchIndianCityRate("Gurgaon")?.city, "Gurugram");
+    assert.equal(matchIndianCityRate("Singapore"), null);
+    assert.equal(matchIndianCityRate(null), null);
   });
 });

@@ -203,9 +203,13 @@ describe("buildBenchmarkCityOptions", () => {
     assert.deepEqual(active.map((c) => c.city), ["Pune"]);
   });
 
-  it("does not match a city by its state", () => {
+  it("marks the state's benchmark city when only the state matches", () => {
     const active = buildBenchmarkCityOptions("Nagpur, Maharashtra").filter((c) => c.isActive);
-    assert.deepEqual(active, []);
+    assert.deepEqual(active.map((c) => c.city), ["Mumbai"]);
+  });
+
+  it("marks nothing outside the Indian city list", () => {
+    assert.deepEqual(buildBenchmarkCityOptions("Singapore").filter((c) => c.isActive), []);
   });
 
   it("understands legacy city names", () => {
