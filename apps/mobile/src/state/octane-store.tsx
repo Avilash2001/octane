@@ -79,6 +79,8 @@ export interface SyncAccountState {
   error: string | null;
 }
 
+export type LocationPrimerAnswer = "approximate-location" | "choose-city";
+
 interface OctaneContextValue {
   isHydrated: boolean;
   vehicles: Vehicle[];
@@ -92,6 +94,17 @@ interface OctaneContextValue {
   localQuotes: Partial<Record<FuelVariantId, LocalFuelPriceQuote>>;
   isRefreshingPrices: boolean;
   syncState: SyncAccountState;
+  /**
+   * The Location Primer is waiting for an answer: it hasn't been answered, location
+   * permission isn't granted, and no Benchmark City is saved. False until hydrated.
+   */
+  isLocationPrimerPending: boolean;
+  /**
+   * Answers the Location Primer for good. "approximate-location" asks for location
+   * permission and re-detects the Benchmark City; "choose-city" leaves the pick to
+   * the Benchmark Selector.
+   */
+  answerLocationPrimer: (answer: LocationPrimerAnswer) => Promise<void>;
   selectVehicle: (vehicleId: string) => void;
   addVehicle: (input: AddVehicleInput) => Promise<Vehicle>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
@@ -116,6 +129,8 @@ const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
 const LAST_SYNCED_META_KEY = "last_synced_at";
 // The hand-picked Benchmark City; an empty value means none (detect instead).
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
+// Set once the Location Primer has been answered, whatever the answer.
+const LOCATION_PRIMER_META_KEY = "location_primer_answered";
 
 /** A saved city name, if it is still one of the benchmark cities. */
 function knownBenchmarkCity(saved: string | null): string | null {
@@ -171,6 +186,9 @@ export function OctaneStoreProvider({
     Partial<Record<FuelVariantId, LocalFuelPriceQuote>>
   >({});
   const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
+  const [isLocationPrimerPending, setIsLocationPrimerPending] = useState(false);
+  // Set by any answer, so a hydration still in flight can't raise the primer after it.
+  const primerAnsweredRef = useRef(false);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -268,18 +286,28 @@ export function OctaneStoreProvider({
         savedActiveId,
         savedSynced,
         savedBenchmarkCity,
+        savedPrimerAnswer,
+        permissionStatus,
       ] = await Promise.all([
         storage.loadAllVehicles(),
         storage.loadAllFillUps(),
         storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
         storage.getMetaValue(LAST_SYNCED_META_KEY),
         storage.getMetaValue(BENCHMARK_CITY_META_KEY),
+        storage.getMetaValue(LOCATION_PRIMER_META_KEY),
+        locationPort.getPermissionStatus(),
       ]);
 
       if (!mounted) return;
       if (benchmarkCityRef.current === undefined) {
         benchmarkCityRef.current = knownBenchmarkCity(savedBenchmarkCity);
       }
+      if (savedPrimerAnswer) primerAnsweredRef.current = true;
+      setIsLocationPrimerPending(
+        !primerAnsweredRef.current &&
+          permissionStatus !== "granted" &&
+          !benchmarkCityRef.current
+      );
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
@@ -296,7 +324,7 @@ export function OctaneStoreProvider({
     return () => {
       mounted = false;
     };
-  }, [refreshPricesInternal, storage]);
+  }, [locationPort, refreshPricesInternal, storage]);
 
   // Optional Supabase auth listener
   useEffect(() => {
@@ -337,6 +365,14 @@ export function OctaneStoreProvider({
     [activeVehicle, refreshPricesInternal]
   );
 
+  /** Any answer, or a Benchmark City chosen some other way, retires the primer for good. */
+  const markLocationPrimerAnswered = useCallback(async () => {
+    setIsLocationPrimerPending(false);
+    if (primerAnsweredRef.current) return;
+    primerAnsweredRef.current = true;
+    await storage.setMetaValue(LOCATION_PRIMER_META_KEY, "1");
+  }, [storage]);
+
   const setBenchmarkCity = useCallback(
     async (city: string) => {
       const known = knownBenchmarkCity(city);
@@ -344,19 +380,32 @@ export function OctaneStoreProvider({
       benchmarkCityRef.current = known;
       await Promise.all([
         storage.setMetaValue(BENCHMARK_CITY_META_KEY, known),
+        markLocationPrimerAnswered(),
         refreshLocalPrices(false),
       ]);
     },
-    [refreshLocalPrices, storage]
+    [markLocationPrimerAnswered, refreshLocalPrices, storage]
   );
 
   const clearBenchmarkCity = useCallback(async () => {
     benchmarkCityRef.current = null;
     await Promise.all([
       storage.setMetaValue(BENCHMARK_CITY_META_KEY, ""),
+      markLocationPrimerAnswered(),
       refreshLocalPrices(true),
     ]);
-  }, [refreshLocalPrices, storage]);
+  }, [markLocationPrimerAnswered, refreshLocalPrices, storage]);
+
+  const answerLocationPrimer = useCallback(
+    async (answer: LocationPrimerAnswer) => {
+      await Promise.all([
+        markLocationPrimerAnswered(),
+        // Asks for permission (no city is picked while the primer shows), then detects.
+        answer === "approximate-location" ? refreshLocalPrices(true) : undefined,
+      ]);
+    },
+    [markLocationPrimerAnswered, refreshLocalPrices]
+  );
 
   const selectVehicle = useCallback(
     (vehicleId: string) => {
@@ -608,6 +657,8 @@ export function OctaneStoreProvider({
       localQuotes,
       isRefreshingPrices,
       syncState,
+      isLocationPrimerPending,
+      answerLocationPrimer,
       selectVehicle,
       addVehicle,
       deleteVehicle,
@@ -634,6 +685,8 @@ export function OctaneStoreProvider({
       localQuotes,
       isRefreshingPrices,
       syncState,
+      isLocationPrimerPending,
+      answerLocationPrimer,
       selectVehicle,
       addVehicle,
       deleteVehicle,

@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { ClubWelcomeStage } from "@/components/overview/club-welcome-stage";
 import { FillUpLedger } from "@/components/overview/fill-up-ledger";
+import { LocationPrimerStage } from "@/components/overview/location-primer-stage";
 import { TelemetryStrip } from "@/components/overview/telemetry-strip";
 import { VehiclePassCarousel } from "@/components/overview/vehicle-pass-carousel";
 import { TabHeader } from "@/components/tab-header";
@@ -30,6 +31,8 @@ export default function OverviewScreen() {
     location,
     localQuotes,
     syncState,
+    isLocationPrimerPending,
+    answerLocationPrimer,
     selectVehicle,
     deleteFillUp,
     loadSampleData,
@@ -66,6 +69,22 @@ export default function OverviewScreen() {
   // The launch splash covers hydration, so there is nothing of our own to show.
   if (!isHydrated) {
     return <View style={{ flex: 1, backgroundColor: obsidian.canvas }} />;
+  }
+
+  // The one-time Location Primer comes before Club Welcome and the garage.
+  if (isLocationPrimerPending) {
+    return (
+      <LocationPrimerStage
+        topInset={insets.top}
+        bottomInset={insets.bottom}
+        onUseApproximateLocation={() => void answerLocationPrimer("approximate-location")}
+        onChooseCity={() => {
+          // Dismissing the Benchmark Selector still counts as an answer.
+          void answerLocationPrimer("choose-city");
+          router.push("/benchmark-selector");
+        }}
+      />
+    );
   }
 
   const header = (
