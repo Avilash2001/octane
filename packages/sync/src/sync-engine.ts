@@ -6,7 +6,28 @@ export interface SyncResult {
   pushedFillUps: number;
   pulledVehicles: number;
   pulledFillUps: number;
+  /**
+   * When this sync read the device's records, by the device's clock. Records
+   * changed after it weren't pushed, so the next sync counts them as changed
+   * since this one.
+   */
   syncedAt: string;
+  /**
+   * True when this sync found an Erase Point the device hadn't handled and
+   * erased the device's older records for it.
+   */
+  eraseApplied: boolean;
+  /**
+   * The Erase Point the device must now record as handled, exactly as the
+   * server stamped it; null when there was no new one.
+   */
+  erasePoint: string | null;
+}
+
+/** Ids of the device's records an Erase Point erased. */
+export interface ErasedRecords {
+  vehicleIds: string[];
+  fillUpIds: string[];
 }
 
 interface RemoteVehicleRow {
@@ -174,22 +195,126 @@ export function mergeLastWriteWins<T extends { id: string; updatedAt: string }>(
   return { merged, toPush, toSaveLocally };
 }
 
+/**
+ * An Erase Point's time in ms. The server stamps microseconds, which not every
+ * JS engine parses, so the fraction is cut to milliseconds first.
+ */
+export function parseErasePoint(erasePoint: string): number {
+  return Date.parse(erasePoint.replace(/(\.\d{3})\d+/, "$1"));
+}
+
+/** True when `erasePoint` is one the device hasn't handled yet. */
+export function isNewErasePoint(
+  erasePoint: string | null,
+  handledErasePoint: string | null
+): erasePoint is string {
+  if (!erasePoint) return false;
+  if (!handledErasePoint) return true;
+  if (erasePoint === handledErasePoint) return false;
+  const point = parseErasePoint(erasePoint);
+  const handled = parseErasePoint(handledErasePoint);
+  // Unreadable: it differs from the handled one, and Erase Points only move forward.
+  if (Number.isNaN(point) || Number.isNaN(handled)) return true;
+  // Equal ms but a different string is the same Erase Point formatted another
+  // way; treating it as new would erase this phone's own fresh data again.
+  return point > handled;
+}
+
+/**
+ * The device's records an Erase Point erases (ADR 0002): every one not changed
+ * since the device's own last successful sync. Both times come from the
+ * device's clock, so a skewed clock can't save erased records. A Vehicle with
+ * a surviving Fill-Up survives too, since the cloud keeps no Fill-Up without
+ * its Vehicle.
+ */
+export function recordsErasedBy(
+  lastSyncedAt: string,
+  localVehicles: Vehicle[],
+  localFillUps: FillUp[]
+): ErasedRecords {
+  const lastSync = Date.parse(lastSyncedAt);
+  const changedSinceSync = (r: { updatedAt: string }) =>
+    Date.parse(r.updatedAt) > lastSync;
+
+  const survivingFillUps = localFillUps.filter(changedSinceSync);
+  const neededVehicleIds = new Set(survivingFillUps.map((f) => f.vehicleId));
+  return {
+    vehicleIds: localVehicles
+      .filter((v) => !changedSinceSync(v) && !neededVehicleIds.has(v.id))
+      .map((v) => v.id),
+    fillUpIds: localFillUps.filter((f) => !changedSinceSync(f)).map((f) => f.id),
+  };
+}
+
+async function readErasePoint(
+  client: SupabaseClient,
+  userId: string
+): Promise<string | null> {
+  const { data, error } = await client
+    .from("erase_points")
+    .select("erase_point")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  const erasePoint = (data as { erase_point: string | null } | null)?.erase_point;
+  return erasePoint ?? null;
+}
+
+/**
+ * Sync Now: merges the device's records with the cloud's by last-write-wins
+ * (ADR 0001), after applying any Erase Point the device hasn't handled
+ * (ADR 0002).
+ *
+ * `handledErasePoint` and `lastSyncedAt` are the device's own; null means it
+ * has handled none, or never synced. A device that has never synced keeps all
+ * its records. Recording the returned Erase Point as handled, and `syncedAt`
+ * as the last sync, is the caller's job, in that order: a device that has
+ * advanced its last sync but not its handled Erase Point would apply the same
+ * Erase Point again and erase what this sync pulled.
+ */
 export async function syncWithSupabase(params: {
   client: SupabaseClient;
   userId: string;
   localVehicles: Vehicle[];
   localFillUps: FillUp[];
+  handledErasePoint: string | null;
+  lastSyncedAt: string | null;
   applyRemoteVehicles: (vehicles: Vehicle[]) => Promise<void>;
   applyRemoteFillUps: (fillUps: FillUp[]) => Promise<void>;
+  /** Hard-deletes these records from the device. Must throw if it fails. */
+  eraseLocalRecords: (records: ErasedRecords) => Promise<void>;
 }): Promise<SyncResult> {
   const {
     client,
     userId,
-    localVehicles,
-    localFillUps,
+    handledErasePoint,
+    lastSyncedAt,
     applyRemoteVehicles,
     applyRemoteFillUps,
+    eraseLocalRecords,
   } = params;
+  let { localVehicles, localFillUps } = params;
+  // The local records were read by the caller before this call.
+  const syncedAt = new Date().toISOString();
+
+  const cloudErasePoint = await readErasePoint(client, userId);
+  const erasePoint = isNewErasePoint(cloudErasePoint, handledErasePoint)
+    ? cloudErasePoint
+    : null;
+  // A device that has never synced has nothing the erase covered.
+  const eraseSince = erasePoint !== null ? lastSyncedAt : null;
+  const eraseApplied = eraseSince !== null;
+
+  if (eraseSince !== null) {
+    const erased = recordsErasedBy(eraseSince, localVehicles, localFillUps);
+    if (erased.vehicleIds.length > 0 || erased.fillUpIds.length > 0) {
+      await eraseLocalRecords(erased);
+    }
+    const erasedVehicles = new Set(erased.vehicleIds);
+    const erasedFillUps = new Set(erased.fillUpIds);
+    localVehicles = localVehicles.filter((v) => !erasedVehicles.has(v.id));
+    localFillUps = localFillUps.filter((f) => !erasedFillUps.has(f.id));
+  }
 
   const [vehRes, fillRes] = await Promise.all([
     client.from("vehicles").select("*").eq("user_id", userId),
@@ -235,6 +360,8 @@ export async function syncWithSupabase(params: {
     pushedFillUps: fillMerge.toPush.length,
     pulledVehicles: vehicleMerge.toSaveLocally.length,
     pulledFillUps: fillMerge.toSaveLocally.length,
-    syncedAt: new Date().toISOString(),
+    syncedAt,
+    eraseApplied,
+    erasePoint,
   };
 }

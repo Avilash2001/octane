@@ -1,7 +1,7 @@
 import type { FillUp, Vehicle } from "@octane/core";
 import * as SQLite from "expo-sqlite";
 
-import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -265,5 +265,24 @@ export async function eraseAll(): Promise<void> {
     await db.runAsync("DELETE FROM sync_meta WHERE key = ?", [
       ACTIVE_VEHICLE_META_KEY,
     ]);
+  });
+}
+
+export async function eraseRecords({
+  vehicleIds,
+  fillUpIds,
+}: RecordIds): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const id of fillUpIds) {
+      await db.runAsync("DELETE FROM fill_ups WHERE id = ?", [id]);
+    }
+    for (const id of vehicleIds) {
+      await db.runAsync("DELETE FROM vehicles WHERE id = ?", [id]);
+      await db.runAsync("DELETE FROM sync_meta WHERE key = ? AND value = ?", [
+        ACTIVE_VEHICLE_META_KEY,
+        id,
+      ]);
+    }
   });
 }

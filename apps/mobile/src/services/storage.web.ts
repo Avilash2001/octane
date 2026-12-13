@@ -1,6 +1,6 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
-import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -70,4 +70,32 @@ export async function eraseAll(): Promise<void> {
   const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
   delete meta[ACTIVE_VEHICLE_META_KEY];
   storage.setItem(WEB_META_KEY, JSON.stringify(meta));
+}
+
+// Throws like eraseAll; each key is written whole, fill-ups first, so a
+// failure never leaves a Fill-Up whose Vehicle is gone.
+export async function eraseRecords({
+  vehicleIds,
+  fillUpIds,
+}: RecordIds): Promise<void> {
+  const storage = globalThis.localStorage;
+  if (!storage) return; // nothing was ever saved
+  const erasedFillUps = new Set(fillUpIds);
+  const erasedVehicles = new Set(vehicleIds);
+  const fillUps = readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
+  storage.setItem(
+    WEB_FILLUPS_KEY,
+    JSON.stringify(fillUps.filter((f) => !erasedFillUps.has(f.id)))
+  );
+  const vehicles = readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
+  storage.setItem(
+    WEB_VEHICLES_KEY,
+    JSON.stringify(vehicles.filter((v) => !erasedVehicles.has(v.id)))
+  );
+  const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
+  const activeId = meta[ACTIVE_VEHICLE_META_KEY];
+  if (activeId && erasedVehicles.has(activeId)) {
+    delete meta[ACTIVE_VEHICLE_META_KEY];
+    storage.setItem(WEB_META_KEY, JSON.stringify(meta));
+  }
 }

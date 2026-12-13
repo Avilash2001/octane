@@ -146,4 +146,35 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
       expect((await storage.loadAllFillUps()).map((f) => f.id)).toEqual(["fill-new"]);
     });
   });
+
+  describe("eraseRecords", () => {
+    it("hard-deletes only the given Vehicles and Fill-Ups", async () => {
+      await storage.upsertFillUp(fillUp("fill-2", "veh-archived"));
+
+      await storage.eraseRecords({
+        vehicleIds: ["veh-archived"],
+        fillUpIds: ["fill-1", "fill-2"],
+      });
+
+      expect((await storage.loadAllVehicles()).map((v) => v.id)).toEqual(["veh-1"]);
+      expect((await storage.loadAllFillUps()).map((f) => f.id)).toEqual([
+        "fill-deleted",
+      ]);
+    });
+
+    it("keeps the active vehicle unless it is erased, and every other setting", async () => {
+      await storage.eraseRecords({ vehicleIds: ["veh-archived"], fillUpIds: [] });
+      expect(await storage.getMetaValue("active_vehicle_id")).toBe("veh-1");
+
+      await storage.eraseRecords({
+        vehicleIds: ["veh-1"],
+        fillUpIds: ["fill-1", "fill-deleted"],
+      });
+      expect(await storage.getMetaValue("active_vehicle_id")).toBeNull();
+      expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
+      expect(await storage.getMetaValue("last_synced_at")).toBe(
+        "2026-04-01T00:00:00.000Z"
+      );
+    });
+  });
 });
