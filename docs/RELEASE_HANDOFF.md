@@ -25,6 +25,18 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - `public.vehicles` and `public.fill_ups` with `rowsecurity = true`
   - Granular `SELECT` / `INSERT` / `UPDATE` / `DELETE` policies scoped `TO authenticated` using `(select auth.uid()) = user_id`
   - Indexes: `vehicles_user_updated_idx`, `fill_ups_user_updated_idx`, `fill_ups_vehicle_odometer_idx`
+- **Deletion requests by email/GitHub** (the no-app route on `delete-account.html`, promised within 7 days): confirm the sender owns the Sync Profile's email, then find the user ID in Authentication → Users.
+  - *Full deletion:* delete the user there (cascades to `vehicles`, `fill_ups`, `erase_points`, and ends their sessions), the same as the in-app Delete Account.
+  - *Cloud data only:* run in the SQL editor, the same as the `erase_data` RPC, so the user's other phones erase too (the trigger stamps the Erase Point with `now()`; needs the Erase Point migration applied):
+    ```sql
+    begin;
+    delete from public.fill_ups where user_id = '<user-id>';
+    delete from public.vehicles where user_id = '<user-id>';
+    insert into public.erase_points (user_id) values ('<user-id>')
+      on conflict (user_id) do update set erase_point = excluded.erase_point;
+    commit;
+    ```
+  - Reply to the requester when done. Keep the page, `docs/privacy-policy.md` and `docs/index.html` in step if what either action deletes changes.
 - **Play Console Review Demo Account:**
   - User ID: `e1ef0071-63a3-4d18-9d9e-87cdf8982a30`
   - Email: `avilashghosh2001+playreview@gmail.com` (email-confirmed in `auth.users`; password entered in Play Console Sign-in details—do not commit passwords into this public repo).
