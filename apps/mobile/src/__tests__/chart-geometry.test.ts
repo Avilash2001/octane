@@ -48,6 +48,14 @@ describe("layoutLinePoints", () => {
     assert.equal(points[2]!.y, 80);
   });
 
+  it("pads the value range so the extremes float clear of the edges", () => {
+    // Span 10 padded by 25% each side: range 7.5..22.5 over a 120px plot.
+    const points = layoutLinePoints([10, 20, 15], FRAME, 0.25);
+    assert.equal(points[1]!.y, 40, "max sits below the top edge");
+    assert.equal(points[0]!.y, 120, "min sits above the axis floor");
+    assert.equal(points[2]!.y, 80);
+  });
+
   it("centres a flat or single-value series vertically", () => {
     assert.deepEqual(
       layoutLinePoints([12, 12], FRAME).map((p) => p.y),

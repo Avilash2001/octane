@@ -35,6 +35,10 @@ import {
 import type { ChartSeries } from "@/view-models/insights-view-model";
 
 const CHART_HEIGHT = 156;
+/** Keeps the curve's lowest and highest Intervals off the axis floor and top. */
+const CURVE_RANGE_PADDING = 0.18;
+/** Points are evenly spaced, so each gets its date while they fit legibly. */
+const MAX_LABELLED_POINTS = 6;
 const READOUT_BAND = 58;
 const SETTLE_SPRING = { damping: 22, stiffness: 320, reduceMotion: ReduceMotion.System };
 // Opacity only, so it is kept under Reduced Motion (spec #1: drop translations
@@ -92,7 +96,7 @@ export function ScrubberChart({
 
   const values = React.useMemo(() => readouts.map((r) => r.value), [readouts]);
   const points = React.useMemo(
-    () => (kind === "curve" ? layoutLinePoints(values, frame) : []),
+    () => (kind === "curve" ? layoutLinePoints(values, frame, CURVE_RANGE_PADDING) : []),
     [kind, values, frame]
   );
   const bars = React.useMemo(
@@ -372,10 +376,11 @@ export function ScrubberChart({
       <View style={{ height: 22, marginTop: 6 }}>
         {(kind === "bars"
           ? axisLabels.map((label, i) => ({ label, x: bars[i]?.centerX ?? 0, i }))
-          : [
-              { label: axisLabels[0] ?? "", x: points[0]?.x ?? 0, i: 0 },
-              { label: axisLabels[lastIndex] ?? "", x: points[lastIndex]?.x ?? width, i: lastIndex },
-            ]
+          : curveAxisIndices(points.length, selectedIndex).map((i) => ({
+              label: axisLabels[i] ?? "",
+              x: points[i]?.x ?? 0,
+              i,
+            }))
         ).map(({ label, x, i }) => (
           <Text
             key={`${i}-${label}`}
@@ -386,7 +391,12 @@ export function ScrubberChart({
                 position: "absolute",
                 width: 56,
                 left: clamp(x - 28, 0, Math.max(0, width - 56)),
-                textAlign: kind === "bars" ? "center" : i === 0 ? "left" : "right",
+                textAlign:
+                  kind === "bars" || (i > 0 && i < lastIndex)
+                    ? "center"
+                    : i === 0
+                      ? "left"
+                      : "right",
                 color: i === selectedIndex ? obsidian.ivory : obsidian.ivorySubtle,
               },
             ]}
@@ -397,4 +407,16 @@ export function ScrubberChart({
       </View>
     </View>
   );
+}
+
+/**
+ * Which curve points get a date under them: every point while they fit,
+ * otherwise the first, the last and the one being read.
+ */
+function curveAxisIndices(count: number, selectedIndex: number): number[] {
+  if (count <= 0) return [];
+  if (count <= MAX_LABELLED_POINTS) return Array.from({ length: count }, (_, i) => i);
+  // Skip the read point's date when it would collide with an end label.
+  const clearOfEnds = selectedIndex > 1 && selectedIndex < count - 2;
+  return clearOfEnds ? [0, selectedIndex, count - 1] : [0, count - 1];
 }

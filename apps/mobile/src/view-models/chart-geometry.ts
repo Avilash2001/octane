@@ -111,17 +111,24 @@ export function projectBarIndex(
  * Places values as evenly spaced points: the first at the plot's left edge, the
  * last at its right edge, higher values nearer the top. A flat (or single)
  * series sits on the vertical middle.
+ *
+ * `rangePadding` widens the value range by that fraction of its span at both
+ * ends, so the lowest and highest points float clear of the axis floor and top.
  */
 export function layoutLinePoints(
   values: readonly number[],
-  frame: PlotFrame
+  frame: PlotFrame,
+  rangePadding = 0
 ): ChartPoint[] {
   const finite = values.filter((v) => Number.isFinite(v));
   if (finite.length === 0) return [];
   const w = plotWidth(frame);
   const h = plotHeight(frame);
-  const min = Math.min(...finite);
-  const max = Math.max(...finite);
+  const rawMin = Math.min(...finite);
+  const rawMax = Math.max(...finite);
+  const pad = (rawMax - rawMin) * Math.max(0, rangePadding);
+  const min = rawMin - pad;
+  const max = rawMax + pad;
   const span = max - min;
 
   return finite.map((value, i) => ({
