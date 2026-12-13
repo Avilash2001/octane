@@ -51,6 +51,66 @@ export interface UpdaterPort {
   apply: (kind: UpdateKind) => Promise<void>;
 }
 
+/**
+ * The user said no to Google Play's own "Update available" prompt. Not a failure and not "up to date": there is nothing to report, and
+ * the next check offers the update again.
+ */
+export class UpdateDeclinedError extends Error {
+  constructor() {
+    super("The user declined the update");
+    this.name = "UpdateDeclinedError";
+  }
+}
+
+/** One way an update reaches the phone: EAS Update, or Google Play. */
+export interface UpdateSource {
+  readonly kind: UpdateKind;
+  /**
+   * Looks for an update of this kind and downloads it, calling `onDownloading`
+   * when the download starts. Resolves true once one is ready to apply.
+   * Rejects with `UpdateDeclinedError` when the user turns it down.
+   */
+  check: (onDownloading: () => void) => Promise<boolean>;
+  /** Restarts into the ready update. */
+  apply: () => Promise<void>;
+}
+
+/**
+ * The real updater: asks each source in order and takes the first ready
+ * update, so a compatible OTA update (listed first) wins and Play is only
+ * asked when there is none. A source that fails doesn't stop the next one;
+ * the check fails only when no source could answer, so a sideloaded build that
+ * Play refuses still hears "up to date" from OTA.
+ */
+export function createUpdater(options: {
+  currentVersion: () => string;
+  sources: readonly UpdateSource[];
+}): UpdaterPort {
+  const { sources } = options;
+  return {
+    supported: true,
+    currentVersion: options.currentVersion,
+    async check(onDownloading) {
+      let failure: unknown = null;
+      let answered = sources.length === 0;
+      for (const source of sources) {
+        try {
+          if (await source.check(onDownloading)) return source.kind;
+          answered = true;
+        } catch (err) {
+          if (err instanceof UpdateDeclinedError) throw err;
+          failure ??= err;
+        }
+      }
+      if (!answered) throw failure;
+      return null;
+    },
+    async apply(kind) {
+      await sources.find((source) => source.kind === kind)?.apply();
+    },
+  };
+}
+
 /** One answer from a fake updater's check: up to date, ready, or a failure. */
 export type FakeUpdateOutcome = UpdateKind | null | Error;
 

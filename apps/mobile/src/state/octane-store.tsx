@@ -52,6 +52,7 @@ import {
 import { deviceUpdater } from "@/services/updater";
 import {
   canCheckForUpdate,
+  UpdateDeclinedError,
   type UpdateStatus,
   type UpdaterPort,
 } from "@/services/updater-port";
@@ -743,9 +744,11 @@ export function OctaneStoreProvider({
       try {
         const kind = await updater.check(() => moveTo({ phase: "downloading" }));
         moveTo(kind ? { phase: "ready", kind } : { phase: "upToDate" });
-      } catch {
-        // The launch check fails quietly; a check the user asked for says so.
-        moveTo(quiet ? { phase: "idle" } : { phase: "error" });
+      } catch (err) {
+        // A declined Play prompt leaves nothing to report. The launch check
+        // fails quietly; a check the user asked for says so.
+        const nothingToSay = quiet || err instanceof UpdateDeclinedError;
+        moveTo(nothingToSay ? { phase: "idle" } : { phase: "error" });
       }
     },
     [updater]
@@ -766,8 +769,8 @@ export function OctaneStoreProvider({
     try {
       await updater.apply(status.kind);
     } catch {
-      // The restart didn't happen: the update stays ready, and still loads on
-      // the next cold launch.
+      // The restart didn't happen: the update stays ready. An OTA update still
+      // loads on the next cold launch; a Play update is offered again then.
     }
   }, [updater]);
 

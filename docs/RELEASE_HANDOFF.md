@@ -64,6 +64,16 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Roll back a bad update with `npx eas-cli@latest update:republish` (an earlier group) or `npx eas-cli@latest update:roll-back-to-embedded`.
 - **Free plan:** 1,000 update MAUs, plenty for the closed test.
 
+### Google Play In-App Updates (Android, from 0.3.0)
+- **How it works:** `expo-in-app-updates` (flexible flow) is the second source in `apps/mobile/src/services/updater.ts`. Each check asks EAS Update first and only asks Play when there is no compatible OTA update. When Play has a newer `versionCode`, Play shows its own "Update available" prompt. Once the user accepts, the build downloads in the background and the app shows the same "Update ready · Restart" pill. Tapping it calls Play's complete-update, which installs the build and restarts the app. If the user closes the pill, the downloaded build waits with Play and the pill comes back on the next cold launch. If the user says no to Play's prompt, Settings reports nothing and the next launch asks again. iOS gets OTA only.
+- **Patched package:** `expo-in-app-updates@0.13.0` is patched through `patchedDependencies` in `pnpm-workspace.yaml` (`patches/expo-in-app-updates@0.13.0.patch`). The patch stops it installing a finished download straight away, adds `completeUpdate()` and the `downloaded`/`downloading` flags, and sends an `updateFailed` event instead of opening the Play Store. The version is pinned exactly; to upgrade, re-create the patch with `pnpm patch expo-in-app-updates@<version>`.
+- **Testing it** (Play only answers builds it installed, for an account that owns the app; a sideloaded APK or `eas build --profile preview` build always hears "no update" from Play):
+  1. On the phone, turn on **Internal app sharing** in the Play Store app (Settings → About → tap Play Store version 7 times, then Settings → General → Developer options). Use a Google account that is a tester or uploader of the app.
+  2. Upload a 0.3.0 production `.aab` to **Internal app sharing** in Play Console and install it from its link.
+  3. Build a second `.aab` with a higher `versionCode` (`autoIncrement` already does this) and upload it to Internal app sharing too.
+  4. Open the second build's link on the phone, but don't tap Update on the store page. Open Octane instead: within a few seconds of the launch Play's prompt appears. Accept it, wait for the download, then check the pill shows and that tapping it installs and restarts into the new build.
+  5. Repeat with a third upload to check that closing the pill brings it back on the next cold launch, and that saying no to Play's prompt leaves Settings on "Check for update".
+
 ---
 
 ## 4. Google Play Console Status (`com.octane.fueltracker`)
