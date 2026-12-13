@@ -9,64 +9,75 @@ import {
   toLiters,
 } from "@octane/core";
 import * as Location from "expo-location";
+import {
+  indiaAverageLocation,
+  type DetectedLocation,
+  type LocationPermissionStatus,
+  type LocationPort,
+} from "./location-port";
 
-export interface DetectedLocation {
-  countryCode: string;
-  regionLabel: string;
-  latitude?: number;
-  longitude?: number;
-  permissionStatus: "granted" | "denied" | "unasked";
+function toPermissionStatus(status: string): LocationPermissionStatus {
+  if (status === "granted") return "granted";
+  if (status === "denied") return "denied";
+  return "unasked";
 }
 
-export async function detectDeviceLocation(
-  interactivePrompt: boolean
-): Promise<DetectedLocation> {
+async function getDevicePermissionStatus(): Promise<LocationPermissionStatus> {
   try {
-    const existing = await Location.getForegroundPermissionsAsync();
-    let status = existing.status;
-
-    if (status !== "granted" && interactivePrompt) {
-      const requested = await Location.requestForegroundPermissionsAsync();
-      status = requested.status;
-    }
-
-    if (status !== "granted") {
-      return {
-        countryCode: "IN",
-        regionLabel: "Bengaluru, IN",
-        permissionStatus: status === "denied" ? "denied" : "unasked",
-      };
-    }
-
-    const pos = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
-
-    const places = await Location.reverseGeocodeAsync({
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-    });
-
-    const first = places[0];
-    const countryCode = (first?.isoCountryCode ?? "IN").toUpperCase();
-    const city = first?.city || first?.subregion || first?.region;
-    const regionLabel = city ? `${city}, ${countryCode}` : `${countryCode}`;
-
-    return {
-      countryCode,
-      regionLabel,
-      latitude: pos.coords.latitude,
-      longitude: pos.coords.longitude,
-      permissionStatus: "granted",
-    };
+    const { status } = await Location.getForegroundPermissionsAsync();
+    return toPermissionStatus(status);
   } catch {
-    return {
-      countryCode: "IN",
-      regionLabel: "Bengaluru, IN",
-      permissionStatus: "unasked",
-    };
+    return "unasked";
   }
 }
+
+/**
+ * The device's location through expo-location. Android declares only the
+ * coarse permission (app.json blocks the precise one), so every fix here is
+ * approximate.
+ */
+export const deviceLocationPort: LocationPort = {
+  getPermissionStatus: getDevicePermissionStatus,
+
+  async requestPermission() {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      return toPermissionStatus(status);
+    } catch {
+      return getDevicePermissionStatus();
+    }
+  },
+
+  async detect(): Promise<DetectedLocation> {
+    const status = await getDevicePermissionStatus();
+    if (status !== "granted") return indiaAverageLocation(status);
+    try {
+      const pos = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const places = await Location.reverseGeocodeAsync({
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+      });
+
+      const first = places[0];
+      const countryCode = (first?.isoCountryCode ?? "IN").toUpperCase();
+      const city = first?.city || first?.subregion || first?.region;
+      const regionLabel = city ? `${city}, ${countryCode}` : `${countryCode}`;
+
+      return {
+        countryCode,
+        regionLabel,
+        latitude: pos.coords.latitude,
+        longitude: pos.coords.longitude,
+        permissionStatus: "granted",
+      };
+    } catch {
+      return indiaAverageLocation(status);
+    }
+  },
+};
 
 export function computeCommunityAvgPerLiter(
   fillUps: FillUp[],

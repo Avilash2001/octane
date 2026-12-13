@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   computeFleetAnalytics,
   computeVehicleAnalytics,
+  matchIndianCityRate,
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
@@ -24,10 +25,14 @@ import React, {
   useState,
 } from "react";
 import {
-  detectDeviceLocation,
+  deviceLocationPort,
   fetchQuotesForAllVariants,
-  type DetectedLocation,
 } from "@/services/location-fuel";
+import {
+  indiaAverageLocation,
+  type DetectedLocation,
+  type LocationPort,
+} from "@/services/location-port";
 import {
   buildSampleGarage,
   createUuid,
@@ -93,8 +98,12 @@ interface OctaneContextValue {
   addFillUp: (input: AddFillUpInput) => Promise<FillUp>;
   deleteFillUp: (fillUpId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
+  /** Re-prices the Benchmark City; with no city picked by hand, re-detects it (prompting when asked to). */
   refreshLocalPrices: (interactiveLocationPrompt?: boolean) => Promise<void>;
-  selectIndianCity: (city: string) => Promise<void>;
+  /** Picks the Benchmark City by hand and remembers it: it wins over detected location. */
+  setBenchmarkCity: (city: string) => Promise<void>;
+  /** Forgets the hand-picked Benchmark City and re-detects it, asking for location if needed. */
+  clearBenchmarkCity: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
   signOut: () => Promise<void>;
@@ -105,6 +114,20 @@ const OctaneContext = createContext<OctaneContextValue | null>(null);
 
 const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
 const LAST_SYNCED_META_KEY = "last_synced_at";
+// The hand-picked Benchmark City; an empty value means none (detect instead).
+const BENCHMARK_CITY_META_KEY = "benchmark_city";
+
+/** A saved city name, if it is still one of the benchmark cities. */
+function knownBenchmarkCity(saved: string | null): string | null {
+  return matchIndianCityRate(saved)?.city ?? null;
+}
+
+function handPickedBenchmarkCity(
+  city: string,
+  permissionStatus: DetectedLocation["permissionStatus"]
+): DetectedLocation {
+  return { countryCode: "IN", regionLabel: `${city}, IN`, permissionStatus };
+}
 
 const supabaseConfig = {
   url: process.env.EXPO_PUBLIC_SUPABASE_URL,
@@ -123,7 +146,7 @@ const defaultStorageAdapter: OctaneStorageAdapter = {
 export interface OctaneStoreProviderProps {
   children: React.ReactNode;
   storage?: OctaneStorageAdapter;
-  detectLocation?: (interactivePrompt: boolean) => Promise<DetectedLocation>;
+  locationPort?: LocationPort;
   supabaseClient?: ReturnType<typeof createOctaneSupabaseClient>;
   supabaseConfigured?: boolean;
   syncRunner?: typeof syncWithSupabase;
@@ -132,7 +155,7 @@ export interface OctaneStoreProviderProps {
 export function OctaneStoreProvider({
   children,
   storage = defaultStorageAdapter,
-  detectLocation = detectDeviceLocation,
+  locationPort = deviceLocationPort,
   supabaseClient: supabaseClientOverride,
   supabaseConfigured,
   syncRunner = syncWithSupabase,
@@ -141,11 +164,9 @@ export function OctaneStoreProvider({
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fillUps, setFillUps] = useState<FillUp[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
-  const [location, setLocation] = useState<DetectedLocation>({
-    countryCode: "IN",
-    regionLabel: "Bengaluru, IN",
-    permissionStatus: "unasked",
-  });
+  const [location, setLocation] = useState<DetectedLocation>(() =>
+    indiaAverageLocation("unasked")
+  );
   const [localQuotes, setLocalQuotes] = useState<
     Partial<Record<FuelVariantId, LocalFuelPriceQuote>>
   >({});
@@ -182,6 +203,29 @@ export function OctaneStoreProvider({
     [activeVehicles, activeVehicleId]
   );
 
+  // The hand-picked Benchmark City (null: use detected location). Undefined
+  // until hydration reads the saved one, unless the user picks or clears first.
+  const benchmarkCityRef = useRef<string | null | undefined>(undefined);
+  // Only the latest Benchmark City lookup may land: a city picked while launch
+  // detection is still running must not be overwritten by it.
+  const benchmarkRequestRef = useRef(0);
+
+  /** The Benchmark City rule: picked by hand, else detected, else India (Avg). */
+  const resolveBenchmarkCity = useCallback(
+    async (interactivePrompt: boolean): Promise<DetectedLocation> => {
+      const manualCity = benchmarkCityRef.current;
+      let status = await locationPort.getPermissionStatus();
+      if (manualCity) return handPickedBenchmarkCity(manualCity, status);
+      if (status !== "granted" && interactivePrompt) {
+        status = await locationPort.requestPermission();
+      }
+      return status === "granted"
+        ? locationPort.detect()
+        : indiaAverageLocation(status);
+    },
+    [locationPort]
+  );
+
   const refreshPricesInternal = useCallback(
     async (
       interactivePrompt: boolean,
@@ -189,9 +233,12 @@ export function OctaneStoreProvider({
       targetFillUps: FillUp[],
       focusedVehicle: Vehicle | null
     ) => {
+      const request = ++benchmarkRequestRef.current;
+      const isLatest = () => request === benchmarkRequestRef.current;
       setIsRefreshingPrices(true);
       try {
-        const loc = await detectLocation(interactivePrompt);
+        const loc = await resolveBenchmarkCity(interactivePrompt);
+        if (!isLatest()) return;
         setLocation(loc);
         const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
         const quotes = await fetchQuotesForAllVariants({
@@ -202,27 +249,37 @@ export function OctaneStoreProvider({
           fillUps: targetFillUps,
           volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
         });
+        if (!isLatest()) return;
         setLocalQuotes(quotes);
       } finally {
-        setIsRefreshingPrices(false);
+        if (isLatest()) setIsRefreshingPrices(false);
       }
     },
-    [detectLocation]
+    [resolveBenchmarkCity]
   );
 
   // Initial local hydration (instant, zero auth required)
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const [loadedVehicles, loadedFills, savedActiveId, savedSynced] =
-        await Promise.all([
-          storage.loadAllVehicles(),
-          storage.loadAllFillUps(),
-          storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
-          storage.getMetaValue(LAST_SYNCED_META_KEY),
-        ]);
+      const [
+        loadedVehicles,
+        loadedFills,
+        savedActiveId,
+        savedSynced,
+        savedBenchmarkCity,
+      ] = await Promise.all([
+        storage.loadAllVehicles(),
+        storage.loadAllFillUps(),
+        storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
+        storage.getMetaValue(LAST_SYNCED_META_KEY),
+        storage.getMetaValue(BENCHMARK_CITY_META_KEY),
+      ]);
 
       if (!mounted) return;
+      if (benchmarkCityRef.current === undefined) {
+        benchmarkCityRef.current = knownBenchmarkCity(savedBenchmarkCity);
+      }
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
@@ -280,35 +337,26 @@ export function OctaneStoreProvider({
     [activeVehicle, refreshPricesInternal]
   );
 
-  const selectIndianCity = useCallback(
+  const setBenchmarkCity = useCallback(
     async (city: string) => {
-      const nextLoc: DetectedLocation = {
-        countryCode: "IN",
-        regionLabel: `${city}, IN`,
-        permissionStatus: location.permissionStatus,
-      };
-      setLocation(nextLoc);
-      setIsRefreshingPrices(true);
-      try {
-        const unitMap = new Map(
-          vehiclesRef.current.map((v) => [v.id, v.volumeUnit])
-        );
-        const quotes = await fetchQuotesForAllVariants({
-          location: nextLoc,
-          volumeUnit: activeVehicle?.volumeUnit ?? "L",
-          currency: activeVehicle?.currency ?? "INR",
-          selectedVariant:
-            activeVehicle?.defaultFuelVariant ?? "petrol_normal",
-          fillUps: fillUpsRef.current,
-          volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
-        });
-        setLocalQuotes(quotes);
-      } finally {
-        setIsRefreshingPrices(false);
-      }
+      const known = knownBenchmarkCity(city);
+      if (!known) return;
+      benchmarkCityRef.current = known;
+      await Promise.all([
+        storage.setMetaValue(BENCHMARK_CITY_META_KEY, known),
+        refreshLocalPrices(false),
+      ]);
     },
-    [activeVehicle, location.permissionStatus]
+    [refreshLocalPrices, storage]
   );
+
+  const clearBenchmarkCity = useCallback(async () => {
+    benchmarkCityRef.current = null;
+    await Promise.all([
+      storage.setMetaValue(BENCHMARK_CITY_META_KEY, ""),
+      refreshLocalPrices(true),
+    ]);
+  }, [refreshLocalPrices, storage]);
 
   const selectVehicle = useCallback(
     (vehicleId: string) => {
@@ -567,7 +615,8 @@ export function OctaneStoreProvider({
       deleteFillUp,
       loadSampleData,
       refreshLocalPrices,
-      selectIndianCity,
+      setBenchmarkCity,
+      clearBenchmarkCity,
       signInWithEmail,
       signUpWithEmail,
       signOut,
@@ -592,7 +641,8 @@ export function OctaneStoreProvider({
       deleteFillUp,
       loadSampleData,
       refreshLocalPrices,
-      selectIndianCity,
+      setBenchmarkCity,
+      clearBenchmarkCity,
       signInWithEmail,
       signUpWithEmail,
       signOut,

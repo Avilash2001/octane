@@ -16,9 +16,9 @@ import {
 const closeBenchmarkSheet = () => closeSheet("/(tabs)/analytics");
 
 /**
- * Benchmark Selector sheet, opened from the location status pill: switch the
- * Indian city whose pump rates set the Local Benchmark Price, or refresh it
- * from GPS.
+ * Benchmark Selector sheet, opened from the location status pill: pick the
+ * Benchmark City by hand (remembered, and it wins over GPS), or forget that
+ * pick and re-detect it with "Refresh GPS Location".
  */
 export default function BenchmarkSelectorScreen() {
   const {
@@ -26,8 +26,8 @@ export default function BenchmarkSelectorScreen() {
     location,
     localQuotes,
     isRefreshingPrices,
-    refreshLocalPrices,
-    selectIndianCity,
+    clearBenchmarkCity,
+    setBenchmarkCity,
   } = useOctaneStore();
 
   const cities = React.useMemo(
@@ -40,13 +40,12 @@ export default function BenchmarkSelectorScreen() {
     [volumeUnit, localQuotes]
   );
 
-  const chooseCity = (city: string, isActive: boolean) => {
+  // Picking the detected city still pins it by hand, so GPS can't move it later.
+  const chooseCity = (city: string) => {
     if (process.env.EXPO_OS === "ios") {
       void Haptics.selectionAsync();
     }
-    if (!isActive) {
-      void selectIndianCity(city);
-    }
+    void setBenchmarkCity(city);
     closeBenchmarkSheet();
   };
 
@@ -87,7 +86,7 @@ export default function BenchmarkSelectorScreen() {
             label={isRefreshingPrices ? "Locating…" : "Refresh GPS Location"}
             loading={isRefreshingPrices}
             icon={<LocateFixed size={16} color={obsidian.ivory} strokeWidth={2.2} />}
-            onPress={() => void refreshLocalPrices(true)}
+            onPress={() => void clearBenchmarkCity()}
           />
           {location.permissionStatus === "denied" ? (
             <Text
@@ -114,7 +113,7 @@ export default function BenchmarkSelectorScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`${option.city}, ${option.state}`}
                 accessibilityState={{ selected: option.isActive }}
-                onPress={() => chooseCity(option.city, option.isActive)}
+                onPress={() => chooseCity(option.city)}
                 style={({ pressed }) => ({
                   minHeight: 52,
                   flexDirection: "row",

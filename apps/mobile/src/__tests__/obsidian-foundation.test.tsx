@@ -19,6 +19,7 @@ import {
 } from "../components/floating-tab-dock";
 import { NeoPopButton } from "../components/neo-pop-button";
 import { TopStatusPills } from "../components/top-status-pills";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import {
   OctaneStoreProvider,
@@ -248,10 +249,8 @@ describe("Obsidian Foundation UI & Navigation", () => {
           storage={storage}
           supabaseClient={null}
           supabaseConfigured={false}
-          detectLocation={async () => ({
-            countryCode: "IN",
-            regionLabel: "Bengaluru, IN",
-            permissionStatus: "unasked",
+          locationPort={createFixedLocationPort({
+            location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
           })}
         >
           <SyncProfileScreen />
@@ -308,10 +307,8 @@ describe("Obsidian Foundation UI & Navigation", () => {
           supabaseClient={fakeSupabase as never}
           supabaseConfigured={true}
           syncRunner={syncRunner}
-          detectLocation={async () => ({
-            countryCode: "IN",
-            regionLabel: "Bengaluru, IN",
-            permissionStatus: "unasked",
+          locationPort={createFixedLocationPort({
+            location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
           })}
         >
           <SyncProfileScreen />

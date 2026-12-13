@@ -11,8 +11,14 @@ import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import InsightsScreen from "../app/(tabs)/analytics";
 import BenchmarkSelectorScreen from "../app/benchmark-selector";
-import type { DetectedLocation } from "../services/location-fuel";
-import { createMemoryStorageAdapter } from "../services/storage-shared";
+import {
+  createFixedLocationPort,
+  type LocationPort,
+} from "../services/location-port";
+import {
+  createMemoryStorageAdapter,
+  type OctaneStorageAdapter,
+} from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
 const CRETA: Vehicle = {
@@ -59,25 +65,23 @@ const SAFE_AREA_METRICS = {
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-const BENGALURU: DetectedLocation = {
-  countryCode: "IN",
-  regionLabel: "Bengaluru, IN",
-  permissionStatus: "unasked",
-};
+const BENGALURU = { countryCode: "IN", regionLabel: "Bengaluru, IN" };
+
+const SEEDED_GARAGE = { vehicles: [CRETA, HIMALAYAN], fillUps: FILL_UPS };
 
 async function renderWithStore(
   ui: React.ReactElement,
-  seed: { vehicles?: Vehicle[]; fillUps?: FillUp[] } = { vehicles: [CRETA, HIMALAYAN], fillUps: FILL_UPS },
-  detectLocation: (interactive: boolean) => Promise<DetectedLocation> = async () => BENGALURU
+  storage: OctaneStorageAdapter = createMemoryStorageAdapter(SEEDED_GARAGE),
+  locationPort: LocationPort = createFixedLocationPort({ location: BENGALURU })
 ) {
-  await render(
+  return render(
     <GestureHandlerRootView style={{ flex: 1 }}>
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
-        storage={createMemoryStorageAdapter(seed)}
+        storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={detectLocation}
+        locationPort={locationPort}
       >
         {ui}
       </OctaneStoreProvider>
@@ -241,7 +245,7 @@ describe("Insights screen", () => {
   });
 
   it("invites an empty garage to add a Vehicle", async () => {
-    await renderWithStore(<InsightsScreen />, {});
+    await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter());
     await waitFor(() => expect(screen.getByTestId("insights-empty")).toBeTruthy());
     await fireEvent.press(screen.getByTestId("insights-add-vehicle-face"));
     expect(router.push).toHaveBeenCalledWith("/add-vehicle");
@@ -278,31 +282,143 @@ describe("Benchmark Selector sheet", () => {
     );
   });
 
-  it("refreshes the benchmark from GPS", async () => {
-    const detect = jest.fn(async (interactive: boolean) =>
-      interactive
-        ? { countryCode: "IN", regionLabel: "Pune, Maharashtra", permissionStatus: "granted" as const }
-        : BENGALURU
+  it("remembers a city picked by hand across a restart, over detected location", async () => {
+    const storage = createMemoryStorageAdapter(SEEDED_GARAGE);
+    const view = await renderWithStore(<BenchmarkSelectorScreen />, storage);
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Bengaluru, IN")
     );
-    await renderWithStore(<BenchmarkSelectorScreen />, undefined, detect);
-    await waitFor(() => expect(screen.getByTestId("selector-quotes")).toBeTruthy());
+
+    await fireEvent.press(screen.getByTestId("benchmark-city-Mumbai"));
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN")
+    );
+
+    await view.unmount();
+    // Relaunch on the same phone: GPS still says Bengaluru, the hand-picked city wins.
+    await renderWithStore(<BenchmarkSelectorScreen />, storage);
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
+    expect(screen.getByTestId("benchmark-city-Mumbai").props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: true })
+    );
+  });
+
+  it("forgets the hand-picked city on Refresh GPS Location and uses the detected one", async () => {
+    const storage = createMemoryStorageAdapter({ ...SEEDED_GARAGE, meta: { benchmark_city: "Mumbai" } });
+    const pune = { countryCode: "IN", regionLabel: "Pune, Maharashtra" };
+    const view = await renderWithStore(
+      <BenchmarkSelectorScreen />,
+      storage,
+      createFixedLocationPort({ status: "unasked", requestResult: "granted", location: pune })
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
 
     await fireEvent.press(screen.getByTestId("benchmark-refresh-gps-face"));
 
-    expect(detect).toHaveBeenLastCalledWith(true);
     await waitFor(() =>
       expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Pune, Maharashtra")
     );
     expect(screen.getByTestId("benchmark-city-Pune").props.accessibilityState).toEqual(
       expect.objectContaining({ selected: true })
     );
+
+    await view.unmount();
+    await renderWithStore(<BenchmarkSelectorScreen />, storage, createFixedLocationPort({ location: pune }));
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹104\.04\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Pune, Maharashtra");
   });
 
-  it("points to the city list when location access is denied", async () => {
-    await renderWithStore(<BenchmarkSelectorScreen />, undefined, async () => ({
-      ...BENGALURU,
-      permissionStatus: "denied",
-    }));
+  it("labels the benchmark India (Avg) with no permission and no picked city", async () => {
+    await renderWithStore(
+      <BenchmarkSelectorScreen />,
+      undefined,
+      createFixedLocationPort({ status: "unasked", location: BENGALURU })
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹99\.50\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
+    expect(screen.getByTestId("benchmark-city-Bengaluru").props.accessibilityState).toEqual(
+      expect.objectContaining({ selected: false })
+    );
+  });
+
+  it("starts at India (Avg) before location has been checked", async () => {
+    const neverAnswers: LocationPort = {
+      getPermissionStatus: () => new Promise(() => {}),
+      requestPermission: () => new Promise(() => {}),
+      detect: () => new Promise(() => {}),
+    };
+    await renderWithStore(<BenchmarkSelectorScreen />, undefined, neverAnswers);
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
+  });
+
+  it("keeps a city picked before the garage has loaded", async () => {
+    let finishLoading: (() => void) | undefined;
+    const memory = createMemoryStorageAdapter(SEEDED_GARAGE);
+    const slowStorage: OctaneStorageAdapter = {
+      ...memory,
+      loadAllVehicles: () =>
+        new Promise((resolve) => {
+          finishLoading = () => void memory.loadAllVehicles().then(resolve);
+        }),
+    };
+    await renderWithStore(<BenchmarkSelectorScreen />, slowStorage);
+    await waitFor(() => expect(finishLoading).toBeDefined());
+
+    await fireEvent.press(screen.getByTestId("benchmark-city-Mumbai"));
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN")
+    );
+    await act(async () => finishLoading!());
+
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
+  });
+
+  it("keeps a city picked while launch detection is still running", async () => {
+    let finishDetect: (() => void) | undefined;
+    const slowPort: LocationPort = {
+      ...createFixedLocationPort({ location: BENGALURU }),
+      detect: () =>
+        new Promise((resolve) => {
+          finishDetect = () => resolve({ ...BENGALURU, permissionStatus: "granted" });
+        }),
+    };
+    await renderWithStore(<BenchmarkSelectorScreen />, undefined, slowPort);
+    await waitFor(() => expect(finishDetect).toBeDefined());
+
+    await fireEvent.press(screen.getByTestId("benchmark-city-Mumbai"));
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN")
+    );
+    await act(async () => finishDetect!());
+
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
+  });
+
+  it("asks for location on Refresh GPS Location and points to the city list when denied", async () => {
+    await renderWithStore(
+      <BenchmarkSelectorScreen />,
+      undefined,
+      createFixedLocationPort({ status: "unasked", requestResult: "denied", location: BENGALURU })
+    );
+    await waitFor(() => expect(screen.getByTestId("selector-quotes")).toBeTruthy());
+    expect(screen.queryByTestId("benchmark-gps-denied")).toBeNull();
+
+    await fireEvent.press(screen.getByTestId("benchmark-refresh-gps-face"));
+
     await waitFor(() => expect(screen.getByTestId("benchmark-gps-denied")).toBeTruthy());
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
   });
 });
