@@ -44,6 +44,7 @@ export function SettingsRow({
   leading,
   onPress,
   accessibilityLabel,
+  tone = "default",
 }: {
   testID: string;
   label: string;
@@ -53,12 +54,20 @@ export function SettingsRow({
   onPress?: () => void;
   /** Defaults to the label. */
   accessibilityLabel?: string;
+  /** "danger" marks a destructive action; it is muted while the row is inert. */
+  tone?: "default" | "danger";
 }) {
+  const labelColor =
+    tone === "danger"
+      ? onPress
+        ? obsidian.crimson
+        : obsidian.ivorySubtle
+      : obsidian.ivory;
   const content = (
     <>
       {leading}
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[typography.subhead, { color: obsidian.ivory }]}>{label}</Text>
+        <Text style={[typography.subhead, { color: labelColor }]}>{label}</Text>
         {detail ? (
           <Text
             numberOfLines={1}

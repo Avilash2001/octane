@@ -1,13 +1,26 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import type { Vehicle } from "@octane/core";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
+import type { FillUp, Vehicle } from "@octane/core";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
 import { router } from "expo-router";
 import React from "react";
+import { Alert, type AlertButton } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
+import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
 import { createFixedLocationPort } from "../services/location-port";
-import { createMemoryStorageAdapter } from "../services/storage-shared";
+import {
+  buildSampleGarage,
+  createMemoryStorageAdapter,
+  type OctaneStorageAdapter,
+} from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
 jest.mock("expo-constants", () => ({
@@ -36,6 +49,7 @@ const SAFE_AREA_METRICS = {
 function fakeSignedInSupabase(email: string) {
   return {
     auth: {
+      signOut: jest.fn(async () => ({ error: null })),
       getSession: jest.fn(async () => ({
         data: { session: { user: { id: "user-123", email } } },
       })),
@@ -48,13 +62,23 @@ function fakeSignedInSupabase(email: string) {
 
 async function renderWithStore(
   ui: React.ReactElement,
-  { signedInAs, city = "Pune" }: { signedInAs?: string; city?: string } = {}
+  {
+    signedInAs,
+    city = "Pune",
+    storage = createMemoryStorageAdapter({ vehicles: [VEHICLE] }),
+    supabase = signedInAs ? fakeSignedInSupabase(signedInAs) : null,
+  }: {
+    signedInAs?: string;
+    city?: string;
+    storage?: OctaneStorageAdapter;
+    supabase?: ReturnType<typeof fakeSignedInSupabase> | null;
+  } = {}
 ) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
-        storage={createMemoryStorageAdapter({ vehicles: [VEHICLE] })}
-        supabaseClient={signedInAs ? (fakeSignedInSupabase(signedInAs) as never) : null}
+        storage={storage}
+        supabaseClient={supabase as never}
         supabaseConfigured={Boolean(signedInAs)}
         locationPort={createFixedLocationPort({
           location: { countryCode: "IN", regionLabel: `${city}, IN` },
@@ -66,6 +90,33 @@ async function renderWithStore(
   );
 }
 
+function fillUp(id: string, vehicleId: string, overrides: Partial<FillUp> = {}): FillUp {
+  return {
+    id,
+    vehicleId,
+    fuelAmount: 30,
+    totalCost: 3000,
+    odometer: 1000,
+    fuelVariant: "petrol_normal",
+    loggedAt: "2026-02-01T00:00:00.000Z",
+    createdAt: "2026-02-01T00:00:00.000Z",
+    updatedAt: "2026-02-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+/** Presses the button with this label in the latest native Alert. */
+async function pressAlertButton(text: string) {
+  const buttons = jest.mocked(Alert.alert).mock.calls.at(-1)?.[2] as
+    | AlertButton[]
+    | undefined;
+  const button = buttons?.find((b) => b.text === text);
+  if (!button) throw new Error(`No "${text}" button in the last Alert`);
+  await act(async () => {
+    button.onPress?.();
+  });
+}
+
 function row(testID: string) {
   return within(screen.getByTestId(testID));
 }
@@ -74,6 +125,7 @@ describe("Settings", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     process.env.EXPO_OS = "ios";
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
   describe("from the Garage header", () => {
@@ -169,6 +221,189 @@ describe("Settings", () => {
         );
         expect(router.push).toHaveBeenCalledWith("/sync-profile");
       });
+    });
+  });
+
+  describe("Erase Data", () => {
+    const SECOND_VEHICLE: Vehicle = {
+      ...VEHICLE,
+      id: "veh-2",
+      name: "Himalayan 450",
+      createdAt: "2026-01-02T00:00:00.000Z",
+    };
+
+    /** Two Vehicles with three Fill-Ups between them, and settings to keep. */
+    function garageWithData() {
+      return createMemoryStorageAdapter({
+        vehicles: [VEHICLE, SECOND_VEHICLE],
+        fillUps: [
+          fillUp("fill-1", "veh-1"),
+          fillUp("fill-2", "veh-1", { odometer: 1400 }),
+          fillUp("fill-3", "veh-2"),
+        ],
+        meta: {
+          active_vehicle_id: "veh-2",
+          benchmark_city: "Pune",
+          last_synced_at: "2026-04-01T00:00:00.000Z",
+        },
+      });
+    }
+
+    async function pressEraseData() {
+      await fireEvent.press(
+        await screen.findByRole("button", { name: /^Erase Data/ })
+      );
+    }
+
+    it("sits in a danger zone, signed out as well as signed in", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      expect(screen.getByRole("header", { name: "Danger Zone" })).toBeTruthy();
+      expect(row("settings-erase-data").getByText("Erase Data")).toBeTruthy();
+    });
+
+    it("confirms with the counts and that it can't be undone", async () => {
+      await renderWithStore(<SettingsScreen />, { storage: garageWithData() });
+
+      await pressEraseData();
+
+      expect(Alert.alert).toHaveBeenCalledTimes(1);
+      const [title, message, buttons] = jest.mocked(Alert.alert).mock.calls[0]!;
+      expect(title).toBe("Erase 2 Vehicles and 3 Fill-Ups?");
+      expect(message).toContain("This can't be undone.");
+      expect((buttons as AlertButton[]).map((b) => [b.text, b.style])).toEqual([
+        ["Cancel", "cancel"],
+        ["Erase", "destructive"],
+      ]);
+    });
+
+    it("counts a single Vehicle and Fill-Up in the singular", async () => {
+      await renderWithStore(<SettingsScreen />, {
+        storage: createMemoryStorageAdapter({
+          vehicles: [VEHICLE],
+          fillUps: [fillUp("fill-1", "veh-1")],
+        }),
+      });
+
+      await pressEraseData();
+
+      expect(jest.mocked(Alert.alert).mock.calls[0]![0]).toBe(
+        "Erase 1 Vehicle and 1 Fill-Up?"
+      );
+    });
+
+    it("erases nothing when cancelled", async () => {
+      const storage = garageWithData();
+      await renderWithStore(<SettingsScreen />, { storage });
+
+      await pressEraseData();
+      await pressAlertButton("Cancel");
+
+      expect(await storage.loadAllVehicles()).toHaveLength(2);
+      expect(await storage.loadAllFillUps()).toHaveLength(3);
+      expect(await storage.getMetaValue("active_vehicle_id")).toBe("veh-2");
+      expect(router.dismissTo).not.toHaveBeenCalled();
+    });
+
+    it("erases every Vehicle and Fill-Up, keeps the settings, and lands on Club Welcome", async () => {
+      const storage = garageWithData();
+      await renderWithStore(
+        <>
+          <OverviewScreen />
+          <SettingsScreen />
+        </>,
+        { storage }
+      );
+      await screen.findByTestId("vehicle-pass-carousel");
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+
+      await waitFor(() => {
+        expect(screen.getByText("Every drop, measured in precision.")).toBeTruthy();
+      });
+      expect(screen.queryByTestId("vehicle-pass-carousel")).toBeNull();
+      expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+
+      expect(await storage.loadAllVehicles()).toEqual([]);
+      expect(await storage.loadAllFillUps()).toEqual([]);
+      expect(await storage.getMetaValue("active_vehicle_id")).toBeNull();
+      expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
+      expect(await storage.getMetaValue("last_synced_at")).toBe(
+        "2026-04-01T00:00:00.000Z"
+      );
+      expect(row("settings-benchmark-city").getByText("Pune, IN")).toBeTruthy();
+    });
+
+    it("removes the Sample Garage too", async () => {
+      const sample = buildSampleGarage();
+      const storage = createMemoryStorageAdapter(sample);
+      await renderWithStore(<SettingsScreen />, { storage });
+
+      await pressEraseData();
+      expect(jest.mocked(Alert.alert).mock.calls[0]![0]).toBe(
+        `Erase ${sample.vehicles.length} Vehicles and ${sample.fillUps.length} Fill-Ups?`
+      );
+      await pressAlertButton("Erase");
+
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(await storage.loadAllVehicles()).toEqual([]);
+      expect(await storage.loadAllFillUps()).toEqual([]);
+    });
+
+    it("keeps a signed-in user signed in, erasing this phone only", async () => {
+      const storage = garageWithData();
+      const supabase = fakeSignedInSupabase("driver@octane.app");
+      await renderWithStore(<SettingsScreen />, {
+        signedInAs: "driver@octane.app",
+        storage,
+        supabase,
+      });
+      await waitFor(() => {
+        expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
+      });
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(await storage.loadAllVehicles()).toEqual([]);
+      expect(supabase.auth.signOut).not.toHaveBeenCalled();
+      expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
+    });
+
+    it("says so and stays put when erasing fails", async () => {
+      const storage = garageWithData();
+      storage.eraseAll = jest.fn(async () => {
+        throw new Error("Disk full");
+      });
+      await renderWithStore(<SettingsScreen />, { storage });
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenLastCalledWith("Couldn't erase data", "Disk full");
+      });
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      expect(await storage.loadAllVehicles()).toHaveLength(2);
+    });
+
+    it("has nothing to confirm with an empty garage", async () => {
+      await renderWithStore(<SettingsScreen />, {
+        storage: createMemoryStorageAdapter(),
+      });
+
+      await waitFor(() => {
+        expect(
+          row("settings-erase-data").getByText("Nothing on this phone to erase")
+        ).toBeTruthy();
+      });
+      expect(screen.queryByRole("button", { name: /^Erase Data/ })).toBeNull();
     });
   });
 });

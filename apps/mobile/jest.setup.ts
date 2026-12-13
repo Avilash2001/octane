@@ -113,6 +113,7 @@ jest.mock("expo-router", () => {
       push: jest.fn(),
       replace: jest.fn(),
       back: jest.fn(),
+      dismissTo: jest.fn(),
       canGoBack: jest.fn(() => true),
     },
     Tabs: Object.assign(

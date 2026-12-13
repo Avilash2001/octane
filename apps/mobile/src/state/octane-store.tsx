@@ -36,6 +36,7 @@ import {
 import {
   buildSampleGarage,
   createUuid,
+  eraseAll,
   getMetaValue,
   loadAllFillUps,
   loadAllVehicles,
@@ -43,7 +44,10 @@ import {
   upsertFillUp,
   upsertVehicle,
 } from "@/services/storage";
-import type { OctaneStorageAdapter } from "@/services/storage-shared";
+import {
+  ACTIVE_VEHICLE_META_KEY,
+  type OctaneStorageAdapter,
+} from "@/services/storage-shared";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -98,6 +102,12 @@ interface OctaneContextValue {
   addFillUp: (input: AddFillUpInput) => Promise<FillUp>;
   deleteFillUp: (fillUpId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
+  /**
+   * Erase Data: permanently removes every Vehicle and Fill-Up on this phone and
+   * the active-vehicle choice, keeping the Benchmark City and the sign-in.
+   * Local only for now, signed in or not.
+   */
+  eraseData: () => Promise<void>;
   /** Re-prices the Benchmark City; with no city picked by hand, re-detects it (prompting when asked to). */
   refreshLocalPrices: (interactiveLocationPrompt?: boolean) => Promise<void>;
   /** Picks the Benchmark City by hand and remembers it: it wins over detected location. */
@@ -112,7 +122,6 @@ interface OctaneContextValue {
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
 
-const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
 const LAST_SYNCED_META_KEY = "last_synced_at";
 // The hand-picked Benchmark City; an empty value means none (detect instead).
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
@@ -141,6 +150,7 @@ const defaultStorageAdapter: OctaneStorageAdapter = {
   upsertFillUp,
   getMetaValue,
   setMetaValue,
+  eraseAll,
 };
 
 export interface OctaneStoreProviderProps {
@@ -484,6 +494,15 @@ export function OctaneStoreProvider({
     }
   }, [refreshPricesInternal, storage]);
 
+  const eraseData = useCallback(async () => {
+    await storage.eraseAll();
+    setVehicles([]);
+    setFillUps([]);
+    setActiveVehicleId(null);
+    // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
+    await refreshPricesInternal(false, [], [], null).catch(() => {});
+  }, [refreshPricesInternal, storage]);
+
   const syncNow = useCallback(async () => {
     if (!supabase || !userId) {
       setSyncError("Sign in to sync across devices.");
@@ -614,6 +633,7 @@ export function OctaneStoreProvider({
       addFillUp,
       deleteFillUp,
       loadSampleData,
+      eraseData,
       refreshLocalPrices,
       setBenchmarkCity,
       clearBenchmarkCity,
@@ -640,6 +660,7 @@ export function OctaneStoreProvider({
       addFillUp,
       deleteFillUp,
       loadSampleData,
+      eraseData,
       refreshLocalPrices,
       setBenchmarkCity,
       clearBenchmarkCity,

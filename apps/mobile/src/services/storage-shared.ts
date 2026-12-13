@@ -7,7 +7,16 @@ export interface OctaneStorageAdapter {
   upsertFillUp: (fillUp: FillUp) => Promise<void>;
   getMetaValue: (key: string) => Promise<string | null>;
   setMetaValue: (key: string, value: string) => Promise<void>;
+  /**
+   * Erase Data on this phone: hard-deletes every Vehicle and Fill-Up row
+   * (archived and deleted ones too) and the active-vehicle choice. Every other
+   * setting stays, such as the Benchmark City and the last-synced time.
+   */
+  eraseAll: () => Promise<void>;
 }
+
+/** Meta key for the Vehicle the user last focused. */
+export const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
 
 export function createMemoryStorageAdapter(seed?: {
   vehicles?: Vehicle[];
@@ -44,6 +53,11 @@ export function createMemoryStorageAdapter(seed?: {
     },
     async setMetaValue(key, value) {
       metaMap.set(key, value);
+    },
+    async eraseAll() {
+      vehiclesMap.clear();
+      fillUpsMap.clear();
+      metaMap.delete(ACTIVE_VEHICLE_META_KEY);
     },
   };
 }
