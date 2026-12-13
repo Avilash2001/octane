@@ -16,7 +16,10 @@ import GarageScreen from "../app/(tabs)/garage";
 import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
 import SyncProfileScreen from "../app/sync-profile";
-import { createFixedLocationPort } from "../services/location-port";
+import {
+  createFixedLocationPort,
+  type LocationPort,
+} from "../services/location-port";
 import {
   buildSampleGarage,
   createMemoryStorageAdapter,
@@ -47,8 +50,16 @@ const SAFE_AREA_METRICS = {
   insets: { top: 24, left: 0, right: 0, bottom: 16 },
 };
 
+/** The Erase Point the fake cloud stamps, in Postgres' own timestamp format. */
+const ERASE_POINT = "2026-12-14T09:30:00.123456+00:00";
+
+type RpcResult = { data: unknown; error: unknown };
+
 function fakeSignedInSupabase(email: string) {
   return {
+    rpc: jest.fn(
+      async (_fn: string): Promise<RpcResult> => ({ data: ERASE_POINT, error: null })
+    ),
     auth: {
       signOut: jest.fn(async () => ({ error: null })),
       getSession: jest.fn(async () => ({
@@ -68,22 +79,24 @@ async function renderWithStore(
     city = "Pune",
     storage = createMemoryStorageAdapter({ vehicles: [VEHICLE] }),
     supabase = signedInAs ? fakeSignedInSupabase(signedInAs) : null,
+    locationPort = createFixedLocationPort({
+      location: { countryCode: "IN", regionLabel: `${city}, IN` },
+    }),
   }: {
     signedInAs?: string;
     city?: string;
     storage?: OctaneStorageAdapter;
     supabase?: ReturnType<typeof fakeSignedInSupabase> | null;
+    locationPort?: LocationPort;
   } = {}
 ) {
-  await render(
+  return render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
         storage={storage}
         supabaseClient={supabase as never}
-        supabaseConfigured={Boolean(signedInAs)}
-        locationPort={createFixedLocationPort({
-          location: { countryCode: "IN", regionLabel: `${city}, IN` },
-        })}
+        supabaseConfigured={Boolean(supabase)}
+        locationPort={locationPort}
       >
         {ui}
       </OctaneStoreProvider>
@@ -272,7 +285,7 @@ describe("Settings", () => {
       const [title, message, buttons] = jest.mocked(Alert.alert).mock.calls[0]!;
       expect(title).toBe("Erase 2 Vehicles and 3 Fill-Ups?");
       expect(message).toContain("This can't be undone.");
-      expect(message).not.toContain("cloud copy");
+      expect(message).not.toContain("cloud");
       expect((buttons as AlertButton[]).map((b) => [b.text, b.style])).toEqual([
         ["Cancel", "cancel"],
         ["Erase", "destructive"],
@@ -355,30 +368,240 @@ describe("Settings", () => {
       expect(await storage.loadAllFillUps()).toEqual([]);
     });
 
-    it("keeps a signed-in user signed in, erasing this phone only", async () => {
-      const storage = garageWithData();
-      const supabase = fakeSignedInSupabase("driver@octane.app");
-      await renderWithStore(<SettingsScreen />, {
-        signedInAs: "driver@octane.app",
-        storage,
-        supabase,
+    describe("signed in", () => {
+      const EMAIL = "driver@octane.app";
+
+      async function renderSignedIn(
+        storage: OctaneStorageAdapter,
+        supabase = fakeSignedInSupabase(EMAIL)
+      ) {
+        await renderWithStore(
+          <>
+            <OverviewScreen />
+            <SettingsScreen />
+          </>,
+          { signedInAs: EMAIL, storage, supabase }
+        );
+        await waitFor(() => {
+          expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
+        });
+        return supabase;
+      }
+
+      it("says the cloud and the other phones are erased too", async () => {
+        await renderSignedIn(garageWithData());
+
+        expect(
+          screen.getByRole("button", {
+            name: "Erase Data: remove every Vehicle and Fill-Up from this phone and the cloud",
+          })
+        ).toBeTruthy();
+        await pressEraseData();
+
+        const [title, message] = jest.mocked(Alert.alert).mock.calls[0]!;
+        expect(title).toBe("Erase 2 Vehicles and 3 Fill-Ups?");
+        expect(message).toContain("from this phone and the cloud");
+        expect(message).toContain("from your other phones when they next sync");
+        expect(message).toContain("You stay signed in");
+        expect(message).toContain("This can't be undone.");
+        expect(message).not.toContain("Sync Now brings it back");
       });
-      await waitFor(() => {
+
+      it("erases the cloud, then this phone, records the Erase Point, and stays signed in", async () => {
+        const storage = garageWithData();
+        const supabase = await renderSignedIn(storage);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+
+        await waitFor(() => {
+          expect(screen.getByText("Every drop, measured in precision.")).toBeTruthy();
+        });
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+        expect(supabase.rpc).toHaveBeenCalledTimes(1);
+        expect(supabase.rpc).toHaveBeenCalledWith("erase_data");
+        expect(await storage.loadAllVehicles()).toEqual([]);
+        expect(await storage.loadAllFillUps()).toEqual([]);
+        expect(await storage.getMetaValue("handled_erase_point")).toBe(ERASE_POINT);
+        expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
+        expect(supabase.auth.signOut).not.toHaveBeenCalled();
         expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
       });
 
+      it("touches nothing on this phone until the cloud erase has landed", async () => {
+        const storage = garageWithData();
+        const eraseAll = jest.spyOn(storage, "eraseAll");
+        const supabase = fakeSignedInSupabase(EMAIL);
+        let cloudErased!: () => void;
+        supabase.rpc.mockImplementation(
+          () =>
+            new Promise<RpcResult>((resolve) => {
+              cloudErased = () => resolve({ data: ERASE_POINT, error: null });
+            })
+        );
+        await renderSignedIn(storage, supabase);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+        await waitFor(() => {
+          expect(supabase.rpc).toHaveBeenCalledTimes(1);
+        });
+
+        expect(row("settings-erase-data").getByText("Erasing…")).toBeTruthy();
+        expect(eraseAll).not.toHaveBeenCalled();
+        expect(await storage.loadAllVehicles()).toHaveLength(2);
+        expect(screen.getByTestId("vehicle-pass-carousel")).toBeTruthy();
+
+        await act(async () => cloudErased());
+
+        await waitFor(() => {
+          expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+        });
+        expect(eraseAll).toHaveBeenCalledTimes(1);
+        expect(await storage.loadAllVehicles()).toEqual([]);
+      });
+
+      it.each([
+        [
+          "offline",
+          async (): Promise<RpcResult> => {
+            throw new TypeError("Network request failed");
+          },
+        ],
+        [
+          "the cloud returns an error",
+          async (): Promise<RpcResult> => ({
+            data: null,
+            error: { message: "permission denied for function erase_data" },
+          }),
+        ],
+      ])("erases nothing anywhere when %s", async (_case, respond) => {
+        const storage = garageWithData();
+        const supabase = fakeSignedInSupabase(EMAIL);
+        supabase.rpc.mockImplementation(respond);
+        await renderSignedIn(storage, supabase);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+
+        await waitFor(() => {
+          expect(Alert.alert).toHaveBeenLastCalledWith(
+            "Couldn't erase data",
+            "Couldn't reach the cloud. Nothing was erased."
+          );
+        });
+        expect(router.dismissTo).not.toHaveBeenCalled();
+        expect(await storage.loadAllVehicles()).toHaveLength(2);
+        expect(await storage.loadAllFillUps()).toHaveLength(3);
+        expect(await storage.getMetaValue("active_vehicle_id")).toBe("veh-2");
+        expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+        expect(screen.getByTestId("vehicle-pass-carousel")).toBeTruthy();
+        expect(
+          row("settings-erase-data").getByText(
+            "Remove every Vehicle and Fill-Up from this phone and the cloud"
+          )
+        ).toBeTruthy();
+      });
+
+      it("says the cloud was erased when only this phone's erase fails", async () => {
+        const storage = garageWithData();
+        storage.eraseAll = jest.fn(async () => {
+          throw new Error("Disk full");
+        });
+        const supabase = await renderSignedIn(storage);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+
+        await waitFor(() => {
+          expect(Alert.alert).toHaveBeenLastCalledWith(
+            "Couldn't erase data",
+            "Your cloud data was erased, but this phone's wasn't (Disk full). Try again."
+          );
+        });
+        expect(supabase.rpc).toHaveBeenCalledTimes(1);
+        expect(router.dismissTo).not.toHaveBeenCalled();
+        // Left unhandled, so the next sync still applies the Erase Point here.
+        expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+      });
+    });
+
+    it("erases this phone only when signed out of a configured Sync Profile", async () => {
+      const storage = garageWithData();
+      const supabase = fakeSignedInSupabase("driver@octane.app");
+      supabase.auth.getSession.mockResolvedValue({ data: { session: null } } as never);
+      await renderWithStore(<SettingsScreen />, { storage, supabase });
+      await waitFor(() => {
+        expect(row("settings-sync-profile").getByText("Signed out")).toBeTruthy();
+      });
+
       await pressEraseData();
-      expect(jest.mocked(Alert.alert).mock.calls[0]![1]).toContain(
-        "your cloud copy isn't erased: Sync Now brings it back."
-      );
+      expect(jest.mocked(Alert.alert).mock.calls[0]![1]).not.toContain("cloud");
       await pressAlertButton("Erase");
 
       await waitFor(() => {
         expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
       });
+      expect(supabase.rpc).not.toHaveBeenCalled();
       expect(await storage.loadAllVehicles()).toEqual([]);
-      expect(supabase.auth.signOut).not.toHaveBeenCalled();
-      expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
+      expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+    });
+
+    it("keeps the Location Primer answered through an erase and a restart", async () => {
+      const storage = createMemoryStorageAdapter({
+        vehicles: [VEHICLE],
+        fillUps: [fillUp("fill-1", "veh-1")],
+        meta: { location_primer_answered: "1" },
+      });
+      // Location denied and no Benchmark City: only the answered flag keeps the primer away.
+      const locationPort = createFixedLocationPort({ status: "denied" });
+      const app = await renderWithStore(
+        <>
+          <OverviewScreen />
+          <SettingsScreen />
+        </>,
+        { storage, locationPort }
+      );
+      await screen.findByTestId("vehicle-pass-carousel");
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(await storage.getMetaValue("location_primer_answered")).toBe("1");
+
+      await app.unmount();
+      await renderWithStore(<OverviewScreen />, { storage, locationPort });
+
+      expect(await screen.findByText("Every drop, measured in precision.")).toBeTruthy();
+      expect(screen.queryByText("Prices for your city")).toBeNull();
+    });
+
+    it("keeps the hand-picked Benchmark City through an erase and a restart", async () => {
+      const storage = createMemoryStorageAdapter({
+        vehicles: [VEHICLE],
+        meta: { benchmark_city: "Pune", location_primer_answered: "1" },
+      });
+      // Detection would say Mumbai: only the saved hand-picked city shows Pune.
+      const app = await renderWithStore(<SettingsScreen />, { storage, city: "Mumbai" });
+      await waitFor(() => {
+        expect(row("settings-benchmark-city").getByText("Pune, IN")).toBeTruthy();
+      });
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+      await waitFor(() => {
+        expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+      });
+      expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
+
+      await app.unmount();
+      await renderWithStore(<SettingsScreen />, { storage, city: "Mumbai" });
+
+      await waitFor(() => {
+        expect(row("settings-benchmark-city").getByText("Pune, IN")).toBeTruthy();
+      });
     });
 
     it("erases nothing while Sync Now is still running", async () => {

@@ -12,6 +12,7 @@ import {
 } from "@octane/core";
 import {
   createOctaneSupabaseClient,
+  eraseCloudData,
   isSupabaseConfigured,
   syncWithSupabase,
 } from "@octane/sync";
@@ -134,7 +135,8 @@ interface OctaneContextValue {
   /**
    * Erase Data: permanently removes every Vehicle and Fill-Up on this phone and
    * the active-vehicle choice, keeping the Benchmark City and the sign-in.
-   * Local only for now, signed in or not.
+   * Signed in, it erases the cloud first and sets the Erase Point (ADR 0002);
+   * if the cloud can't be reached it rejects with nothing erased anywhere.
    */
   eraseData: () => Promise<void>;
   /** Re-prices the Benchmark City; with no city picked by hand, re-detects it (prompting when asked to). */
@@ -159,6 +161,11 @@ interface OctaneContextValue {
 const OctaneContext = createContext<OctaneContextValue | null>(null);
 
 const LAST_SYNCED_META_KEY = "last_synced_at";
+// The latest Erase Point this phone has handled, exactly as the server stamped it.
+const HANDLED_ERASE_POINT_META_KEY = "handled_erase_point";
+
+export const CLOUD_ERASE_FAILED_MESSAGE =
+  "Couldn't reach the cloud. Nothing was erased.";
 // The hand-picked Benchmark City; an empty value means none (detect instead).
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
 // Set once the Location Primer has been answered, whatever the answer.
@@ -590,24 +597,62 @@ export function OctaneStoreProvider({
     }
   }, [refreshPricesInternal, storage]);
 
-  // A sync in flight would write the cloud rows back after an erase.
+  // Erase Data and Sync Now never overlap: a sync in flight would write the
+  // erased rows back, to the cloud or to this phone.
   const isSyncingRef = useRef(false);
+  const erasesInFlightRef = useRef(0);
 
   const eraseData = useCallback(async () => {
     if (isSyncingRef.current) {
       throw new Error("Wait for Sync Now to finish, then try again.");
     }
-    await storage.eraseAll();
-    setVehicles([]);
-    setFillUps([]);
-    setActiveVehicleId(null);
+    erasesInFlightRef.current += 1;
+    try {
+      // Signed in: cloud first, all or nothing. Nothing local changes unless
+      // the cloud erase and its Erase Point landed.
+      let erasePoint: string | null = null;
+      if (supabase && userId) {
+        try {
+          ({ erasePoint } = await eraseCloudData(supabase));
+        } catch {
+          throw new Error(CLOUD_ERASE_FAILED_MESSAGE);
+        }
+      }
+      try {
+        await storage.eraseAll();
+      } catch (err) {
+        if (!erasePoint) throw err;
+        // The cloud is already erased; trying again erases this phone too.
+        const reason = err instanceof Error ? err.message : "Unknown error.";
+        throw new Error(
+          `Your cloud data was erased, but this phone's wasn't (${reason}). Try again.`
+        );
+      }
+      setVehicles([]);
+      setFillUps([]);
+      setActiveVehicleId(null);
+      // Recorded only once this phone is erased too, so a sync still finds an
+      // Erase Point it hasn't handled. A failed save only means the next sync
+      // handles it again, which is harmless on an empty phone.
+      if (erasePoint) {
+        await storage
+          .setMetaValue(HANDLED_ERASE_POINT_META_KEY, erasePoint)
+          .catch(() => {});
+      }
+    } finally {
+      erasesInFlightRef.current -= 1;
+    }
     // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
     await refreshPricesInternal(false, [], [], null).catch(() => {});
-  }, [refreshPricesInternal, storage]);
+  }, [refreshPricesInternal, storage, supabase, userId]);
 
   const syncNow = useCallback(async () => {
     if (!supabase || !userId) {
       setSyncError("Sign in to sync across devices.");
+      return;
+    }
+    if (erasesInFlightRef.current > 0) {
+      setSyncError("Wait for Erase Data to finish, then try again.");
       return;
     }
     isSyncingRef.current = true;
