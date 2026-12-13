@@ -66,11 +66,11 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - App created (`Octane: Fuel & Mileage Tracker`, `com.octane.fueltracker`)
   - Privacy Policy URL, Sign-in details (demo account), Ads (`No`), Advertising ID (`No`), Content Rating, Target Audience, Data Safety (`Approximate location`, `Email address`, `User IDs`, delete-account URL), Store Settings (`Auto & vehicles`, tags, contact email), and Default Store Listing completed.
   - Closed Testing (`Closed testing - Alpha`): Release `3 (0.1.0)` uploaded & sent for review; Google Group **Octane India Testers** created and linked on the **Testers** tab.
-- **Status as of 2026-12-13:**
-  - **Closed testing - Alpha:** release `6 (0.2.1)` and the new listing graphics (icon, feature graphic, six screenshots; old screenshots removed) are **in Google review** (typically up to 7 days). It replaces `5 (0.2.0)`, which went into the same review. Until approval, testers get `3 (0.1.0)`.
+- **Status as of 2026-12-14:**
+  - **Closed testing - Alpha:** release `6 (0.2.1)` is **approved and live to testers**. The listing update (new champagne icon, feature graphic, six screenshots; old screenshots removed) is approved and shows on the public store page. Nothing is in review.
   - **Track countries:** India only (deliberate). The bundle needs Android 7.0+ (API 24).
   - **Location permissions declaration:** cleared. 0.2.1 requests only approximate (coarse) location, and App content shows "You're all caught up".
-  - **Testers:** the Google Group has 4 members. The Play dashboard's opted-in count lags (it showed 1 while 3+ people could install). Joining the group is not enough: each tester must also accept the opt-in link at `https://play.google.com/apps/testing/com.octane.fueltracker` with the same Google account as their Play Store.
+  - **Testers:** 2 of the 12 required testers are opted in per the Play dashboard (2026-12-14). That count lags behind reality. Joining the group is not enough: each tester must also accept the opt-in link at `https://play.google.com/apps/testing/com.octane.fueltracker` with the same Google account as their Play Store.
 - **Remaining Steps to Publish to Production:**
   1. Recruit **18–20 testers** (to stay above 12 after dropouts) who stay opted in for **14 consecutive days**. A tester who leaves and rejoins restarts their own 14 days. India-based channels work best because the track is India only: friends via WhatsApp, r/developersIndia, and the monthly threads in r/CarsIndia and r/IndianBikes.
   2. Collect tester feedback (GitHub issue forms) and ship at least one fix build during the test. Google's production application asks how testers were recruited, what feedback came in and what changed.
