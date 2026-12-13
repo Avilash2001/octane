@@ -1,0 +1,275 @@
+/**
+ * Pure Log Fill-Up view-model: parses the at-the-pump inputs, builds the pinned
+ * live telemetry readout, and the Peak-End confirmation verdict shown after a
+ * Fill-Up is sealed. No React Native imports, so it runs under `node --test`.
+ */
+import {
+  computeEconomyMetrics,
+  formatCurrency,
+  formatEconomyUnit,
+  type FillUp,
+  type LocalFuelPriceQuote,
+  type Vehicle,
+} from "@octane/core";
+import { benchmarkPriceFor, pumpUnitPrice } from "./fuel-pricing.ts";
+import { formatOdometer } from "./overview-view-model.ts";
+
+const PLACEHOLDER = "--";
+
+export interface LiveReadoutInput {
+  vehicle: Vehicle;
+  /** Raw text of the three thumb-zone inputs. */
+  fuel: string;
+  cost: string;
+  odometer: string;
+  /** The Vehicle's latest Fill-Up before this one, if any. */
+  previousFillUp: FillUp | null;
+  /** Local quote for the selected Fuel Variant, if one has been resolved. */
+  quote: LocalFuelPriceQuote | undefined;
+}
+
+export type BenchmarkTone = "savings" | "premium" | "par" | "neutral";
+
+export interface LiveReadout {
+  pumpUnitPrice: { value: string; unit: string };
+  /** Local Benchmark Price and the Pump Unit Price's delta against it. */
+  benchmark: {
+    priceLabel: string;
+    deltaLabel: string | null;
+    tone: BenchmarkTone;
+  } | null;
+  /** Distance driven since the previous Fill-Up. */
+  interval: { value: string; note: string | null };
+}
+
+export type FillUpField = "fuel" | "cost" | "odometer";
+export type FillUpInputs = Record<FillUpField, string>;
+
+export interface FillUpValidation {
+  /** Inline error per field; absent when the field is fine (or not yet due). */
+  errors: Partial<Record<FillUpField, string>>;
+  /** Parsed values, only when every input is valid. */
+  values: { fuelAmount: number; totalCost: number; odometer: number } | null;
+}
+
+const FIELD_NAMES: Record<FillUpField, string> = {
+  fuel: "Fuel",
+  cost: "Cost",
+  odometer: "Odometer",
+};
+
+/** Plain decimal (optionally signed), with "." or "," as the separator. */
+const DECIMAL_PATTERN = /^-?(\d+([.,]\d*)?|[.,]\d+)$/;
+
+type ParsedAmount =
+  | { kind: "empty" }
+  | { kind: "invalid" }
+  | { kind: "number"; value: number };
+
+function parseAmount(raw: string): ParsedAmount {
+  const text = raw.trim();
+  if (text === "") return { kind: "empty" };
+  if (!DECIMAL_PATTERN.test(text)) return { kind: "invalid" };
+  return { kind: "number", value: Number(text.replace(",", ".")) };
+}
+
+function parsePositive(raw: string): number | null {
+  const parsed = parseAmount(raw);
+  return parsed.kind === "number" && parsed.value > 0 ? parsed.value : null;
+}
+
+/**
+ * Guards the three thumb-zone inputs. Empty inputs only count as errors once
+ * the driver has tried to seal, so typing never flashes "Required".
+ */
+export function validateFillUpInputs(
+  inputs: FillUpInputs,
+  { submitted }: { submitted: boolean }
+): FillUpValidation {
+  const errors: FillUpValidation["errors"] = {};
+  const parsed = {} as Record<FillUpField, number>;
+
+  for (const field of Object.keys(FIELD_NAMES) as FillUpField[]) {
+    const result = parseAmount(inputs[field]);
+    if (result.kind === "empty") {
+      if (submitted) errors[field] = "Required";
+    } else if (result.kind === "invalid") {
+      errors[field] = "Numbers only";
+    } else if (result.value <= 0) {
+      errors[field] = `${FIELD_NAMES[field]} must be more than 0`;
+    } else {
+      parsed[field] = result.value;
+    }
+  }
+
+  const complete = (Object.keys(FIELD_NAMES) as FillUpField[]).every(
+    (field) => parsed[field] !== undefined
+  );
+  return {
+    errors,
+    values: complete
+      ? { fuelAmount: parsed.fuel, totalCost: parsed.cost, odometer: parsed.odometer }
+      : null,
+  };
+}
+
+/** Signed % difference of the Pump Unit Price vs the benchmark, rounded to 0.1. */
+function benchmarkDeltaPct(unitPrice: number, benchmarkPrice: number): number {
+  return Math.round(((unitPrice - benchmarkPrice) / benchmarkPrice) * 1000) / 10;
+}
+
+function describeDelta(deltaPct: number): { deltaLabel: string; tone: BenchmarkTone } {
+  if (deltaPct === 0) return { deltaLabel: "At benchmark", tone: "par" };
+  return deltaPct < 0
+    ? { deltaLabel: `${Math.abs(deltaPct).toFixed(1)}% below`, tone: "savings" }
+    : { deltaLabel: `${deltaPct.toFixed(1)}% above`, tone: "premium" };
+}
+
+function describeInterval(
+  vehicle: Vehicle,
+  odometer: number | null,
+  previousFillUp: FillUp | null
+): LiveReadout["interval"] {
+  if (!previousFillUp) return { value: PLACEHOLDER, note: "Baseline Fill-Up" };
+  if (odometer !== null && odometer > previousFillUp.odometer) {
+    return {
+      value: `+${formatOdometer(odometer - previousFillUp.odometer, vehicle)}`,
+      note: null,
+    };
+  }
+  return {
+    value: PLACEHOLDER,
+    note: `Last odometer ${formatOdometer(previousFillUp.odometer, vehicle)}`,
+  };
+}
+
+export function buildLiveReadout(input: LiveReadoutInput): LiveReadout {
+  const { vehicle } = input;
+  const fuel = parsePositive(input.fuel);
+  const cost = parsePositive(input.cost);
+  const unitPrice =
+    fuel !== null && cost !== null ? pumpUnitPrice(cost, fuel) : null;
+
+  const benchmarkPrice = input.quote
+    ? benchmarkPriceFor(vehicle.volumeUnit, input.quote)
+    : null;
+  let benchmark: LiveReadout["benchmark"] = null;
+  if (input.quote && benchmarkPrice !== null && benchmarkPrice > 0) {
+    const priceLabel = `${formatCurrency(benchmarkPrice, input.quote.currency)}/${vehicle.volumeUnit}`;
+    benchmark =
+      unitPrice !== null
+        ? { priceLabel, ...describeDelta(benchmarkDeltaPct(unitPrice, benchmarkPrice)) }
+        : { priceLabel, deltaLabel: null, tone: "neutral" };
+  }
+
+  return {
+    benchmark,
+    interval: describeInterval(vehicle, parsePositive(input.odometer), input.previousFillUp),
+    pumpUnitPrice: {
+      value:
+        unitPrice !== null ? formatCurrency(unitPrice, vehicle.currency) : PLACEHOLDER,
+      unit: `/${vehicle.volumeUnit}`,
+    },
+  };
+}
+
+export interface PeakEndVerdict {
+  /** e.g. "40.0 L • ₹3,800.00 • ₹95.00/L" */
+  summary: string;
+  economy: { value: string; unit: string; caption: string };
+  benchmark: {
+    tone: Exclude<BenchmarkTone, "neutral">;
+    headline: string;
+    caption: string;
+  } | null;
+}
+
+/**
+ * The Peak-End confirmation verdict for a freshly sealed Fill-Up: Interval
+ * economy against the previous Fill-Up, and the money saved (or premium paid)
+ * against the Local Benchmark Price captured at the pump.
+ */
+export function buildPeakEndVerdict({
+  vehicle,
+  fillUp,
+  previousFillUp,
+}: {
+  vehicle: Vehicle;
+  fillUp: FillUp;
+  previousFillUp: FillUp | null;
+}): PeakEndVerdict {
+  const unitPrice = pumpUnitPrice(fillUp.totalCost, fillUp.fuelAmount);
+  const summary = [
+    `${fillUp.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
+    formatCurrency(fillUp.totalCost, vehicle.currency),
+    unitPrice !== null
+      ? `${formatCurrency(unitPrice, vehicle.currency)}/${vehicle.volumeUnit}`
+      : PLACEHOLDER,
+  ].join(" • ");
+
+  return {
+    summary,
+    economy: describeIntervalEconomy(vehicle, fillUp, previousFillUp),
+    benchmark: describeBenchmarkVerdict(vehicle, fillUp, unitPrice),
+  };
+}
+
+function describeIntervalEconomy(
+  vehicle: Vehicle,
+  fillUp: FillUp,
+  previousFillUp: FillUp | null
+): PeakEndVerdict["economy"] {
+  const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
+  if (!previousFillUp) {
+    return {
+      value: PLACEHOLDER,
+      unit,
+      caption: "Baseline set. Interval economy unlocks at your next Fill-Up",
+    };
+  }
+  const distance = fillUp.odometer - previousFillUp.odometer;
+  const { fuelEconomy } = computeEconomyMetrics(
+    distance,
+    fillUp.fuelAmount,
+    vehicle.distanceUnit,
+    vehicle.volumeUnit
+  );
+  if (fuelEconomy === null) {
+    return {
+      value: PLACEHOLDER,
+      unit,
+      caption: `Odometer is not past the last Fill-Up (${formatOdometer(previousFillUp.odometer, vehicle)})`,
+    };
+  }
+  return {
+    value: fuelEconomy.toFixed(1),
+    unit,
+    caption: `across a ${formatOdometer(distance, vehicle)} Interval`,
+  };
+}
+
+function describeBenchmarkVerdict(
+  vehicle: Vehicle,
+  fillUp: FillUp,
+  unitPrice: number | null
+): PeakEndVerdict["benchmark"] {
+  const benchmarkPrice = fillUp.localBenchmarkPrice;
+  if (unitPrice === null || !benchmarkPrice || benchmarkPrice <= 0) return null;
+
+  const deltaPct = benchmarkDeltaPct(unitPrice, benchmarkPrice);
+  if (deltaPct === 0) {
+    return {
+      tone: "par",
+      headline: "Right on the money",
+      caption: "At the Local Benchmark Price",
+    };
+  }
+  const amount = formatCurrency(
+    Math.abs(benchmarkPrice - unitPrice) * fillUp.fuelAmount,
+    vehicle.currency
+  );
+  const { deltaLabel, tone } = describeDelta(deltaPct);
+  return tone === "savings"
+    ? { tone, headline: `${amount} saved`, caption: `${deltaLabel} the Local Benchmark Price` }
+    : { tone: "premium", headline: `${amount} premium`, caption: `${deltaLabel} the Local Benchmark Price` };
+}

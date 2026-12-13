@@ -39,6 +39,7 @@ import {
   upsertVehicle,
 } from "@/services/storage";
 import type { OctaneStorageAdapter } from "@/services/storage-shared";
+import { benchmarkPriceFor } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
   name: string;
@@ -369,6 +370,7 @@ export function OctaneStoreProvider({
     async (input: AddFillUpInput) => {
       const now = new Date().toISOString();
       const quote = localQuotes[input.fuelVariant];
+      const vehicle = vehiclesRef.current.find((v) => v.id === input.vehicleId);
       const fillUp: FillUp = {
         id: createUuid(),
         vehicleId: input.vehicleId,
@@ -382,7 +384,10 @@ export function OctaneStoreProvider({
         countryCode: location.countryCode,
         latitude: location.latitude,
         longitude: location.longitude,
-        localBenchmarkPrice: quote?.pricePerDisplayUnit,
+        // Cached quotes follow whichever Vehicle refreshed them: price in this one's unit.
+        localBenchmarkPrice: quote
+          ? benchmarkPriceFor(vehicle?.volumeUnit ?? "L", quote)
+          : undefined,
         notes: input.notes?.trim() || undefined,
         createdAt: now,
         updatedAt: now,

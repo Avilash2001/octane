@@ -17,6 +17,7 @@ import {
   resolveMetallicFinish,
   type MetallicFinish,
 } from "../theme/metallic-finishes.ts";
+import { benchmarkPriceFor, pumpUnitPrice } from "./fuel-pricing.ts";
 
 const PLACEHOLDER = "--";
 
@@ -57,7 +58,7 @@ export interface FillUpLedgerRowModel {
 }
 
 /** Full odometer reading (never abbreviated), grouped per the Vehicle's locale. */
-function formatOdometer(odometer: number, vehicle: Vehicle): string {
+export function formatOdometer(odometer: number, vehicle: Vehicle): string {
   const locale = vehicle.currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
   const reading = Math.round(odometer).toLocaleString(locale);
   return `${reading} ${vehicle.distanceUnit}`;
@@ -95,14 +96,6 @@ export function buildVehiclePasses(
   });
 }
 
-/**
- * Quotes are cached per Fuel Variant and their `pricePerDisplayUnit` follows
- * whichever Vehicle refreshed them, so price explicitly in this Vehicle's unit.
- */
-function benchmarkPriceFor(vehicle: Vehicle, quote: LocalFuelPriceQuote): number {
-  return vehicle.volumeUnit === "gal" ? quote.pricePerGallon : quote.pricePerLiter;
-}
-
 /** Local calendar day (YYYY-MM-DD) of an ISO timestamp. */
 function formatLocalDate(iso: string): string {
   const d = new Date(iso);
@@ -127,7 +120,7 @@ export function buildTelemetryStrip(
       key: "localBenchmarkPrice",
       label: "Local Benchmark Price",
       value: localQuote
-        ? `${formatCurrency(benchmarkPriceFor(vehicle, localQuote), localQuote.currency)}/${vehicle.volumeUnit}`
+        ? `${formatCurrency(benchmarkPriceFor(vehicle.volumeUnit, localQuote), localQuote.currency)}/${vehicle.volumeUnit}`
         : PLACEHOLDER,
       tone: "emerald",
     },
@@ -159,14 +152,15 @@ export function buildFillUpLedger(
     .map((f) => {
       const variant = getFuelVariantMeta(f.fuelVariant);
       const economy = intervalByFillUpId.get(f.id)?.fuelEconomy ?? null;
+      const unitPrice = pumpUnitPrice(f.totalCost, f.fuelAmount);
       return {
         id: f.id,
         fuelVariantLabel: variant.shortLabel,
         fuelVariantColor: variant.accentColor,
         volumeLabel: `${f.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
         pumpUnitPriceLabel:
-          f.fuelAmount > 0
-            ? `${formatCurrency(f.totalCost / f.fuelAmount, vehicle.currency)}/${vehicle.volumeUnit}`
+          unitPrice !== null
+            ? `${formatCurrency(unitPrice, vehicle.currency)}/${vehicle.volumeUnit}`
             : PLACEHOLDER,
         odometerLabel: formatOdometer(f.odometer, vehicle),
         totalCostLabel: formatCurrency(f.totalCost, vehicle.currency),

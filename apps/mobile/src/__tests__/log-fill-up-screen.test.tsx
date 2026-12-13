@@ -1,0 +1,277 @@
+import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import type { FillUp, Vehicle } from "@octane/core";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
+import { router } from "expo-router";
+import React from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import AddFillUpScreen from "../app/add-fillup";
+import { createMemoryStorageAdapter } from "../services/storage-shared";
+import { OctaneStoreProvider } from "../state/octane-store";
+
+const CRETA: Vehicle = {
+  id: "veh-1",
+  name: "Daily Creta",
+  makeModel: "Hyundai Creta",
+  distanceUnit: "km",
+  volumeUnit: "L",
+  currency: "INR",
+  defaultFuelVariant: "petrol_normal",
+  accentColor: "#F59E0B",
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+};
+
+const PREVIOUS: FillUp = {
+  id: "fill-1",
+  vehicleId: "veh-1",
+  fuelAmount: 35,
+  totalCost: 3500,
+  odometer: 18000,
+  fuelVariant: "petrol_normal",
+  loggedAt: "2026-01-10T10:00:00.000Z",
+  createdAt: "2026-01-10T10:00:00.000Z",
+  updatedAt: "2026-01-10T10:00:00.000Z",
+};
+
+const SAFE_AREA_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
+
+async function renderLogFillUp(
+  seed: { vehicles?: Vehicle[]; fillUps?: FillUp[] } = {
+    vehicles: [CRETA],
+    fillUps: [PREVIOUS],
+  },
+  storage = createMemoryStorageAdapter(seed)
+) {
+  await render(
+    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+      <OctaneStoreProvider
+        storage={storage}
+        supabaseClient={null}
+        supabaseConfigured={false}
+        detectLocation={async () => ({
+          countryCode: "IN",
+          regionLabel: "Bengaluru, IN",
+          permissionStatus: "unasked",
+        })}
+      >
+        <AddFillUpScreen />
+      </OctaneStoreProvider>
+    </SafeAreaProvider>
+  );
+  if (seed.vehicles?.length) {
+    await waitFor(() => {
+      expect(screen.getByTestId("fill-up-input-fuel")).toBeTruthy();
+    });
+  }
+  return storage;
+}
+
+function readout(testID: string) {
+  return within(screen.getByTestId(testID));
+}
+
+describe("Log Fill-Up — pump-fast flow", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_OS = "ios";
+  });
+
+  describe("live telemetry readout", () => {
+    it("updates the Pump Unit Price and Interval as the driver types", async () => {
+      await renderLogFillUp();
+
+      expect(readout("readout-pump-unit-price").getByText("--")).toBeTruthy();
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      expect(readout("readout-pump-unit-price").getByText("₹95.00")).toBeTruthy();
+
+      await fireEvent.changeText(
+        screen.getByTestId("fill-up-input-odometer"),
+        "18520"
+      );
+      expect(readout("readout-interval").getByText("+520 km")).toBeTruthy();
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "4000");
+      expect(readout("readout-pump-unit-price").getByText("₹100.00")).toBeTruthy();
+    });
+  });
+
+  describe("Fuel Variant pills", () => {
+    function benchmarkPrice() {
+      return readout("readout-benchmark").getByText(/\/L$/).props.children;
+    }
+
+    it("defaults to the Vehicle's preferred grade and re-prices the benchmark on switch", async () => {
+      await renderLogFillUp();
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      await waitFor(() => {
+        expect(benchmarkPrice()).toMatch(/^₹/);
+      });
+
+      expect(
+        screen.getByTestId("fuel-variant-pill-petrol_normal").props.accessibilityState
+      ).toMatchObject({ selected: true });
+      const petrolPrice = benchmarkPrice();
+
+      await fireEvent.press(screen.getByTestId("fuel-variant-pill-diesel_normal"));
+
+      expect(
+        screen.getByTestId("fuel-variant-pill-diesel_normal").props.accessibilityState
+      ).toMatchObject({ selected: true });
+      expect(benchmarkPrice()).not.toBe(petrolPrice);
+      expect(readout("readout-benchmark").getByText(/% (below|above)$/)).toBeTruthy();
+      expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe("progressive disclosure", () => {
+    it("keeps time, station and notes collapsed until the toggle is pressed", async () => {
+      await renderLogFillUp();
+
+      expect(screen.queryByTestId("fill-up-station")).toBeNull();
+      expect(screen.queryByTestId("fill-up-notes")).toBeNull();
+      expect(screen.queryByTestId("fill-up-time-1")).toBeNull();
+
+      await fireEvent.press(screen.getByTestId("fill-up-details-toggle"));
+
+      expect(screen.getByTestId("fill-up-station")).toBeTruthy();
+      expect(screen.getByTestId("fill-up-notes")).toBeTruthy();
+      expect(screen.getByTestId("fill-up-time-1")).toBeTruthy();
+      expect(
+        screen.getByTestId("fill-up-details-toggle").props.accessibilityState
+      ).toMatchObject({ expanded: true });
+    });
+  });
+
+  describe("inline validation", () => {
+    it("flags zero, negative and non-numeric inputs inline as they are typed", async () => {
+      await renderLogFillUp();
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "0");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "-5");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "abc");
+
+      expect(screen.getByTestId("fill-up-input-fuel-error")).toHaveTextContent(
+        "Fuel must be more than 0"
+      );
+      expect(screen.getByTestId("fill-up-input-cost-error")).toHaveTextContent(
+        "Cost must be more than 0"
+      );
+      expect(screen.getByTestId("fill-up-input-odometer-error")).toHaveTextContent(
+        "Numbers only"
+      );
+      expect(readout("readout-pump-unit-price").getByText("--")).toBeTruthy();
+    });
+
+    it("refuses to seal incomplete input without persisting anything", async () => {
+      const storage = await renderLogFillUp();
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      expect(screen.getByTestId("fill-up-input-cost-error")).toHaveTextContent("Required");
+      expect(screen.getByTestId("fill-up-input-odometer-error")).toHaveTextContent(
+        "Required"
+      );
+      expect(screen.queryByTestId("peak-end-verdict")).toBeNull();
+      expect(await storage.loadAllFillUps()).toHaveLength(1);
+    });
+
+    it("pins the Seal Fill-Up trigger outside the scrolling form so the keyboard never covers it", async () => {
+      await renderLogFillUp();
+      const scroll = screen.getByTestId("fill-up-scroll");
+
+      expect(scroll.props.keyboardShouldPersistTaps).toBe("handled");
+      expect(scroll.props.keyboardDismissMode).not.toBe("none");
+      expect(within(scroll).queryByTestId("seal-fill-up")).toBeNull();
+      expect(
+        within(screen.getByTestId("fill-up-footer")).getByTestId("seal-fill-up")
+      ).toBeTruthy();
+    });
+  });
+
+  describe("Seal Fill-Up", () => {
+    async function fillValidInputs() {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      await fireEvent.changeText(
+        screen.getByTestId("fill-up-input-odometer"),
+        "18520"
+      );
+    }
+
+    it("persists the Fill-Up, fires a success haptic and reveals the Peak-End verdict", async () => {
+      const storage = await renderLogFillUp();
+      await fillValidInputs();
+      await fireEvent.press(screen.getByTestId("fill-up-details-toggle"));
+      await fireEvent.changeText(screen.getByTestId("fill-up-station"), "Shell ORR");
+
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved).toMatchObject({
+        vehicleId: "veh-1",
+        fuelAmount: 40,
+        totalCost: 3800,
+        odometer: 18520,
+        fuelVariant: "petrol_normal",
+        stationName: "Shell ORR",
+      });
+      expect(Haptics.notificationAsync).toHaveBeenCalledWith(
+        Haptics.NotificationFeedbackType.Success
+      );
+
+      const verdict = within(screen.getByTestId("peak-end-verdict"));
+      expect(verdict.getByText("Fill-Up Sealed")).toBeTruthy();
+      expect(verdict.getByText("13.0")).toBeTruthy();
+      expect(verdict.getByText("across a 520 km Interval")).toBeTruthy();
+      expect(verdict.getByTestId("peak-end-benchmark")).toBeTruthy();
+      expect(router.back).not.toHaveBeenCalled();
+
+      await fireEvent.press(screen.getByTestId("peak-end-done"));
+      expect(router.back).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the form and explains when the Fill-Up cannot be saved", async () => {
+      const storage = createMemoryStorageAdapter({
+        vehicles: [CRETA],
+        fillUps: [PREVIOUS],
+      });
+      storage.upsertFillUp = jest.fn(async () => {
+        throw new Error("Disk full");
+      });
+      await renderLogFillUp({ vehicles: [CRETA], fillUps: [PREVIOUS] }, storage);
+      await fillValidInputs();
+
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("fill-up-save-error")).toHaveTextContent("Disk full");
+      });
+      expect(screen.queryByTestId("peak-end-verdict")).toBeNull();
+      expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  it("asks for a Vehicle first when the garage is empty", async () => {
+    await renderLogFillUp({ vehicles: [], fillUps: [] });
+
+    await fireEvent.press(await screen.findByRole("button", { name: "Add Vehicle" }));
+    expect(router.replace).toHaveBeenCalledWith("/add-vehicle");
+  });
+});

@@ -1,607 +1,314 @@
 import {
   FUEL_VARIANTS,
-  formatCompactNumber,
-  formatCurrency,
-  formatElapsed,
+  MS_PER_DAY,
+  getFuelVariantMeta,
+  type FillUp,
   type FuelVariantId,
 } from "@octane/core";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { Check, Clock, MapPin, Plus } from "lucide-react-native";
-import React, { useMemo, useState } from "react";
+import { Plus } from "lucide-react-native";
+import React, { useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
-  Pressable,
   ScrollView,
+  StyleSheet,
   Text,
-  TextInput,
   View,
+  type TextInputInstance,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  OctaneButton,
-  OctaneCard,
-  VehiclePillStrip,
-} from "@/components/ui-primitives";
+  FillUpDetails,
+  type TimeOptionId,
+} from "@/components/log-fill-up/fill-up-details";
+import { LiveReadout } from "@/components/log-fill-up/live-readout";
+import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
+import { PumpInput } from "@/components/log-fill-up/pump-input";
+import { SelectorPills } from "@/components/log-fill-up/selector-pills";
+import { NeoPopButton } from "@/components/neo-pop-button";
 import { useOctaneStore } from "@/state/octane-store";
-import { radius, spacing, typography, useOctaneColors } from "@/theme";
+import { fonts, obsidian, typography } from "@/theme";
+import {
+  buildLiveReadout,
+  buildPeakEndVerdict,
+  validateFillUpInputs,
+  type FillUpInputs,
+} from "@/view-models/log-fill-up-view-model";
 
+const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
+  id: meta.id,
+  label: meta.shortLabel,
+  dotColor: meta.accentColor,
+}));
+
+const EMPTY_INPUTS: FillUpInputs = { fuel: "", cost: "", odometer: "" };
+
+interface SealedFillUp {
+  fillUp: FillUp;
+  previousFillUp: FillUp | null;
+}
+
+/** Log Fill-Up: pump-fast entry with a live readout and a Peak-End verdict (spec #1). */
 export default function AddFillUpScreen() {
-  const colors = useOctaneColors();
+  const insets = useSafeAreaInsets();
   const {
+    isHydrated,
     vehicles,
     activeVehicle,
     allVehicleAnalytics,
-    location,
     localQuotes,
     addFillUp,
-    refreshLocalPrices,
   } = useOctaneStore();
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
-    activeVehicle?.id ?? vehicles[0]?.id ?? ""
-  );
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
+  const vehicle =
+    vehicles.find((v) => v.id === selectedVehicleId) ??
+    activeVehicle ??
+    vehicles[0] ??
+    null;
 
-  const selectedVehicle = useMemo(
-    () => vehicles.find((v) => v.id === selectedVehicleId) ?? vehicles[0] ?? null,
-    [vehicles, selectedVehicleId]
-  );
+  // Null follows the Vehicle's preferred grade; a pill tap overrides it.
+  const [variantOverride, setVariantOverride] = useState<FuelVariantId | null>(null);
+  const fuelVariant = variantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
 
-  const [fuelAmountStr, setFuelAmountStr] = useState("");
-  const [totalCostStr, setTotalCostStr] = useState("");
-  const [odometerStr, setOdometerStr] = useState("");
-  const [fuelVariant, setFuelVariant] = useState<FuelVariantId>(
-    selectedVehicle?.defaultFuelVariant ?? "petrol_normal"
-  );
+  const [inputs, setInputs] = useState<FillUpInputs>(EMPTY_INPUTS);
+  const [submitted, setSubmitted] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [timeOption, setTimeOption] = useState<TimeOptionId>("0");
   const [stationName, setStationName] = useState("");
   const [notes, setNotes] = useState("");
-  const [customTimestampIso, setCustomTimestampIso] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [sealed, setSealed] = useState<SealedFillUp | null>(null);
 
-  // Timestamp auto-captured when the sheet opens (stable across re-renders).
-  const [openedAtMs] = useState(() => Date.now());
+  const costRef = useRef<TextInputInstance>(null);
+  const odometerRef = useRef<TextInputInstance>(null);
+
+  const previousFillUp = vehicle
+    ? allVehicleAnalytics[vehicle.id]?.latestFillUp ?? null
+    : null;
+  const quote = localQuotes[fuelVariant];
+
+  const readout = useMemo(
+    () =>
+      vehicle
+        ? buildLiveReadout({ vehicle, ...inputs, previousFillUp, quote })
+        : null,
+    [vehicle, inputs, previousFillUp, quote]
+  );
+  const validation = validateFillUpInputs(inputs, { submitted });
+
+  const setInput = (field: keyof FillUpInputs) => (text: string) =>
+    setInputs((prev) => ({ ...prev, [field]: text }));
 
   const handleSelectVehicle = (vehicleId: string) => {
     setSelectedVehicleId(vehicleId);
-    const next = vehicles.find((v) => v.id === vehicleId);
-    if (next) setFuelVariant(next.defaultFuelVariant);
+    setVariantOverride(null);
   };
 
-  const latestFill = selectedVehicle
-    ? allVehicleAnalytics[selectedVehicle.id]?.latestFillUp ?? null
-    : null;
+  const handleSeal = async () => {
+    setSubmitted(true);
+    setSaveError(null);
+    const { values } = validateFillUpInputs(inputs, { submitted: true });
+    if (!vehicle || !values || saving) return;
 
-  const fuelAmount = Number.parseFloat(fuelAmountStr);
-  const totalCost = Number.parseFloat(totalCostStr);
-  const odometer = Number.parseFloat(odometerStr);
-
-  const liveUnitPrice =
-    Number.isFinite(fuelAmount) &&
-    fuelAmount > 0 &&
-    Number.isFinite(totalCost) &&
-    totalCost >= 0
-      ? totalCost / fuelAmount
-      : null;
-
-  const distanceDelta =
-    latestFill && Number.isFinite(odometer) && odometer > latestFill.odometer
-      ? odometer - latestFill.odometer
-      : null;
-
-  const elapsedMs = latestFill
-    ? Math.max(
-        0,
-        (customTimestampIso ? Date.parse(customTimestampIso) : openedAtMs) -
-          Date.parse(latestFill.loggedAt)
-      )
-    : null;
-
-  const activeQuote = localQuotes[fuelVariant];
-  const localDiffPct =
-    liveUnitPrice !== null &&
-    activeQuote &&
-    activeQuote.pricePerDisplayUnit > 0
-      ? ((liveUnitPrice - activeQuote.pricePerDisplayUnit) /
-          activeQuote.pricePerDisplayUnit) *
-        100
-      : null;
-
-  const handleSave = async () => {
-    setErrorMsg(null);
-    if (!selectedVehicle) {
-      setErrorMsg("Select or add a vehicle first.");
-      return;
-    }
-    if (!Number.isFinite(fuelAmount) || fuelAmount <= 0) {
-      setErrorMsg("Enter a valid fuel amount greater than 0.");
-      return;
-    }
-    if (!Number.isFinite(totalCost) || totalCost < 0) {
-      setErrorMsg("Enter the total cost paid at the pump.");
-      return;
-    }
-    if (!Number.isFinite(odometer) || odometer <= 0) {
-      setErrorMsg("Enter your current odometer reading.");
-      return;
-    }
-
+    Keyboard.dismiss();
     setSaving(true);
     try {
-      await addFillUp({
-        vehicleId: selectedVehicle.id,
-        fuelAmount,
-        totalCost,
-        odometer,
+      const daysAgo = Number(timeOption);
+      const fillUp = await addFillUp({
+        vehicleId: vehicle.id,
+        ...values,
         fuelVariant,
-        loggedAt: customTimestampIso ?? new Date().toISOString(),
+        loggedAt: new Date(Date.now() - daysAgo * MS_PER_DAY).toISOString(),
         stationName,
         notes,
       });
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      router.back();
+      setSealed({ fillUp, previousFillUp });
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error ? err.message : "Could not save refueling entry."
-      );
+      setSaveError(err instanceof Error ? err.message : "Could not save this Fill-Up.");
+    } finally {
       setSaving(false);
     }
   };
 
-  if (vehicles.length === 0) {
+  if (!isHydrated) {
     return (
       <View
         style={{
           flex: 1,
-          backgroundColor: colors.canvas,
-          padding: spacing.xl,
+          backgroundColor: obsidian.canvas,
+          alignItems: "center",
           justifyContent: "center",
-          gap: spacing.lg,
         }}
       >
-        <Text style={[typography.title, { color: colors.textPrimary }]}>
-          Add a Vehicle First
+        <ActivityIndicator color={obsidian.champagne} />
+      </View>
+    );
+  }
+
+  if (!vehicle || !readout) {
+    return (
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: obsidian.canvas,
+          padding: 24,
+          justifyContent: "center",
+          gap: 16,
+        }}
+      >
+        <Text style={{ fontFamily: fonts.display, fontSize: 30, color: obsidian.ivory }}>
+          Add a Vehicle first
         </Text>
-        <Text style={[typography.body, { color: colors.textSecondary }]}>
-          Select which car or motorcycle you are refueling so Octane can track
-          odometer intervals accurately.
+        <Text style={[typography.body, { color: obsidian.ivoryMuted }]}>
+          Octane tracks each Fill-Up against a Vehicle so Interval distance and
+          economy stay accurate.
         </Text>
-        <OctaneButton
-          title="Add Vehicle"
-          icon={<Plus size={18} color={colors.accentContrast} />}
+        <NeoPopButton
+          label="Add Vehicle"
+          icon={<Plus size={18} color="#0A0A0C" />}
           onPress={() => router.replace("/add-vehicle")}
         />
       </View>
     );
   }
 
+  if (sealed) {
+    return (
+      <PeakEndVerdict
+        vehicleName={vehicle.name}
+        verdict={buildPeakEndVerdict({ vehicle, ...sealed })}
+        onDone={() => router.back()}
+      />
+    );
+  }
+
+  const variantLabel = getFuelVariantMeta(fuelVariant).shortLabel;
+
   return (
     <KeyboardAvoidingView
       behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: colors.canvas }}
+      style={{ flex: 1, backgroundColor: obsidian.canvas }}
     >
+      <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
+
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        testID="fill-up-scroll"
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         contentContainerStyle={{
-          padding: spacing.lg,
-          paddingBottom: spacing.xxxl,
-          gap: spacing.lg,
+          flexGrow: 1,
+          justifyContent: "flex-end",
+          paddingTop: 16,
+          paddingBottom: 16,
+          gap: 18,
         }}
       >
-        {/* 1. Vehicle Selection */}
-        <View style={{ gap: spacing.xs }}>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            VEHICLE REFUELING
-          </Text>
-          <VehiclePillStrip
-            vehicles={vehicles}
-            activeVehicleId={selectedVehicle?.id ?? null}
+        {vehicles.length > 1 ? (
+          <SelectorPills
+            accessibilityLabel="Vehicle"
+            testIDPrefix="fill-up-vehicle"
+            options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
+            selectedId={vehicle.id}
             onSelect={handleSelectVehicle}
-            onAddVehicle={() => router.push("/add-vehicle")}
           />
-        </View>
-
-        {/* 2. The 3 Core Inputs */}
-        <OctaneCard elevated style={{ gap: spacing.md }}>
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            <View style={{ flex: 1, gap: spacing.xs }}>
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Fuel Added ({selectedVehicle?.volumeUnit ?? "L"})
-              </Text>
-              <TextInput
-                value={fuelAmountStr}
-                onChangeText={setFuelAmountStr}
-                placeholder="35.0"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-                autoFocus
-                style={{
-                  minHeight: 50,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.borderStrong,
-                  backgroundColor: colors.surfaceMuted,
-                  color: colors.textPrimary,
-                  paddingHorizontal: spacing.md,
-                  ...typography.metricSmall,
-                }}
-              />
-            </View>
-
-            <View style={{ flex: 1, gap: spacing.xs }}>
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Cost ({selectedVehicle?.currency ?? "INR"})
-              </Text>
-              <TextInput
-                value={totalCostStr}
-                onChangeText={setTotalCostStr}
-                placeholder="3598"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="decimal-pad"
-                style={{
-                  minHeight: 50,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.borderStrong,
-                  backgroundColor: colors.surfaceMuted,
-                  color: colors.textPrimary,
-                  paddingHorizontal: spacing.md,
-                  ...typography.metricSmall,
-                }}
-              />
-            </View>
-          </View>
-
-          <View style={{ gap: spacing.xs }}>
-            <View
-              style={{
-                flexDirection: "row",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Odometer Reading ({selectedVehicle?.distanceUnit ?? "km"})
-              </Text>
-              {latestFill ? (
-                <Text
-                  style={[
-                    typography.caption,
-                    { color: colors.textMuted, fontVariant: ["tabular-nums"] },
-                  ]}
-                >
-                  Last: {formatCompactNumber(latestFill.odometer, 0)}{" "}
-                  {selectedVehicle?.distanceUnit}
-                </Text>
-              ) : null}
-            </View>
-            <TextInput
-              value={odometerStr}
-              onChangeText={setOdometerStr}
-              placeholder={
-                latestFill ? String(Math.round(latestFill.odometer + 450)) : "25800"
-              }
-              placeholderTextColor={colors.textMuted}
-              keyboardType="decimal-pad"
-              style={{
-                minHeight: 50,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: colors.borderStrong,
-                backgroundColor: colors.surfaceMuted,
-                color: colors.textPrimary,
-                paddingHorizontal: spacing.md,
-                ...typography.metricSmall,
-              }}
-            />
-          </View>
-
-          {/* Live Calculated Telemetry Preview */}
-          {(liveUnitPrice !== null || distanceDelta !== null) ? (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.sm,
-                paddingTop: spacing.xs,
-              }}
-            >
-              {liveUnitPrice !== null && selectedVehicle ? (
-                <View
-                  style={{
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.xs,
-                    borderRadius: radius.full,
-                    backgroundColor: colors.accentSoft,
-                  }}
-                >
-                  <Text
-                    style={[
-                      typography.caption,
-                      { color: colors.accent, fontVariant: ["tabular-nums"] },
-                    ]}
-                  >
-                    Pump:{" "}
-                    {formatCurrency(liveUnitPrice, selectedVehicle.currency)}/
-                    {selectedVehicle.volumeUnit}
-                  </Text>
-                </View>
-              ) : null}
-
-              {distanceDelta !== null && selectedVehicle ? (
-                <View
-                  style={{
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.xs,
-                    borderRadius: radius.full,
-                    backgroundColor: colors.emeraldSoft,
-                  }}
-                >
-                  <Text
-                    style={[
-                      typography.caption,
-                      { color: colors.emerald, fontVariant: ["tabular-nums"] },
-                    ]}
-                  >
-                    +{formatCompactNumber(distanceDelta, 0)}{" "}
-                    {selectedVehicle.distanceUnit} trip
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-          ) : null}
-        </OctaneCard>
-
-        {/* 3. Fuel Variant & Local Market Comparison */}
-        <View style={{ gap: spacing.sm }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
-              FUEL TYPE / VARIANT
-            </Text>
-            <Pressable
-              onPress={() => void refreshLocalPrices(true)}
-              style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
-            >
-              <MapPin size={13} color={colors.emerald} />
-              <Text style={[typography.caption, { color: colors.emerald }]}>
-                {location.regionLabel}
-              </Text>
-            </Pressable>
-          </View>
-
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing.sm }}
-          >
-            {FUEL_VARIANTS.map((meta) => {
-              const selected = meta.id === fuelVariant;
-              return (
-                <Pressable
-                  key={meta.id}
-                  onPress={() => {
-                    if (process.env.EXPO_OS === "ios") {
-                      void Haptics.selectionAsync();
-                    }
-                    setFuelVariant(meta.id);
-                  }}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: spacing.md,
-                    paddingVertical: spacing.sm,
-                    borderRadius: radius.md,
-                    backgroundColor: selected ? colors.accentSoft : colors.surface,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.accent : colors.border,
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={[
-                      typography.subhead,
-                      {
-                        color: selected ? colors.accent : colors.textPrimary,
-                        fontWeight: selected ? "700" : "500",
-                      },
-                    ]}
-                  >
-                    {meta.shortLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-
-          {activeQuote && selectedVehicle ? (
-            <OctaneCard style={{ paddingVertical: spacing.md, gap: 4 }}>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <Text style={[typography.subhead, { color: colors.textSecondary }]}>
-                  Local {FUEL_VARIANTS.find((v) => v.id === fuelVariant)?.shortLabel} avg
-                </Text>
-                <Text
-                  selectable
-                  style={[
-                    typography.headline,
-                    {
-                      color: colors.emerald,
-                      fontVariant: ["tabular-nums"],
-                    },
-                  ]}
-                >
-                  {formatCurrency(
-                    activeQuote.pricePerDisplayUnit,
-                    activeQuote.currency
-                  )}
-                  /{selectedVehicle.volumeUnit}
-                </Text>
-              </View>
-              {localDiffPct !== null ? (
-                <Text
-                  style={[
-                    typography.caption,
-                    {
-                      color:
-                        localDiffPct <= 0 ? colors.emerald : colors.accent,
-                    },
-                  ]}
-                >
-                  {localDiffPct <= 0
-                    ? `You're paying ${Math.abs(localDiffPct).toFixed(1)}% below local benchmark`
-                    : `You're paying ${localDiffPct.toFixed(1)}% above local benchmark`}
-                </Text>
-              ) : null}
-            </OctaneCard>
-          ) : null}
-        </View>
-
-        {/* 4. Automatic Timestamp & Elapsed Time */}
-        <OctaneCard style={{ gap: spacing.sm }}>
-          <View
-            style={{
-              flexDirection: "row",
-              justifyContent: "space-between",
-              alignItems: "center",
-            }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}>
-              <Clock size={16} color={colors.accent} />
-              <Text style={[typography.subhead, { color: colors.textPrimary }]}>
-                Timestamp Auto-Captured
-              </Text>
-            </View>
-            <Text style={[typography.caption, { color: colors.emerald }]}>
-              {elapsedMs !== null
-                ? `+${formatElapsed(elapsedMs)} elapsed`
-                : "Initial baseline"}
-            </Text>
-          </View>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            {new Date(customTimestampIso ?? openedAtMs).toLocaleString()}
-          </Text>
-
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <Pressable
-              onPress={() => setCustomTimestampIso(null)}
-              style={{
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs,
-                borderRadius: radius.sm,
-                backgroundColor:
-                  customTimestampIso === null
-                    ? colors.accentSoft
-                    : colors.surfaceMuted,
-              }}
-            >
-              <Text
-                style={[
-                  typography.caption,
-                  {
-                    color:
-                      customTimestampIso === null
-                        ? colors.accent
-                        : colors.textSecondary,
-                  },
-                ]}
-              >
-                Now
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={() =>
-                setCustomTimestampIso(
-                  new Date(Date.now() - 86_400_000).toISOString()
-                )
-              }
-              style={{
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.xs,
-                borderRadius: radius.sm,
-                backgroundColor:
-                  customTimestampIso !== null
-                    ? colors.accentSoft
-                    : colors.surfaceMuted,
-              }}
-            >
-              <Text
-                style={[
-                  typography.caption,
-                  {
-                    color:
-                      customTimestampIso !== null
-                        ? colors.accent
-                        : colors.textSecondary,
-                  },
-                ]}
-              >
-                Yesterday
-              </Text>
-            </Pressable>
-          </View>
-        </OctaneCard>
-
-        {/* Optional Station / Notes */}
-        <View style={{ gap: spacing.sm }}>
-          <TextInput
-            value={stationName}
-            onChangeText={setStationName}
-            placeholder="Pump name (optional, e.g. IndianOil / Shell / BPCL)"
-            placeholderTextColor={colors.textMuted}
-            style={{
-              minHeight: 46,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-              color: colors.textPrimary,
-              paddingHorizontal: spacing.md,
-              ...typography.body,
-            }}
-          />
-          <TextInput
-            value={notes}
-            onChangeText={setNotes}
-            placeholder="Trip or driving notes (optional)"
-            placeholderTextColor={colors.textMuted}
-            style={{
-              minHeight: 46,
-              borderRadius: radius.md,
-              borderWidth: 1,
-              borderColor: colors.border,
-              backgroundColor: colors.surface,
-              color: colors.textPrimary,
-              paddingHorizontal: spacing.md,
-              ...typography.body,
-            }}
-          />
-        </View>
-
-        {errorMsg ? (
-          <Text selectable style={[typography.subhead, { color: colors.danger }]}>
-            {errorMsg}
-          </Text>
         ) : null}
 
-        <OctaneButton
-          title="Save Refueling"
-          loading={saving}
-          icon={<Check size={18} color={colors.accentContrast} strokeWidth={2.5} />}
-          onPress={() => void handleSave()}
+        <SelectorPills
+          accessibilityLabel="Fuel Variant"
+          testIDPrefix="fuel-variant-pill"
+          options={FUEL_VARIANT_OPTIONS}
+          selectedId={fuelVariant}
+          onSelect={(id) => setVariantOverride(id as FuelVariantId)}
+        />
+
+        <View style={{ paddingHorizontal: 20, gap: 12 }}>
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <PumpInput
+              testID="fill-up-input-fuel"
+              label="Fuel"
+              unit={vehicle.volumeUnit}
+              value={inputs.fuel}
+              onChangeText={setInput("fuel")}
+              placeholder="35.0"
+              error={validation.errors.fuel}
+              autoFocus
+              onSubmitEditing={() => costRef.current?.focus()}
+            />
+            <PumpInput
+              testID="fill-up-input-cost"
+              inputRef={costRef}
+              label="Cost"
+              unit={vehicle.currency}
+              value={inputs.cost}
+              onChangeText={setInput("cost")}
+              placeholder="3500"
+              error={validation.errors.cost}
+              onSubmitEditing={() => odometerRef.current?.focus()}
+            />
+          </View>
+          <PumpInput
+            testID="fill-up-input-odometer"
+            inputRef={odometerRef}
+            label="Odometer"
+            unit={vehicle.distanceUnit}
+            value={inputs.odometer}
+            onChangeText={setInput("odometer")}
+            placeholder={
+              previousFillUp ? String(Math.round(previousFillUp.odometer)) : "25800"
+            }
+            error={validation.errors.odometer}
+            returnKeyType="done"
+          />
+        </View>
+
+        <FillUpDetails
+          expanded={detailsOpen}
+          onToggle={() => setDetailsOpen((open) => !open)}
+          timeOption={timeOption}
+          onTimeOptionChange={setTimeOption}
+          stationName={stationName}
+          onStationNameChange={setStationName}
+          notes={notes}
+          onNotesChange={setNotes}
         />
       </ScrollView>
+
+      <View
+        testID="fill-up-footer"
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: Math.max(insets.bottom, 12),
+          gap: 8,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderColor: obsidian.hairline,
+          backgroundColor: obsidian.canvas,
+        }}
+      >
+        {saveError ? (
+          <Text
+            selectable
+            testID="fill-up-save-error"
+            style={[typography.subhead, { color: obsidian.crimson }]}
+          >
+            {saveError}
+          </Text>
+        ) : null}
+        <NeoPopButton
+          testID="seal-fill-up"
+          label="Seal Fill-Up"
+          loading={saving}
+          onPress={() => void handleSeal()}
+        />
+      </View>
     </KeyboardAvoidingView>
   );
 }
