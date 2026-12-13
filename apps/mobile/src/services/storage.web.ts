@@ -1,5 +1,7 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
+import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
 const WEB_VEHICLES_KEY = "octane.vehicles.v1";
@@ -56,4 +58,16 @@ export async function setMetaValue(key: string, value: string): Promise<void> {
   const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
   meta[key] = value;
   writeWebJson(WEB_META_KEY, meta);
+}
+
+// Unlike the writes above, a failed erase throws: the user must not be told
+// their data is gone while it is still here.
+export async function eraseAll(): Promise<void> {
+  const storage = globalThis.localStorage;
+  if (!storage) return; // nothing was ever saved
+  storage.removeItem(WEB_VEHICLES_KEY);
+  storage.removeItem(WEB_FILLUPS_KEY);
+  const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
+  delete meta[ACTIVE_VEHICLE_META_KEY];
+  storage.setItem(WEB_META_KEY, JSON.stringify(meta));
 }

@@ -1,6 +1,8 @@
 import type { FillUp, Vehicle } from "@octane/core";
 import * as SQLite from "expo-sqlite";
 
+import { ACTIVE_VEHICLE_META_KEY } from "./storage-shared";
+
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
 interface VehicleRow {
@@ -253,4 +255,15 @@ export async function setMetaValue(key: string, value: string): Promise<void> {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     [key, value]
   );
+}
+
+export async function eraseAll(): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await db.runAsync("DELETE FROM fill_ups");
+    await db.runAsync("DELETE FROM vehicles");
+    await db.runAsync("DELETE FROM sync_meta WHERE key = ?", [
+      ACTIVE_VEHICLE_META_KEY,
+    ]);
+  });
 }

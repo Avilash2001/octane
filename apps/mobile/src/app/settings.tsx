@@ -2,6 +2,7 @@ import { router } from "expo-router";
 import { MapPin } from "lucide-react-native";
 import React from "react";
 import { ScrollView, View } from "react-native";
+import { EraseDataRow } from "@/components/settings/erase-data-row";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { getAppVersion } from "@/services/app-version";
@@ -10,7 +11,7 @@ import { obsidian, spacing } from "@/theme";
 
 /**
  * Settings sheet, opened from the gear in the Garage header: the Benchmark
- * City, the Sync Profile entry and the app version.
+ * City, the Sync Profile entry, the app version and the danger zone.
  */
 export default function SettingsScreen() {
   const { location, syncState } = useOctaneStore();
@@ -80,8 +81,10 @@ export default function SettingsScreen() {
           {/* #16 adds the "Check for update" row here (hidden on web). */}
         </SettingsSection>
 
-        {/* The danger zone goes here, last: Erase Data (#12), then Delete
-            Account (signed in only). */}
+        <SettingsSection title="Danger Zone">
+          <EraseDataRow />
+          {/* Delete Account goes here, after Erase Data (signed in only). */}
+        </SettingsSection>
       </ScrollView>
     </View>
   );
