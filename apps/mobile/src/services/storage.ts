@@ -20,6 +20,7 @@ interface VehicleRow {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  local_changed_at: string | null;
 }
 
 interface FillUpRow {
@@ -40,6 +41,7 @@ interface FillUpRow {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  local_changed_at: string | null;
 }
 
 let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
@@ -90,10 +92,51 @@ async function getDb(): Promise<SQLite.SQLiteDatabase> {
           value TEXT NOT NULL
         );
       `);
+      await migrate(db);
       return db;
     })();
   }
   return dbPromise;
+}
+
+/** Adds a column unless the table has it already, so a rerun can't fail. */
+async function addColumnIfMissing(
+  db: SQLite.SQLiteDatabase,
+  table: string,
+  column: string,
+  type: string
+): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${table})`
+  );
+  if (columns.some((c) => c.name === column)) return;
+  await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
+/**
+ * Schema changes made after the tables above shipped, oldest first.
+ * `PRAGMA user_version` counts how many a database has had.
+ */
+const MIGRATIONS: ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
+  // #21: the Local Change Marker. Rows stored before it have none.
+  async (db) => {
+    await addColumnIfMissing(db, "vehicles", "local_changed_at", "TEXT");
+    await addColumnIfMissing(db, "fill_ups", "local_changed_at", "TEXT");
+  },
+];
+
+async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
+  const row = await db.getFirstAsync<{ user_version: number }>(
+    "PRAGMA user_version"
+  );
+  for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version++) {
+    const migration = MIGRATIONS[version]!;
+    // A change and its version bump commit together.
+    await db.withTransactionAsync(async () => {
+      await migration(db);
+      await db.execAsync(`PRAGMA user_version = ${version + 1}`);
+    });
+  }
 }
 
 function mapVehicleRow(r: VehicleRow): Vehicle {
@@ -112,6 +155,7 @@ function mapVehicleRow(r: VehicleRow): Vehicle {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
+    localChangedAt: r.local_changed_at,
   };
 }
 
@@ -134,6 +178,7 @@ function mapFillUpRow(r: FillUpRow): FillUp {
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
+    localChangedAt: r.local_changed_at,
   };
 }
 
@@ -151,8 +196,8 @@ export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
     `INSERT INTO vehicles (
       id, name, make_model, year, license_plate, distance_unit, volume_unit,
       currency, default_fuel_variant, tank_capacity, accent_color,
-      created_at, updated_at, deleted_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      created_at, updated_at, deleted_at, local_changed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       make_model = excluded.make_model,
@@ -165,7 +210,8 @@ export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
       tank_capacity = excluded.tank_capacity,
       accent_color = excluded.accent_color,
       updated_at = excluded.updated_at,
-      deleted_at = excluded.deleted_at`,
+      deleted_at = excluded.deleted_at,
+      local_changed_at = COALESCE(excluded.local_changed_at, vehicles.local_changed_at)`,
     [
       vehicle.id,
       vehicle.name,
@@ -181,6 +227,7 @@ export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
       vehicle.createdAt,
       vehicle.updatedAt,
       vehicle.deletedAt ?? null,
+      vehicle.localChangedAt ?? null,
     ]
   );
 }
@@ -199,8 +246,9 @@ export async function upsertFillUp(fillUp: FillUp): Promise<void> {
     `INSERT INTO fill_ups (
       id, vehicle_id, fuel_amount, total_cost, odometer, fuel_variant,
       logged_at, station_name, location_label, country_code, latitude,
-      longitude, local_benchmark_price, notes, created_at, updated_at, deleted_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      longitude, local_benchmark_price, notes, created_at, updated_at, deleted_at,
+      local_changed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       vehicle_id = excluded.vehicle_id,
       fuel_amount = excluded.fuel_amount,
@@ -216,7 +264,8 @@ export async function upsertFillUp(fillUp: FillUp): Promise<void> {
       local_benchmark_price = excluded.local_benchmark_price,
       notes = excluded.notes,
       updated_at = excluded.updated_at,
-      deleted_at = excluded.deleted_at`,
+      deleted_at = excluded.deleted_at,
+      local_changed_at = COALESCE(excluded.local_changed_at, fill_ups.local_changed_at)`,
     [
       fillUp.id,
       fillUp.vehicleId,
@@ -235,6 +284,7 @@ export async function upsertFillUp(fillUp: FillUp): Promise<void> {
       fillUp.createdAt,
       fillUp.updatedAt,
       fillUp.deletedAt ?? null,
+      fillUp.localChangedAt ?? null,
     ]
   );
 }

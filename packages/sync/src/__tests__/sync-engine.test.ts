@@ -107,6 +107,7 @@ function fakeClient(cloud: FakeCloud): SupabaseClient {
 
 const USER = "user-1";
 
+/** A Vehicle this device last wrote at `updatedAt`, by its own clock. */
 function vehicle(id: string, updatedAt: string): Vehicle {
   return {
     id,
@@ -119,9 +120,11 @@ function vehicle(id: string, updatedAt: string): Vehicle {
     createdAt: updatedAt,
     updatedAt,
     deletedAt: null,
+    localChangedAt: updatedAt,
   };
 }
 
+/** A Fill-Up this device last wrote at `updatedAt`, by its own clock. */
 function fillUp(id: string, vehicleId: string, updatedAt: string): FillUp {
   return {
     id,
@@ -134,7 +137,13 @@ function fillUp(id: string, vehicleId: string, updatedAt: string): FillUp {
     createdAt: updatedAt,
     updatedAt,
     deletedAt: null,
+    localChangedAt: updatedAt,
   };
+}
+
+/** A record this device only pulled: it carries another device's `updatedAt` and no local change. */
+function pulled<T extends Vehicle | FillUp>(record: T): T {
+  return { ...record, localChangedAt: null };
 }
 
 /** A device with local records, run through one Sync Now. */
@@ -253,11 +262,11 @@ describe("syncWithSupabase and the Erase Point", () => {
     const run = await syncDevice({
       cloud,
       vehicles: [
-        { ...vehicle("deleted-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+        { ...vehicle("deleted-v", AFTER_SYNC), createdAt: BEFORE_SYNC, deletedAt: AFTER_SYNC },
         vehicle("new-v", AFTER_SYNC),
       ],
       fillUps: [
-        { ...fillUp("deleted-f", "new-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+        { ...fillUp("deleted-f", "new-v", AFTER_SYNC), createdAt: BEFORE_SYNC, deletedAt: AFTER_SYNC },
       ],
       handledErasePoint: null,
       lastSyncedAt: LAST_SYNC,
@@ -275,7 +284,7 @@ describe("syncWithSupabase and the Erase Point", () => {
     const run = await syncDevice({
       cloud,
       vehicles: [
-        { ...vehicle("deleted-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+        { ...vehicle("deleted-v", AFTER_SYNC), createdAt: BEFORE_SYNC, deletedAt: AFTER_SYNC },
       ],
       fillUps: [fillUp("new-f", "deleted-v", AFTER_SYNC)],
       handledErasePoint: null,
@@ -326,6 +335,76 @@ describe("syncWithSupabase and the Erase Point", () => {
     assert.deepEqual(run.deviceFillUpIds, []);
     assert.deepEqual(run.cloudVehicleIds, ["new-v"]);
     assert.deepEqual(run.cloudFillUpIds, []);
+  });
+
+  it("erases a record pulled from a phone whose clock runs fast, and never pushes it back", async () => {
+    // Another phone, a year ahead, wrote these; this device pulled them and never touched them.
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [pulled(vehicle("fast-v", "2027-12-08T18:00:00.000Z"))],
+      fillUps: [pulled(fillUp("fast-f", "fast-v", "2027-12-08T18:00:00.000Z"))],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.equal(run.result.eraseApplied, true);
+    assert.deepEqual(run.deviceVehicleIds, []);
+    assert.deepEqual(run.deviceFillUpIds, []);
+    assert.deepEqual(run.cloudVehicleIds, []);
+    assert.deepEqual(run.cloudFillUpIds, []);
+  });
+
+  it("keeps and pushes a record changed here since the last sync, whatever its updatedAt", async () => {
+    // updatedAt came from a phone whose clock runs slow; this device changed the record after its last sync.
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [{ ...vehicle("slow-v", BEFORE_SYNC), localChangedAt: AFTER_SYNC }],
+      fillUps: [{ ...fillUp("slow-f", "slow-v", BEFORE_SYNC), localChangedAt: AFTER_SYNC }],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.deepEqual(run.deviceVehicleIds, ["slow-v"]);
+    assert.deepEqual(run.deviceFillUpIds, ["slow-f"]);
+    assert.deepEqual(run.cloudVehicleIds, ["slow-v"]);
+    assert.deepEqual(run.cloudFillUpIds, ["slow-f"]);
+  });
+
+  it("erases records with no local change marker, such as ones stored before it existed", async () => {
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+    const { localChangedAt: _v, ...legacyVehicle } = vehicle("legacy-v", AFTER_SYNC);
+    const { localChangedAt: _f, ...legacyFillUp } = fillUp("legacy-f", "legacy-v", AFTER_SYNC);
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [legacyVehicle],
+      fillUps: [legacyFillUp],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.deepEqual(run.deviceVehicleIds, []);
+    assert.deepEqual(run.deviceFillUpIds, []);
+    assert.deepEqual(run.cloudVehicleIds, []);
+  });
+
+  it("never sends the local change marker to the cloud", async () => {
+    const cloud: FakeCloud = { erasePoint: null, vehicles: [], fillUps: [] };
+
+    await syncDevice({
+      cloud,
+      vehicles: [vehicle("v", AFTER_SYNC)],
+      fillUps: [fillUp("f", "v", AFTER_SYNC)],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    const keys = [...cloud.vehicles, ...cloud.fillUps].flatMap((r) => Object.keys(r));
+    assert.equal(keys.some((k) => /changed/i.test(k)), false);
   });
 
   it("changes nothing for an Erase Point the device already handled", async () => {

@@ -5,12 +5,13 @@ import React from "react";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import SyncProfileScreen from "../app/sync-profile";
+import { toRemoteFillUp, toRemoteVehicle } from "@octane/sync";
 import { createFixedLocationPort } from "../services/location-port";
 import {
   createMemoryStorageAdapter,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
-import { OctaneStoreProvider } from "../state/octane-store";
+import { OctaneStoreProvider, useOctaneStore } from "../state/octane-store";
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -31,6 +32,7 @@ const SAFE_AREA_METRICS = {
   insets: { top: 24, left: 0, right: 0, bottom: 16 },
 };
 
+/** A Vehicle this phone last wrote at `updatedAt`. */
 function vehicle(id: string, updatedAt: string): Vehicle {
   return {
     id,
@@ -42,9 +44,11 @@ function vehicle(id: string, updatedAt: string): Vehicle {
     accentColor: "#DFC07C",
     createdAt: updatedAt,
     updatedAt,
+    localChangedAt: updatedAt,
   };
 }
 
+/** A Fill-Up this phone last wrote at `updatedAt`. */
 function fillUp(id: string, vehicleId: string, updatedAt: string): FillUp {
   return {
     id,
@@ -56,6 +60,7 @@ function fillUp(id: string, vehicleId: string, updatedAt: string): FillUp {
     loggedAt: updatedAt,
     createdAt: updatedAt,
     updatedAt,
+    localChangedAt: updatedAt,
   };
 }
 
@@ -66,11 +71,13 @@ interface CloudRow {
 /**
  * A fake Supabase client for a signed-in Sync Profile whose data another phone
  * erased: no cloud rows, and an Erase Point. The real sync engine runs against it.
+ * Tests may change `rows` and `erasePoint` between syncs.
  */
 function createErasedCloud(erasePoint: string | null) {
   const user = { id: USER_ID, email: "driver@octane.app" };
   const rows: Record<string, CloudRow[]> = { vehicles: [], fill_ups: [] };
-  return {
+  const cloud = {
+    erasePoint,
     rows,
     auth: {
       getSession: jest.fn(async () => ({ data: { session: { user } } })),
@@ -86,19 +93,20 @@ function createErasedCloud(erasePoint: string | null) {
             table === "erase_points"
               ? {
                   maybeSingle: async () => ({
-                    data: erasePoint ? { erase_point: erasePoint } : null,
+                    data: cloud.erasePoint ? { erase_point: cloud.erasePoint } : null,
                     error: null,
                   }),
                 }
-              : Promise.resolve({ data: rows[table], error: null }),
+              : Promise.resolve({ data: cloud.rows[table], error: null }),
         }),
         upsert: async (upserted: CloudRow[]) => {
-          rows[table] = [...(rows[table] ?? []), ...upserted];
+          cloud.rows[table] = [...(cloud.rows[table] ?? []), ...upserted];
           return { error: null };
         },
       };
     },
   };
+  return cloud;
 }
 
 /** A phone that last synced before the erase, then logged one Fill-Up. */
@@ -113,9 +121,18 @@ function phoneStorage(meta: Record<string, string> = { [LAST_SYNCED_KEY]: LAST_S
   });
 }
 
+type OctaneStore = ReturnType<typeof useOctaneStore>;
+
+/** Hands the test the store, to make the local writes a user would. */
+function StoreProbe({ onStore }: { onStore: (store: OctaneStore) => void }) {
+  onStore(useOctaneStore());
+  return null;
+}
+
 async function renderSyncProfile(
   storage: OctaneStorageAdapter,
-  cloud: ReturnType<typeof createErasedCloud>
+  cloud: ReturnType<typeof createErasedCloud>,
+  onStore: (store: OctaneStore) => void = () => {}
 ) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
@@ -126,6 +143,7 @@ async function renderSyncProfile(
         locationPort={createFixedLocationPort({})}
       >
         <SyncProfileScreen />
+        <StoreProbe onStore={onStore} />
       </OctaneStoreProvider>
     </SafeAreaProvider>
   );
@@ -238,5 +256,72 @@ describe("Data erased from another device", () => {
 
     expect(await screen.findByText(ERASED_ELSEWHERE)).toBeTruthy();
     expect((await storage.loadAllFillUps()).map((f) => f.id)).toEqual(["fill-new"]);
+  });
+
+  describe("records pulled from a phone whose clock runs fast", () => {
+    // Another phone, a day ahead, logged these; this phone pulls them and never touches them.
+    const aDayAhead = () => new Date(Date.now() + 86_400_000).toISOString();
+
+    /** Sync Now on a fresh phone pulls the fast phone's records, then that data is erased elsewhere. */
+    async function pullThenEraseElsewhere(
+      storage: OctaneStorageAdapter,
+      cloud: ReturnType<typeof createErasedCloud>,
+      betweenSyncs: () => Promise<void> = async () => {}
+    ) {
+      const fastAt = aDayAhead();
+      cloud.rows.vehicles = [toRemoteVehicle(vehicle("veh-fast", fastAt), USER_ID)];
+      cloud.rows.fill_ups = [toRemoteFillUp(fillUp("fill-fast", "veh-fast", fastAt), USER_ID)];
+      await pressSyncNow();
+      await waitFor(async () => {
+        expect(await storage.getMetaValue(LAST_SYNCED_KEY)).not.toBeNull();
+      });
+      expect((await storage.loadAllFillUps()).map((f) => f.id)).toEqual(["fill-fast"]);
+
+      await betweenSyncs();
+
+      cloud.rows.vehicles = [];
+      cloud.rows.fill_ups = [];
+      cloud.erasePoint = ERASE_POINT;
+      await pressSyncNow();
+      await screen.findByText(ERASED_ELSEWHERE);
+    }
+
+    it("erases them on the next Erase Point and never pushes them back", async () => {
+      const storage = createMemoryStorageAdapter();
+      const cloud = createErasedCloud(null);
+      await renderSyncProfile(storage, cloud);
+
+      await pullThenEraseElsewhere(storage, cloud);
+
+      expect(await storage.loadAllVehicles()).toEqual([]);
+      expect(await storage.loadAllFillUps()).toEqual([]);
+      expect(cloud.rows.vehicles).toEqual([]);
+      expect(cloud.rows.fill_ups).toEqual([]);
+    });
+
+    it("keeps and pushes a Fill-Up logged here since the last sync, with its pulled Vehicle", async () => {
+      const storage = createMemoryStorageAdapter();
+      const cloud = createErasedCloud(null);
+      let store!: OctaneStore;
+      await renderSyncProfile(storage, cloud, (s) => (store = s));
+
+      let logged!: FillUp;
+      await pullThenEraseElsewhere(storage, cloud, async () => {
+        // Past the last sync's time, even on a fast machine.
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        logged = await store.addFillUp({
+          vehicleId: "veh-fast",
+          fuelAmount: 20,
+          totalCost: 2000,
+          odometer: 1200,
+          fuelVariant: "petrol_normal",
+        });
+      });
+
+      expect((await storage.loadAllVehicles()).map((v) => v.id)).toEqual(["veh-fast"]);
+      expect((await storage.loadAllFillUps()).map((f) => f.id)).toEqual([logged.id]);
+      expect(cloud.rows.vehicles?.map((r) => r.id)).toEqual(["veh-fast"]);
+      expect(cloud.rows.fill_ups?.map((r) => r.id)).toEqual([logged.id]);
+    });
   });
 });

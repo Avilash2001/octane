@@ -1,6 +1,10 @@
 import type { FillUp, Vehicle } from "@octane/core";
 
-import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
+import {
+  ACTIVE_VEHICLE_META_KEY,
+  keepLocalChangeMarker,
+  type RecordIds,
+} from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -32,7 +36,7 @@ export async function loadAllVehicles(): Promise<Vehicle[]> {
 export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
   const items = readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
   const idx = items.findIndex((x) => x.id === vehicle.id);
-  if (idx >= 0) items[idx] = vehicle;
+  if (idx >= 0) items[idx] = keepLocalChangeMarker(vehicle, items[idx]);
   else items.push(vehicle);
   writeWebJson(WEB_VEHICLES_KEY, items);
 }
@@ -44,7 +48,7 @@ export async function loadAllFillUps(): Promise<FillUp[]> {
 export async function upsertFillUp(fillUp: FillUp): Promise<void> {
   const items = readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
   const idx = items.findIndex((x) => x.id === fillUp.id);
-  if (idx >= 0) items[idx] = fillUp;
+  if (idx >= 0) items[idx] = keepLocalChangeMarker(fillUp, items[idx]);
   else items.push(fillUp);
   writeWebJson(WEB_FILLUPS_KEY, items);
 }

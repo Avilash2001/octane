@@ -8,8 +8,14 @@ export interface RecordIds {
 
 export interface OctaneStorageAdapter {
   loadAllVehicles: () => Promise<Vehicle[]>;
+  /**
+   * Saves the Vehicle whole, except that one with no Local Change Marker
+   * (`localChangedAt`), as a pulled record has, keeps the stored row's marker.
+   * Every local write must therefore carry a marker of its own.
+   */
   upsertVehicle: (vehicle: Vehicle) => Promise<void>;
   loadAllFillUps: () => Promise<FillUp[]>;
+  /** Saves the Fill-Up whole, keeping the stored marker like `upsertVehicle`. */
   upsertFillUp: (fillUp: FillUp) => Promise<void>;
   getMetaValue: (key: string) => Promise<string | null>;
   setMetaValue: (key: string, value: string) => Promise<void>;
@@ -29,6 +35,18 @@ export interface OctaneStorageAdapter {
 
 /** Meta key for the Vehicle the user last focused. */
 export const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
+
+/**
+ * The record to store over `stored`: one with no Local Change Marker (pulled
+ * from the cloud) keeps the stored record's marker.
+ */
+export function keepLocalChangeMarker<T extends Vehicle | FillUp>(
+  record: T,
+  stored: T | undefined
+): T {
+  if (record.localChangedAt || !stored?.localChangedAt) return record;
+  return { ...record, localChangedAt: stored.localChangedAt };
+}
 
 export function createMemoryStorageAdapter(seed?: {
   vehicles?: Vehicle[];
@@ -50,7 +68,10 @@ export function createMemoryStorageAdapter(seed?: {
       );
     },
     async upsertVehicle(vehicle) {
-      vehiclesMap.set(vehicle.id, vehicle);
+      vehiclesMap.set(
+        vehicle.id,
+        keepLocalChangeMarker(vehicle, vehiclesMap.get(vehicle.id))
+      );
     },
     async loadAllFillUps() {
       return [...fillUpsMap.values()].sort(
@@ -58,7 +79,10 @@ export function createMemoryStorageAdapter(seed?: {
       );
     },
     async upsertFillUp(fillUp) {
-      fillUpsMap.set(fillUp.id, fillUp);
+      fillUpsMap.set(
+        fillUp.id,
+        keepLocalChangeMarker(fillUp, fillUpsMap.get(fillUp.id))
+      );
     },
     async getMetaValue(key) {
       return metaMap.get(key) ?? null;
