@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import type { FillUp, Vehicle } from "@octane/core";
+import {
+  formatCurrency,
+  resolveLocalFuelPriceQuote,
+  type FillUp,
+  type Vehicle,
+} from "@octane/core";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -117,6 +122,18 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(useReducedMotion).mockReturnValue(false);
 });
+
+/** Matches the Normal Petrol Local Benchmark Price that core gives a Benchmark City, e.g. "₹102.12/L". */
+function petrolBenchmark(regionLabel: string): RegExp {
+  const { pricePerLiter } = resolveLocalFuelPriceQuote({
+    variant: "petrol_normal",
+    countryCode: "IN",
+    regionLabel,
+    volumeUnit: "L",
+  });
+  const label = `${formatCurrency(pricePerLiter, "INR")}/L`;
+  return new RegExp(label.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&"));
+}
 
 describe("Insights screen", () => {
   it("shows the cadence summary, both charts and the Fuel Variant breakdown", async () => {
@@ -238,7 +255,7 @@ describe("Insights screen", () => {
     await renderInsights();
 
     expect(screen.queryByText("Mumbai")).toBeNull();
-    expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(/₹102\.92\/L/);
+    expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Bengaluru, IN"));
 
     await fireEvent.press(screen.getByRole("button", { name: /Open Benchmark Selector — Bengaluru, IN/ }));
     expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
@@ -278,7 +295,7 @@ describe("Benchmark Selector sheet", () => {
     );
     // The Insights benchmark list re-prices for Mumbai.
     await waitFor(() =>
-      expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+      expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Mumbai, IN"))
     );
   });
 
@@ -298,7 +315,7 @@ describe("Benchmark Selector sheet", () => {
     // Relaunch on the same phone: GPS still says Bengaluru, the hand-picked city wins.
     await renderWithStore(<BenchmarkSelectorScreen />, storage);
     await waitFor(() =>
-      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Mumbai, IN"))
     );
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
     expect(screen.getByTestId("benchmark-city-Mumbai").props.accessibilityState).toEqual(
@@ -315,7 +332,7 @@ describe("Benchmark Selector sheet", () => {
       createFixedLocationPort({ status: "unasked", requestResult: "granted", location: pune })
     );
     await waitFor(() =>
-      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Mumbai, IN"))
     );
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
 
@@ -331,7 +348,7 @@ describe("Benchmark Selector sheet", () => {
     await view.unmount();
     await renderWithStore(<BenchmarkSelectorScreen />, storage, createFixedLocationPort({ location: pune }));
     await waitFor(() =>
-      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹104\.04\/L/)
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Pune, IN"))
     );
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Pune, Maharashtra");
   });
@@ -343,7 +360,7 @@ describe("Benchmark Selector sheet", () => {
       createFixedLocationPort({ status: "unasked", location: BENGALURU })
     );
     await waitFor(() =>
-      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹99\.50\/L/)
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("India (Avg)"))
     );
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
     expect(screen.getByTestId("benchmark-city-Bengaluru").props.accessibilityState).toEqual(
@@ -381,7 +398,7 @@ describe("Benchmark Selector sheet", () => {
     await act(async () => finishLoading!());
 
     await waitFor(() =>
-      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Mumbai, IN"))
     );
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
   });

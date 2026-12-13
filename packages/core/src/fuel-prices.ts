@@ -112,31 +112,53 @@ export interface IndianCityFuelRate {
 }
 
 /**
- * Representative Indian retail fuel pump rates (INR/L for petrol & diesel, INR/kg for CNG).
+ * The day the benchmark city rates below were last checked (YYYY-MM-DD).
+ * Estimated quotes carry this as their `updatedAt`. Update it with the table.
+ */
+export const INDIAN_FUEL_RATES_AS_OF = "2026-12-11";
+
+/**
+ * Indian retail pump rates per Benchmark City (INR/L for petrol & diesel,
+ * INR/kg for CNG), as of {@link INDIAN_FUEL_RATES_AS_OF}. These are static: the
+ * app has no live price feed, so refresh this table whenever pump prices move
+ * (as they did in four rounds, 15 May – 4 Jun 2026, ~₹7–8.5/L in the metros).
+ *
+ * Sources: Delhi, Mumbai, Chennai, Kolkata petrol & diesel are IOC rates from
+ * PPAC's daily metro RSP table (ppac.gov.in). Other cities' petrol & diesel are
+ * from goodreturns.in, cross-checked against cardekho.com. CNG is from the city
+ * gas distributors where they publish it (IGL for Delhi/Gurugram/Noida, Adani
+ * Total Gas for Ahmedabad, MNGL for Pune), else from those trackers; Kochi's
+ * CNG is the Kerala state figure and Chandigarh's has a single source.
  */
 export const INDIAN_CITY_FUEL_RATES: readonly IndianCityFuelRate[] = [
-  { city: "Delhi", state: "Delhi", petrolPerLiter: 94.77, dieselPerLiter: 87.67, cngPerKg: 75.09 },
-  { city: "Mumbai", state: "Maharashtra", petrolPerLiter: 103.50, dieselPerLiter: 90.03, cngPerKg: 77.00 },
-  { city: "Bengaluru", state: "Karnataka", petrolPerLiter: 102.92, dieselPerLiter: 89.02, cngPerKg: 82.50 },
-  { city: "Chennai", state: "Tamil Nadu", petrolPerLiter: 100.80, dieselPerLiter: 92.39, cngPerKg: 84.00 },
-  { city: "Hyderabad", state: "Telangana", petrolPerLiter: 107.46, dieselPerLiter: 95.70, cngPerKg: 90.00 },
-  { city: "Kolkata", state: "West Bengal", petrolPerLiter: 105.01, dieselPerLiter: 91.82, cngPerKg: 82.00 },
-  { city: "Pune", state: "Maharashtra", petrolPerLiter: 104.04, dieselPerLiter: 90.57, cngPerKg: 87.00 },
-  { city: "Ahmedabad", state: "Gujarat", petrolPerLiter: 94.49, dieselPerLiter: 90.17, cngPerKg: 76.98 },
-  { city: "Jaipur", state: "Rajasthan", petrolPerLiter: 104.72, dieselPerLiter: 90.21, cngPerKg: 84.50 },
-  { city: "Chandigarh", state: "Chandigarh", petrolPerLiter: 94.30, dieselPerLiter: 82.45, cngPerKg: 82.00 },
-  { city: "Kochi", state: "Kerala", petrolPerLiter: 105.61, dieselPerLiter: 94.61, cngPerKg: 85.00 },
-  { city: "Lucknow", state: "Uttar Pradesh", petrolPerLiter: 94.69, dieselPerLiter: 87.81, cngPerKg: 85.00 },
-  { city: "Gurugram", state: "Haryana", petrolPerLiter: 95.19, dieselPerLiter: 88.05, cngPerKg: 81.62 },
-  { city: "Noida", state: "Uttar Pradesh", petrolPerLiter: 94.87, dieselPerLiter: 88.01, cngPerKg: 84.70 },
+  { city: "Delhi", state: "Delhi", petrolPerLiter: 102.12, dieselPerLiter: 95.20, cngPerKg: 86.98 },
+  { city: "Mumbai", state: "Maharashtra", petrolPerLiter: 111.21, dieselPerLiter: 97.83, cngPerKg: 91.50 },
+  { city: "Bengaluru", state: "Karnataka", petrolPerLiter: 111.68, dieselPerLiter: 99.56, cngPerKg: 99.00 },
+  { city: "Chennai", state: "Tamil Nadu", petrolPerLiter: 107.77, dieselPerLiter: 99.55, cngPerKg: 101.50 },
+  { city: "Hyderabad", state: "Telangana", petrolPerLiter: 116.15, dieselPerLiter: 104.23, cngPerKg: 115.00 },
+  { city: "Kolkata", state: "West Bengal", petrolPerLiter: 113.51, dieselPerLiter: 99.82, cngPerKg: 103.00 },
+  { city: "Pune", state: "Maharashtra", petrolPerLiter: 111.90, dieselPerLiter: 98.55, cngPerKg: 99.00 },
+  { city: "Ahmedabad", state: "Gujarat", petrolPerLiter: 102.15, dieselPerLiter: 98.27, cngPerKg: 100.77 },
+  { city: "Jaipur", state: "Rajasthan", petrolPerLiter: 113.19, dieselPerLiter: 98.25, cngPerKg: 103.50 },
+  { city: "Chandigarh", state: "Chandigarh", petrolPerLiter: 101.54, dieselPerLiter: 89.47, cngPerKg: 101.00 },
+  { city: "Kochi", state: "Kerala", petrolPerLiter: 113.53, dieselPerLiter: 102.45, cngPerKg: 99.00 },
+  { city: "Lucknow", state: "Uttar Pradesh", petrolPerLiter: 102.23, dieselPerLiter: 95.71, cngPerKg: 110.00 },
+  { city: "Gurugram", state: "Haryana", petrolPerLiter: 102.97, dieselPerLiter: 95.64, cngPerKg: 94.01 },
+  { city: "Noida", state: "Uttar Pradesh", petrolPerLiter: 101.96, dieselPerLiter: 95.44, cngPerKg: 97.59 },
 ];
 
+function meanRate(pick: (rate: IndianCityFuelRate) => number): number {
+  const total = INDIAN_CITY_FUEL_RATES.reduce((sum, rate) => sum + pick(rate), 0);
+  return Number((total / INDIAN_CITY_FUEL_RATES.length).toFixed(2));
+}
+
+/** "India (Avg)": the mean of the benchmark cities, so it can't drift from them. */
 const INDIA_DEFAULT_RATE: IndianCityFuelRate = {
   city: "India",
   state: "National Avg",
-  petrolPerLiter: 99.50,
-  dieselPerLiter: 89.80,
-  cngPerKg: 81.50,
+  petrolPerLiter: meanRate((r) => r.petrolPerLiter),
+  dieselPerLiter: meanRate((r) => r.dieselPerLiter),
+  cngPerKg: meanRate((r) => r.cngPerKg),
 };
 
 /**
@@ -262,15 +284,13 @@ export function resolveLocalFuelPriceQuote(params: {
     }
   }
 
-  const pricePerLiter =
+  const livePrice =
     params.livePricePerLiter && params.livePricePerLiter > 0
       ? params.livePricePerLiter
-      : resolveVariantPriceFromRates(
-          params.variant,
-          petrolBase,
-          dieselBase,
-          cngBase
-        );
+      : null;
+  const pricePerLiter =
+    livePrice ??
+    resolveVariantPriceFromRates(params.variant, petrolBase, dieselBase, cngBase);
 
   const pricePerGallon = pricePerLiter * LITERS_PER_GALLON;
   const pricePerDisplayUnit = convertPricePerLiter(
@@ -290,7 +310,11 @@ export function resolveLocalFuelPriceQuote(params: {
       params.source ??
       (params.livePricePerLiter ? "live-api" : "regional-index"),
     confidence: params.livePricePerLiter ? "high" : "estimated",
-    updatedAt: (params.now ?? new Date()).toISOString(),
+    // An estimate is only as fresh as the rate table behind it.
+    updatedAt:
+      livePrice === null && code === "IN"
+        ? new Date(`${INDIAN_FUEL_RATES_AS_OF}T00:00:00Z`).toISOString()
+        : (params.now ?? new Date()).toISOString(),
   };
 }
 
