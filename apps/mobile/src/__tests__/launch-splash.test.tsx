@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 import type { Vehicle } from "@octane/core";
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -15,6 +16,8 @@ import OverviewScreen from "../app/(tabs)/index";
 import {
   LAUNCH_HANDOFF_MS,
   LaunchHandoff,
+  resetLaunchHandoffForTesting,
+  SPLASH_MAX_HOLD_MS,
 } from "../components/launch-handoff";
 import {
   createMemoryStorageAdapter,
@@ -68,7 +71,7 @@ function gatedStorage(): {
 }
 
 async function launch(storage: OctaneStorageAdapter) {
-  await render(
+  return render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
       <OctaneStoreProvider
         storage={storage}
@@ -105,13 +108,19 @@ function overviewLoadingChrome() {
   return JSON.stringify(screen.toJSON()).match(/ActivityIndicator|RNSVG/g) ?? [];
 }
 
-function garageIsShown() {
+/** The copy of the native splash finishes drawing its mark. */
+async function markDraws() {
+  await fireEvent(screen.getByTestId("launch-handoff-image", HIDDEN), "load");
+}
+
+function firstScreenIsShown() {
   return screen.queryByTestId("vehicle-pass-veh-1") !== null;
 }
 
 describe("Launch splash handoff", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    resetLaunchHandoffForTesting();
     jest.mocked(useReducedMotion).mockReturnValue(false);
   });
 
@@ -122,24 +131,40 @@ describe("Launch splash handoff", () => {
   it("keeps the native splash up until the store has hydrated", async () => {
     const { storage, finishHydrating } = gatedStorage();
     await launch(storage);
+    await markDraws();
 
     expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
-    expect(garageIsShown()).toBe(false);
+    expect(firstScreenIsShown()).toBe(false);
 
     await finishHydrating();
 
     await waitFor(() => {
       expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
     });
-    expect(garageIsShown()).toBe(true);
+    expect(firstScreenIsShown()).toBe(true);
+  });
+
+  it("keeps the native splash up until its copy underneath has drawn", async () => {
+    const { storage, finishHydrating } = gatedStorage();
+    await launch(storage);
+    await finishHydrating();
+
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+
+    await markDraws();
+
+    await waitFor(() => {
+      expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    });
   });
 
   it("hands off with one fade/scale of the mark lasting at most 400 ms", async () => {
     jest.useFakeTimers();
     const { storage, finishHydrating } = gatedStorage();
     await launch(storage);
+    await markDraws();
 
-    // Before hydration the cover is the static mark, identical to the native splash.
+    // Before hydration the cover is the static mark, as on the native splash.
     const before = markStyle();
     expect(before.opacity).toBe(1);
     expect(before.transform).toEqual([{ scale: 1 }]);
@@ -159,7 +184,7 @@ describe("Launch splash handoff", () => {
       jest.advanceTimersByTime(LAUNCH_HANDOFF_MS);
     });
     expect(handoffCover()).toBeNull();
-    expect(garageIsShown()).toBe(true);
+    expect(firstScreenIsShown()).toBe(true);
   });
 
   it("hard-cuts from splash to the first screen with Reduce Motion on", async () => {
@@ -178,6 +203,45 @@ describe("Launch splash handoff", () => {
       expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
     });
     expect(handoffCover()).toBeNull();
-    expect(garageIsShown()).toBe(true);
+    expect(firstScreenIsShown()).toBe(true);
+  });
+
+  it("shows no second handoff when the app remounts without a cold start", async () => {
+    const first = gatedStorage();
+    const view = await launch(first.storage);
+    await markDraws();
+    await first.finishHydrating();
+    await waitFor(() => {
+      expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
+    });
+    await view.unmount();
+
+    const second = gatedStorage();
+    await launch(second.storage);
+
+    expect(handoffCover()).toBeNull();
+
+    await second.finishHydrating();
+    await waitFor(() => {
+      expect(firstScreenIsShown()).toBe(true);
+    });
+    expect(handoffCover()).toBeNull();
+  });
+
+  it("stops holding the native splash if the store never hydrates", async () => {
+    jest.useFakeTimers();
+    const { storage } = gatedStorage();
+    await launch(storage);
+    await markDraws();
+
+    await act(async () => {
+      jest.advanceTimersByTime(SPLASH_MAX_HOLD_MS - 1);
+    });
+    expect(SplashScreen.hideAsync).not.toHaveBeenCalled();
+
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(SplashScreen.hideAsync).toHaveBeenCalledTimes(1);
   });
 });
