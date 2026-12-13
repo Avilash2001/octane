@@ -20,3 +20,6 @@ coverage/
 
 # Local visual-audit screenshots
 .scratch/
+
+# Supabase CLI state
+packages/sync/supabase/.temp/
