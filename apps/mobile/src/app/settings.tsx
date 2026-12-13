@@ -145,11 +145,17 @@ function describeUpdateStatus(
         detail: "Couldn't check for updates. Try again later.",
       };
     case "ready":
+      if (!pillDismissed) {
+        return { label: "Update ready", detail: "Close Settings, then tap Restart" };
+      }
+      // An OTA update loads on the next cold launch by itself; a Play update
+      // stays downloaded until the next launch's check offers it again.
       return {
         label: "Update ready",
-        detail: pillDismissed
-          ? "Installs the next time Octane starts"
-          : "Close Settings, then tap Restart",
+        detail:
+          status.kind === "ota"
+            ? "Installs the next time Octane starts"
+            : "Offered again the next time Octane starts",
       };
   }
 }

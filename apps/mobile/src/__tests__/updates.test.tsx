@@ -12,6 +12,7 @@ import {
 } from "../services/storage-shared";
 import {
   createFakeUpdater,
+  UpdateDeclinedError,
   type UpdateKind,
   type UpdaterPort,
 } from "../services/updater-port";
@@ -334,6 +335,92 @@ describe("In-app updates", () => {
 
       expect(updateRow().getByText("Update ready")).toBeTruthy();
       expect(updateRow().getByText("Installs the next time Octane starts")).toBeTruthy();
+    });
+  });
+
+  describe("a new store build through Google Play", () => {
+    it("shows the same pill once Play has downloaded it, and tapping completes it", async () => {
+      const updater = createFakeUpdater({ outcomes: ["store"] });
+      await renderWithUpdater(<UpdatePill />, updater);
+
+      const pill = await screen.findByRole("button", { name: PILL_NAME });
+      expect(pill).toHaveTextContent("Update ready · Restart");
+
+      await fireEvent.press(pill);
+      expect(updater.applied).toEqual(["store"]);
+    });
+
+    it("shows Play's download progress in Settings like an OTA update", async () => {
+      jest.mocked(useSegments).mockReturnValue(["settings"] as never);
+      const control = controlledUpdater();
+      await renderWithUpdater(<SettingsScreen />, control.updater);
+      await waitFor(() => expect(control.check).toHaveBeenCalledTimes(1));
+
+      await control.startDownload();
+      expect(updateRow().getByText("Downloading update…")).toBeTruthy();
+
+      await control.finish("store");
+      expect(updateRow().getByText("Update ready")).toBeTruthy();
+      expect(updateRow().getByText("Close Settings, then tap Restart")).toBeTruthy();
+      expect(control.apply).not.toHaveBeenCalled();
+    });
+
+    it("says a dismissed Play update is offered again on the next start", async () => {
+      const updater = createFakeUpdater({ outcomes: ["store"] });
+      await renderWithUpdater(
+        <>
+          <UpdatePill />
+          <SettingsScreen />
+        </>,
+        updater
+      );
+      await fireEvent.press(await screen.findByRole("button", { name: "Dismiss update" }));
+
+      expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
+      expect(updateRow().getByText("Update ready")).toBeTruthy();
+      expect(
+        updateRow().getByText("Offered again the next time Octane starts")
+      ).toBeTruthy();
+      expect(updater.applied).toEqual([]);
+    });
+
+    it("leaves nothing to report when the user declines Play's prompt at launch", async () => {
+      jest.mocked(useSegments).mockReturnValue(["settings"] as never);
+      const updater = createFakeUpdater({ outcomes: [new UpdateDeclinedError()] });
+      await renderWithUpdater(
+        <>
+          <UpdatePill />
+          <SettingsScreen />
+        </>,
+        updater
+      );
+      await waitFor(() => expect(updater.checkCount).toBe(1));
+
+      expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
+      expect(updateRow().getByText("Check for update")).toBeTruthy();
+      expect(updateRow().queryByText("You're up to date")).toBeNull();
+    });
+
+    it("neither errors nor claims up to date when the user declines from Settings", async () => {
+      jest.mocked(useSegments).mockReturnValue(["settings"] as never);
+      const updater = createFakeUpdater({
+        outcomes: [null, new UpdateDeclinedError(), "store"],
+      });
+      await renderWithUpdater(<SettingsScreen />, updater);
+      await waitFor(() => {
+        expect(updateRow().getByText("You're up to date")).toBeTruthy();
+      });
+
+      await fireEvent.press(screen.getByRole("button", { name: /Check for update/ }));
+      await waitFor(() => expect(updater.checkCount).toBe(2));
+      expect(updateRow().queryByText("You're up to date")).toBeNull();
+      expect(updateRow().queryByText(/Couldn't check/)).toBeNull();
+
+      // The next prompt offers it again.
+      await fireEvent.press(screen.getByRole("button", { name: /Check for update/ }));
+      await waitFor(() => {
+        expect(updateRow().getByText("Update ready")).toBeTruthy();
+      });
     });
   });
 });

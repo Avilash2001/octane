@@ -7,3 +7,8 @@ minimumReleaseAgeExclude:
 
 overrides:
   react-dom: 19.3.0
+
+# Octane waits for the user's tap before Play installs a downloaded update, and
+# reports failures instead of opening the Play Store. See the patch file.
+patchedDependencies:
+  expo-in-app-updates@0.13.0: patches/expo-in-app-updates@0.13.0.patch

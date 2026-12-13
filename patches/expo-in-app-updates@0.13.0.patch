@@ -1,0 +1,202 @@
+diff --git a/android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt b/android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt
+index a38a4ae9ae4e07679632fa1a9eda8000d2df8340..8d8b71801d03a5297d3fcaba78d7aab45f81f762 100644
+--- a/android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt
++++ b/android/src/main/java/expo/modules/inappupdates/ExpoInAppUpdatesModule.kt
+@@ -29,6 +29,7 @@ private const val EVENT_UPDATE_START = "updateStart"
+ private const val EVENT_UPDATE_DOWNLOADED = "updateDownloaded"
+ private const val EVENT_UPDATE_CANCELLED = "updateCancelled"
+ private const val EVENT_UPDATE_COMPLETED = "updateCompleted"
++private const val EVENT_UPDATE_FAILED = "updateFailed"
+ 
+ private class CheckForUpdateException(cause: Throwable) :
+   CodedException("ERR_CHECK_FOR_UPDATE", "Failed to check for updates: ${cause.message}", cause)
+@@ -36,6 +37,9 @@ private class CheckForUpdateException(cause: Throwable) :
+ private class StartUpdateException(cause: Throwable) :
+   CodedException("ERR_START_UPDATE", "Failed to start update flow: ${cause.message}", cause)
+ 
++private class CompleteUpdateException(cause: Throwable) :
++  CodedException("ERR_COMPLETE_UPDATE", "Failed to complete update: ${cause.message}", cause)
++
+ class ExpoInAppUpdatesModule : Module() {
+   private val appUpdateManager: AppUpdateManager by lazy {
+     AppUpdateManagerFactory.create(appContext.reactContext ?: throw Exceptions.ReactContextLost())
+@@ -43,12 +47,11 @@ class ExpoInAppUpdatesModule : Module() {
+ 
+   private val installStateListener = InstallStateUpdatedListener { state ->
+     when (state.installStatus()) {
+-      InstallStatus.DOWNLOADED -> {
+-        sendEvent(EVENT_UPDATE_DOWNLOADED, mapOf("readyToInstall" to true))
+-        appUpdateManager.completeUpdate()
+-      }
++      // Octane patch: wait for completeUpdate() (the user's tap) instead of restarting at once.
++      InstallStatus.DOWNLOADED -> sendEvent(EVENT_UPDATE_DOWNLOADED, mapOf("readyToInstall" to true))
+       InstallStatus.INSTALLED -> sendEvent(EVENT_UPDATE_COMPLETED, mapOf<String, Any>())
+-      InstallStatus.FAILED -> redirectToStore()
++      // Octane patch: report the failure instead of opening the Play Store.
++      InstallStatus.FAILED -> sendEvent(EVENT_UPDATE_FAILED, mapOf<String, Any>())
+       InstallStatus.CANCELED ->
+         sendEvent(EVENT_UPDATE_CANCELLED, mapOf("reason" to "User cancelled the installation"))
+       else -> Unit
+@@ -58,7 +61,7 @@ class ExpoInAppUpdatesModule : Module() {
+   override fun definition() = ModuleDefinition {
+     Name("ExpoInAppUpdates")
+ 
+-    Events(EVENT_UPDATE_START, EVENT_UPDATE_DOWNLOADED, EVENT_UPDATE_CANCELLED, EVENT_UPDATE_COMPLETED)
++    Events(EVENT_UPDATE_START, EVENT_UPDATE_DOWNLOADED, EVENT_UPDATE_CANCELLED, EVENT_UPDATE_COMPLETED, EVENT_UPDATE_FAILED)
+ 
+     OnCreate {
+       appUpdateManager.registerListener(installStateListener)
+@@ -70,11 +73,17 @@ class ExpoInAppUpdatesModule : Module() {
+ 
+     AsyncFunction("checkForUpdate") Coroutine { ->
+       val info = requestUpdateInfo(::CheckForUpdateException)
++      // Octane patch: say where a flexible update's download stands.
++      val installStatus = info.installStatus()
++      val downloaded = installStatus == InstallStatus.DOWNLOADED
++      val downloading = installStatus == InstallStatus.PENDING || installStatus == InstallStatus.DOWNLOADING
+       when (info.updateAvailability()) {
+         UpdateAvailability.UPDATE_AVAILABLE -> {
+           val priority = info.updatePriority()
+           mapOf(
+             "updateAvailable" to true,
++            "downloaded" to downloaded,
++            "downloading" to downloading,
+             "immediateAllowed" to info.isUpdateTypeAllowed(AppUpdateType.IMMEDIATE),
+             "flexibleAllowed" to info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE),
+             "daysSinceRelease" to info.clientVersionStalenessDays(),
+@@ -84,23 +93,16 @@ class ExpoInAppUpdatesModule : Module() {
+           )
+         }
+         UpdateAvailability.DEVELOPER_TRIGGERED_UPDATE_IN_PROGRESS ->
+-          mapOf("updateAvailable" to true, "updateInProgress" to true)
+-        else -> mapOf("updateAvailable" to false)
++          mapOf("updateAvailable" to true, "updateInProgress" to true, "downloaded" to downloaded, "downloading" to downloading)
++        else -> mapOf("updateAvailable" to false, "downloaded" to downloaded, "downloading" to downloading)
+       }
+     }
+ 
+     AsyncFunction("startUpdate") Coroutine { requestedType: Int? ->
+       val info = requestUpdateInfo(::StartUpdateException)
+-      // A flexible update can finish downloading after the app was killed; install it now.
++      // Octane patch: a flexible update already downloaded waits for completeUpdate().
+       if (info.installStatus() == InstallStatus.DOWNLOADED) {
+-        try {
+-          appUpdateManager.requestCompleteUpdate()
+-          return@Coroutine true
+-        } catch (e: CancellationException) {
+-          throw e
+-        } catch (e: Exception) {
+-          throw StartUpdateException(e)
+-        }
++        return@Coroutine true
+       }
+       val updateType = when (info.updateAvailability()) {
+         UpdateAvailability.UPDATE_AVAILABLE -> chooseUpdateType(info, requestedType)
+@@ -128,13 +130,25 @@ class ExpoInAppUpdatesModule : Module() {
+       started
+     }
+ 
++    // Octane patch: installs a downloaded flexible update; Play restarts the app.
++    AsyncFunction("completeUpdate") Coroutine { ->
++      try {
++        appUpdateManager.requestCompleteUpdate()
++      } catch (e: CancellationException) {
++        throw e
++      } catch (e: Exception) {
++        throw CompleteUpdateException(e)
++      }
++    }
++
+     OnActivityResult { _, result ->
+       if (result.requestCode != REQUEST_CODE) return@OnActivityResult
+       when (result.resultCode) {
+         Activity.RESULT_OK -> Unit
+         Activity.RESULT_CANCELED ->
+           sendEvent(EVENT_UPDATE_CANCELLED, mapOf("reason" to "User cancelled from system dialog"))
+-        else -> redirectToStore()
++        // Octane patch: report the failure instead of opening the Play Store.
++        else -> sendEvent(EVENT_UPDATE_FAILED, mapOf<String, Any>())
+       }
+     }
+   }
+diff --git a/build/ExpoInAppUpdates.types.d.ts b/build/ExpoInAppUpdates.types.d.ts
+index 2e579b0e6cf61ea351504ff679f41c2e137ad122..389d31f31e5fc586079e1a44af0f468fc79a79d7 100644
+--- a/build/ExpoInAppUpdates.types.d.ts
++++ b/build/ExpoInAppUpdates.types.d.ts
+@@ -8,6 +8,18 @@ export type UpdateInfo = {
+      * @platform android
+      */
+     updateInProgress?: boolean;
++    /**
++     * Whether a flexible update has downloaded and waits for `completeUpdate()`. (Octane patch)
++     *
++     * @platform android
++     */
++    downloaded?: boolean;
++    /**
++     * Whether a flexible update is still downloading. (Octane patch)
++     *
++     * @platform android
++     */
++    downloading?: boolean;
+     /**
+      * The latest version published in the store. On iOS this is the version string (`CFBundleShortVersionString`),
+      * on Android the `versionCode`. Present when an update is available; `null` or absent otherwise.
+@@ -76,5 +88,7 @@ export type ExpoInAppUpdatesEvents = {
+     updateCancelled: (event: UpdateCancelledEvent) => void;
+     /** The update was installed. Android only. */
+     updateCompleted: (event: UpdateCompletedEvent) => void;
++    /** The update failed to download or install. Android only. (Octane patch) */
++    updateFailed: () => void;
+ };
+ //# sourceMappingURL=ExpoInAppUpdates.types.d.ts.map
+\ No newline at end of file
+diff --git a/build/ExpoInAppUpdatesModule.d.ts b/build/ExpoInAppUpdatesModule.d.ts
+index 5f3fceaf14e41cd6ac971549c4523709ea82622b..1b18530d884791b5ad9ed37bfe3cd9d55cae5457 100644
+--- a/build/ExpoInAppUpdatesModule.d.ts
++++ b/build/ExpoInAppUpdatesModule.d.ts
+@@ -4,6 +4,8 @@ declare class ExpoInAppUpdatesModule extends NativeModule<ExpoInAppUpdatesEvents
+     checkForUpdate(): Promise<UpdateInfo>;
+     /** `updateType` is only read on Android. */
+     startUpdate(updateType?: number): Promise<boolean>;
++    /** Android only. (Octane patch) */
++    completeUpdate(): Promise<void>;
+ }
+ declare const _default: ExpoInAppUpdatesModule;
+ export default _default;
+diff --git a/build/index.d.ts b/build/index.d.ts
+index 78262241cd3b60822ae6024aca57bba08233a8b8..11fd216b88c8eaec77269f15cc3aa3e075260f31 100644
+--- a/build/index.d.ts
++++ b/build/index.d.ts
+@@ -25,6 +25,12 @@ export declare function checkForUpdate(): Promise<import("./ExpoInAppUpdates.typ
+  * @return Whether the update flow was started.
+  */
+ export declare function startUpdate(isImmediate?: boolean): Promise<boolean>;
++/**
++ * Installs a flexible update that has finished downloading. Play restarts the app. (Octane patch)
++ *
++ * @platform android
++ */
++export declare function completeUpdate(): Promise<void>;
+ /**
+  * Checks if an app update is available and starts the update flow if there is one.
+  *
+diff --git a/build/index.js b/build/index.js
+index 4bacb38c65dedbd3df441deee11a88b5e3716688..8aa6ce57817659c7a195d8c2f0a94ad61836928b 100644
+--- a/build/index.js
++++ b/build/index.js
+@@ -33,6 +33,14 @@ export async function startUpdate(isImmediate) {
+     }
+     return ExpoInAppUpdatesModule.startUpdate();
+ }
++/**
++ * Installs a flexible update that has finished downloading. Play restarts the app. (Octane patch)
++ *
++ * @platform android
++ */
++export async function completeUpdate() {
++    return ExpoInAppUpdatesModule.completeUpdate();
++}
+ /**
+  * Checks if an app update is available and starts the update flow if there is one.
+  *

@@ -57,6 +57,14 @@ jest.mock("expo-updates", () => ({
   reloadAsync: jest.fn(() => Promise.resolve()),
 }));
 
+// Google Play has no update to offer: the real updater's Play source finds nothing.
+jest.mock("expo-in-app-updates", () => ({
+  checkForUpdate: jest.fn(async () => ({ updateAvailable: false })),
+  startUpdate: jest.fn(async () => false),
+  completeUpdate: jest.fn(() => Promise.resolve()),
+  addUpdateListener: jest.fn(() => () => {}),
+}));
+
 jest.mock("expo-sqlite", () => ({
   openDatabaseAsync: jest.fn(),
 }));
