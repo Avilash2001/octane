@@ -361,6 +361,31 @@ describe("Benchmark Selector sheet", () => {
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
   });
 
+  it("keeps a city picked before the garage has loaded", async () => {
+    let finishLoading: (() => void) | undefined;
+    const memory = createMemoryStorageAdapter(SEEDED_GARAGE);
+    const slowStorage: OctaneStorageAdapter = {
+      ...memory,
+      loadAllVehicles: () =>
+        new Promise((resolve) => {
+          finishLoading = () => void memory.loadAllVehicles().then(resolve);
+        }),
+    };
+    await renderWithStore(<BenchmarkSelectorScreen />, slowStorage);
+    await waitFor(() => expect(finishLoading).toBeDefined());
+
+    await fireEvent.press(screen.getByTestId("benchmark-city-Mumbai"));
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN")
+    );
+    await act(async () => finishLoading!());
+
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(/₹103\.50\/L/)
+    );
+    expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("Mumbai, IN");
+  });
+
   it("keeps a city picked while launch detection is still running", async () => {
     let finishDetect: (() => void) | undefined;
     const slowPort: LocationPort = {

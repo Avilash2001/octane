@@ -122,7 +122,7 @@ function knownBenchmarkCity(saved: string | null): string | null {
   return matchIndianCityRate(saved)?.city ?? null;
 }
 
-function benchmarkCityLocation(
+function handPickedBenchmarkCity(
   city: string,
   permissionStatus: DetectedLocation["permissionStatus"]
 ): DetectedLocation {
@@ -203,18 +203,19 @@ export function OctaneStoreProvider({
     [activeVehicles, activeVehicleId]
   );
 
-  // The hand-picked Benchmark City (null: use detected location). Read at hydration.
-  const benchmarkCityRef = useRef<string | null>(null);
+  // The hand-picked Benchmark City (null: use detected location). Undefined
+  // until hydration reads the saved one, unless the user picks or clears first.
+  const benchmarkCityRef = useRef<string | null | undefined>(undefined);
   // Only the latest Benchmark City lookup may land: a city picked while launch
   // detection is still running must not be overwritten by it.
-  const locationRequestRef = useRef(0);
+  const benchmarkRequestRef = useRef(0);
 
   /** The Benchmark City rule: picked by hand, else detected, else India (Avg). */
-  const resolveBenchmarkLocation = useCallback(
+  const resolveBenchmarkCity = useCallback(
     async (interactivePrompt: boolean): Promise<DetectedLocation> => {
       const manualCity = benchmarkCityRef.current;
       let status = await locationPort.getPermissionStatus();
-      if (manualCity) return benchmarkCityLocation(manualCity, status);
+      if (manualCity) return handPickedBenchmarkCity(manualCity, status);
       if (status !== "granted" && interactivePrompt) {
         status = await locationPort.requestPermission();
       }
@@ -232,11 +233,11 @@ export function OctaneStoreProvider({
       targetFillUps: FillUp[],
       focusedVehicle: Vehicle | null
     ) => {
-      const request = ++locationRequestRef.current;
-      const isLatest = () => request === locationRequestRef.current;
+      const request = ++benchmarkRequestRef.current;
+      const isLatest = () => request === benchmarkRequestRef.current;
       setIsRefreshingPrices(true);
       try {
-        const loc = await resolveBenchmarkLocation(interactivePrompt);
+        const loc = await resolveBenchmarkCity(interactivePrompt);
         if (!isLatest()) return;
         setLocation(loc);
         const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
@@ -254,7 +255,7 @@ export function OctaneStoreProvider({
         if (isLatest()) setIsRefreshingPrices(false);
       }
     },
-    [resolveBenchmarkLocation]
+    [resolveBenchmarkCity]
   );
 
   // Initial local hydration (instant, zero auth required)
@@ -276,7 +277,9 @@ export function OctaneStoreProvider({
       ]);
 
       if (!mounted) return;
-      benchmarkCityRef.current = knownBenchmarkCity(savedBenchmarkCity);
+      if (benchmarkCityRef.current === undefined) {
+        benchmarkCityRef.current = knownBenchmarkCity(savedBenchmarkCity);
+      }
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
