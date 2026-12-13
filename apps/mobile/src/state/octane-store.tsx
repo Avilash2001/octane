@@ -45,7 +45,11 @@ import {
 } from "@/services/storage";
 import type { OctaneStorageAdapter } from "@/services/storage-shared";
 import { deviceUpdater } from "@/services/updater";
-import type { UpdateStatus, UpdaterPort } from "@/services/updater-port";
+import {
+  canCheckForUpdate,
+  type UpdateStatus,
+  type UpdaterPort,
+} from "@/services/updater-port";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -596,20 +600,19 @@ export function OctaneStoreProvider({
 
   const runUpdateCheck = useCallback(
     async (quiet: boolean) => {
-      const phase = updateStatusRef.current.phase;
-      if (!updater.supported) return;
-      if (phase === "checking" || phase === "downloading" || phase === "ready") return;
-      const begin = (next: UpdateStatus) => {
+      if (!updater.supported || !canCheckForUpdate(updateStatusRef.current)) return;
+      // The ref moves at once, so a second check can't start before the re-render.
+      const moveTo = (next: UpdateStatus) => {
         updateStatusRef.current = next;
         setUpdateStatus(next);
       };
-      begin({ phase: "checking" });
+      moveTo({ phase: "checking" });
       try {
-        const kind = await updater.check(() => begin({ phase: "downloading" }));
-        begin(kind ? { phase: "ready", kind } : { phase: "upToDate" });
+        const kind = await updater.check(() => moveTo({ phase: "downloading" }));
+        moveTo(kind ? { phase: "ready", kind } : { phase: "upToDate" });
       } catch {
         // The launch check fails quietly; a check the user asked for says so.
-        begin(quiet ? { phase: "idle" } : { phase: "error" });
+        moveTo(quiet ? { phase: "idle" } : { phase: "error" });
       }
     },
     [updater]

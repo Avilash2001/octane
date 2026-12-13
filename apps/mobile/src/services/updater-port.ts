@@ -17,6 +17,18 @@ export type UpdateStatus =
   | { phase: "error" };
 
 /**
+ * Whether a new check may start: not while one is running, and not once an
+ * update is ready (it only waits for a restart).
+ */
+export function canCheckForUpdate(status: UpdateStatus): boolean {
+  return (
+    status.phase !== "checking" &&
+    status.phase !== "downloading" &&
+    status.phase !== "ready"
+  );
+}
+
+/**
  * The store's view of in-app updates. It hides every update mechanism behind
  * one check/apply pair, so the store runs the same lifecycle for each.
  */

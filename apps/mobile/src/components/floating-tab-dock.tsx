@@ -19,6 +19,8 @@ export type FloatingTabBarProps = BottomTabBarProps;
 
 export interface FloatingTabDockProps extends FloatingTabBarProps {
   onLogFillUp?: () => void;
+  /** Floats just above the dock, on every tab (the Update ready pill). */
+  accessory?: React.ReactNode;
 }
 
 const TAB_CONFIG: Record<
@@ -46,13 +48,6 @@ const TAB_CONFIG: Record<
 
 const VISIBLE_TAB_NAMES = new Set(["index", "analytics", "garage"]);
 
-/** The dock's height: 48pt tabs, the CTA's 2.5pt press shadow, padding and border. */
-export const FLOATING_DOCK_HEIGHT = 67;
-
-/** How far the dock floats above the screen's bottom edge. */
-export function floatingDockBottom(bottomInset: number): number {
-  return Math.max(bottomInset, 12);
-}
 const PRESS_EASING = Easing.bezier(0.23, 1, 0.32, 1);
 
 /**
@@ -65,6 +60,7 @@ export function FloatingTabDock({
   navigateToTab,
   insets,
   onLogFillUp,
+  accessory,
 }: FloatingTabDockProps) {
   const reduced = useReducedMotion();
   const ctaPress = useSharedValue(0);
@@ -95,7 +91,7 @@ export function FloatingTabDock({
   const visibleRoutes = state.routes.filter((route) =>
     VISIBLE_TAB_NAMES.has(route.name)
   );
-  const bottomOffset = floatingDockBottom(insets.bottom);
+  const bottomOffset = Math.max(insets.bottom, 12);
 
   return (
     <View
@@ -106,8 +102,10 @@ export function FloatingTabDock({
         right: 16,
         bottom: bottomOffset,
         alignItems: "center",
+        gap: 10,
       }}
     >
+      {accessory}
       <View
         style={{
           width: "100%",

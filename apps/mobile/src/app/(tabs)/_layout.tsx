@@ -8,10 +8,7 @@ export default function TabLayout() {
   return (
     <Tabs
       tabBar={(props) => (
-        <>
-          <UpdatePill bottomInset={props.insets.bottom} />
-          <FloatingTabDock {...props} />
-        </>
+        <FloatingTabDock {...props} accessory={<UpdatePill />} />
       )}
       screenOptions={{
         headerShown: false,

@@ -4,7 +4,7 @@ import React from "react";
 import { ScrollView, View } from "react-native";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
-import type { UpdateStatus } from "@/services/updater-port";
+import { canCheckForUpdate, type UpdateStatus } from "@/services/updater-port";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, spacing } from "@/theme";
 
@@ -110,14 +110,14 @@ function CheckForUpdateRow({
   pillDismissed: boolean;
   onCheck: () => void;
 }) {
-  const { label, detail, canCheck } = describeUpdateStatus(status, pillDismissed);
+  const { label, detail } = describeUpdateStatus(status, pillDismissed);
   return (
     <SettingsRow
       testID="settings-check-update"
       label={label}
       detail={detail}
       accessibilityLabel={detail ? `${label}. ${detail}` : label}
-      onPress={canCheck ? onCheck : undefined}
+      onPress={canCheckForUpdate(status) ? onCheck : undefined}
     />
   );
 }
@@ -125,21 +125,20 @@ function CheckForUpdateRow({
 function describeUpdateStatus(
   status: UpdateStatus,
   pillDismissed: boolean
-): { label: string; detail?: string; canCheck: boolean } {
+): { label: string; detail?: string } {
   switch (status.phase) {
     case "idle":
-      return { label: "Check for update", canCheck: true };
+      return { label: "Check for update" };
     case "checking":
-      return { label: "Checking for update…", canCheck: false };
+      return { label: "Checking for update…" };
     case "downloading":
-      return { label: "Downloading update…", canCheck: false };
+      return { label: "Downloading update…" };
     case "upToDate":
-      return { label: "Check for update", detail: "You're up to date", canCheck: true };
+      return { label: "Check for update", detail: "You're up to date" };
     case "error":
       return {
         label: "Check for update",
         detail: "Couldn't check for updates. Try again later.",
-        canCheck: true,
       };
     case "ready":
       return {
@@ -147,7 +146,6 @@ function describeUpdateStatus(
         detail: pillDismissed
           ? "Installs the next time Octane starts"
           : "Close Settings, then tap Restart",
-        canCheck: false,
       };
   }
 }

@@ -110,7 +110,7 @@ describe("In-app updates", () => {
       };
       const updater = createFakeUpdater({ outcomes: [null] });
 
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater, storage);
+      await renderWithUpdater(<UpdatePill />, updater, storage);
       expect(updater.checkCount).toBe(0);
 
       await act(async () => hydrate());
@@ -119,11 +119,11 @@ describe("In-app updates", () => {
 
     it("does not check again when the app remounts without a cold start", async () => {
       const updater = createFakeUpdater({ outcomes: [null] });
-      const { unmount } = await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      const { unmount } = await renderWithUpdater(<UpdatePill />, updater);
       await waitFor(() => expect(updater.checkCount).toBe(1));
       await unmount();
 
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      await renderWithUpdater(<UpdatePill />, updater);
       await act(async () => {});
 
       expect(updater.checkCount).toBe(1);
@@ -132,7 +132,7 @@ describe("In-app updates", () => {
     it("fails quietly: no pill and no error when the check fails", async () => {
       const updater = createFakeUpdater({ outcomes: [new Error("offline")] });
 
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      await renderWithUpdater(<UpdatePill />, updater);
       await waitFor(() => expect(updater.checkCount).toBe(1));
 
       expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
@@ -142,7 +142,7 @@ describe("In-app updates", () => {
     it("never checks where updates are unsupported (web)", async () => {
       const updater = createFakeUpdater({ supported: false, outcomes: ["ota"] });
 
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      await renderWithUpdater(<UpdatePill />, updater);
       await act(async () => {});
 
       expect(updater.checkCount).toBe(0);
@@ -153,7 +153,7 @@ describe("In-app updates", () => {
   describe("the Update ready pill", () => {
     it("shows once an update is ready", async () => {
       await renderWithUpdater(
-        <UpdatePill bottomInset={34} />,
+        <UpdatePill />,
         createFakeUpdater({ outcomes: ["ota"] })
       );
 
@@ -163,7 +163,7 @@ describe("In-app updates", () => {
 
     it("stays away when the phone is up to date", async () => {
       const updater = createFakeUpdater({ outcomes: [null] });
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      await renderWithUpdater(<UpdatePill />, updater);
       await waitFor(() => expect(updater.checkCount).toBe(1));
 
       expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
@@ -171,7 +171,7 @@ describe("In-app updates", () => {
 
     it("stays away while the update is still downloading", async () => {
       const control = controlledUpdater();
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, control.updater);
+      await renderWithUpdater(<UpdatePill />, control.updater);
       await waitFor(() => expect(control.check).toHaveBeenCalledTimes(1));
 
       await control.startDownload();
@@ -183,7 +183,7 @@ describe("In-app updates", () => {
 
     it("restarts into the update when tapped", async () => {
       const updater = createFakeUpdater({ outcomes: ["ota"] });
-      await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      await renderWithUpdater(<UpdatePill />, updater);
 
       await fireEvent.press(await screen.findByRole("button", { name: PILL_NAME }));
 
@@ -192,22 +192,22 @@ describe("In-app updates", () => {
 
     it("is hidden while a sheet is open, and comes back when it closes", async () => {
       const updater = createFakeUpdater({ outcomes: ["ota"] });
-      const view = await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      const view = await renderWithUpdater(<UpdatePill />, updater);
       await screen.findByRole("button", { name: PILL_NAME });
 
       jest.mocked(useSegments).mockReturnValue(["add-fillup"] as never);
-      await view.rerender(tree(<UpdatePill bottomInset={34} />, updater));
+      await view.rerender(tree(<UpdatePill />, updater));
       expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
       expect(updater.applied).toEqual([]);
 
       jest.mocked(useSegments).mockReturnValue(["(tabs)", "garage"] as never);
-      await view.rerender(tree(<UpdatePill bottomInset={34} />, updater));
+      await view.rerender(tree(<UpdatePill />, updater));
       expect(screen.getByRole("button", { name: PILL_NAME })).toBeTruthy();
     });
 
     it("hides for the rest of the session when dismissed, without restarting", async () => {
       const updater = createFakeUpdater({ outcomes: ["ota"] });
-      const view = await renderWithUpdater(<UpdatePill bottomInset={34} />, updater);
+      const view = await renderWithUpdater(<UpdatePill />, updater);
       await screen.findByRole("button", { name: PILL_NAME });
 
       await fireEvent.press(screen.getByRole("button", { name: "Dismiss update" }));
@@ -215,9 +215,9 @@ describe("In-app updates", () => {
 
       // Switching tabs or opening and closing a sheet doesn't bring it back.
       jest.mocked(useSegments).mockReturnValue(["settings"] as never);
-      await view.rerender(tree(<UpdatePill bottomInset={34} />, updater));
+      await view.rerender(tree(<UpdatePill />, updater));
       jest.mocked(useSegments).mockReturnValue(["(tabs)", "analytics"] as never);
-      await view.rerender(tree(<UpdatePill bottomInset={34} />, updater));
+      await view.rerender(tree(<UpdatePill />, updater));
 
       expect(screen.queryByRole("button", { name: PILL_NAME })).toBeNull();
       expect(updater.applied).toEqual([]);
@@ -325,7 +325,7 @@ describe("In-app updates", () => {
       const updater = createFakeUpdater({ outcomes: ["ota"] });
       await renderWithUpdater(
         <>
-          <UpdatePill bottomInset={34} />
+          <UpdatePill />
           <SettingsScreen />
         </>,
         updater
