@@ -142,13 +142,13 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
       expect(screen.queryByTestId("fill-up-station")).toBeNull();
       expect(screen.queryByTestId("fill-up-notes")).toBeNull();
-      expect(screen.queryByTestId("fill-up-time-1")).toBeNull();
+      expect(screen.queryByTestId("fill-up-time-label")).toBeNull();
 
       await fireEvent.press(screen.getByTestId("fill-up-details-toggle"));
 
       expect(screen.getByTestId("fill-up-station")).toBeTruthy();
       expect(screen.getByTestId("fill-up-notes")).toBeTruthy();
-      expect(screen.getByTestId("fill-up-time-1")).toBeTruthy();
+      expect(screen.getByTestId("fill-up-time-label")).toHaveTextContent("Now");
       expect(
         screen.getByTestId("fill-up-details-toggle").props.accessibilityState
       ).toMatchObject({ expanded: true });
@@ -173,6 +173,20 @@ describe("Log Fill-Up — pump-fast flow", () => {
         "Numbers only"
       );
       expect(readout("readout-pump-unit-price").getByText("--")).toBeTruthy();
+    });
+
+    it("flags an odometer below the last Fill-Up before it can be sealed", async () => {
+      const storage = await renderLogFillUp();
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "17500");
+
+      expect(screen.getByTestId("fill-up-input-odometer-error")).toHaveTextContent(
+        "Must be above the last odometer"
+      );
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      expect(screen.queryByTestId("peak-end-verdict")).toBeNull();
+      expect(await storage.loadAllFillUps()).toHaveLength(1);
     });
 
     it("refuses to seal incomplete input without persisting anything", async () => {
@@ -245,6 +259,25 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
       await fireEvent.press(screen.getByTestId("peak-end-done"));
       expect(router.back).toHaveBeenCalledTimes(1);
+    });
+
+    it("backfills a receipt from an earlier day", async () => {
+      const storage = await renderLogFillUp();
+      await fillValidInputs();
+      await fireEvent.press(screen.getByTestId("fill-up-details-toggle"));
+      for (let i = 0; i < 3; i++) {
+        await fireEvent.press(screen.getByTestId("fill-up-time-earlier"));
+      }
+      expect(screen.getByTestId("fill-up-time-label")).not.toHaveTextContent("Now");
+
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      const daysBack = (Date.now() - Date.parse(saved!.loggedAt)) / 86_400_000;
+      expect(Math.round(daysBack)).toBe(3);
     });
 
     it("keeps the form and explains when the Fill-Up cannot be saved", async () => {

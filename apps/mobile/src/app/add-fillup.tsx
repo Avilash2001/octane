@@ -20,10 +20,7 @@ import {
   type TextInputInstance,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  FillUpDetails,
-  type TimeOptionId,
-} from "@/components/log-fill-up/fill-up-details";
+import { FillUpDetails } from "@/components/log-fill-up/fill-up-details";
 import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
@@ -77,13 +74,17 @@ export default function AddFillUpScreen() {
   const [inputs, setInputs] = useState<FillUpInputs>(EMPTY_INPUTS);
   const [submitted, setSubmitted] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [timeOption, setTimeOption] = useState<TimeOptionId>("0");
+  const [daysAgo, setDaysAgo] = useState(0);
+  // Anchors backfill day labels (stable across re-renders).
+  const [openedAtMs] = useState(() => Date.now());
   const [stationName, setStationName] = useState("");
   const [notes, setNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [sealed, setSealed] = useState<SealedFillUp | null>(null);
 
+  // Synchronous in-flight guard: `saving` only disables the button after a re-render.
+  const sealingRef = useRef(false);
   const costRef = useRef<TextInputInstance>(null);
   const odometerRef = useRef<TextInputInstance>(null);
 
@@ -99,7 +100,11 @@ export default function AddFillUpScreen() {
         : null,
     [vehicle, inputs, previousFillUp, quote]
   );
-  const validation = validateFillUpInputs(inputs, { submitted });
+  // Backfilled receipts may predate the latest Fill-Up, so only guard "now".
+  const validationOptions = {
+    previousOdometer: daysAgo === 0 ? previousFillUp?.odometer ?? null : null,
+  };
+  const validation = validateFillUpInputs(inputs, { submitted, ...validationOptions });
 
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
     setInputs((prev) => ({ ...prev, [field]: text }));
@@ -112,13 +117,16 @@ export default function AddFillUpScreen() {
   const handleSeal = async () => {
     setSubmitted(true);
     setSaveError(null);
-    const { values } = validateFillUpInputs(inputs, { submitted: true });
-    if (!vehicle || !values || saving) return;
+    const { values } = validateFillUpInputs(inputs, {
+      submitted: true,
+      ...validationOptions,
+    });
+    if (!vehicle || !values || sealingRef.current) return;
 
+    sealingRef.current = true;
     Keyboard.dismiss();
     setSaving(true);
     try {
-      const daysAgo = Number(timeOption);
       const fillUp = await addFillUp({
         vehicleId: vehicle.id,
         ...values,
@@ -134,6 +142,7 @@ export default function AddFillUpScreen() {
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Could not save this Fill-Up.");
     } finally {
+      sealingRef.current = false;
       setSaving(false);
     }
   };
@@ -194,7 +203,8 @@ export default function AddFillUpScreen() {
 
   return (
     <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
+      // Android is edge-to-edge (no adjustResize), so it needs avoidance too.
+      behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
       style={{ flex: 1, backgroundColor: obsidian.canvas }}
     >
       <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
@@ -226,7 +236,7 @@ export default function AddFillUpScreen() {
           testIDPrefix="fuel-variant-pill"
           options={FUEL_VARIANT_OPTIONS}
           selectedId={fuelVariant}
-          onSelect={(id) => setVariantOverride(id as FuelVariantId)}
+          onSelect={setVariantOverride}
         />
 
         <View style={{ paddingHorizontal: 20, gap: 12 }}>
@@ -272,8 +282,9 @@ export default function AddFillUpScreen() {
         <FillUpDetails
           expanded={detailsOpen}
           onToggle={() => setDetailsOpen((open) => !open)}
-          timeOption={timeOption}
-          onTimeOptionChange={setTimeOption}
+          daysAgo={daysAgo}
+          onDaysAgoChange={setDaysAgo}
+          referenceMs={openedAtMs}
           stationName={stationName}
           onStationNameChange={setStationName}
           notes={notes}

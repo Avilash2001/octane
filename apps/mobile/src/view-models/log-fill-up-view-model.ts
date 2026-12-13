@@ -11,7 +11,12 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
-import { benchmarkPriceFor, pumpUnitPrice } from "./fuel-pricing.ts";
+import {
+  benchmarkPriceFor,
+  comparableBenchmarkPrice,
+  formatUnitPrice,
+  pumpUnitPrice,
+} from "./fuel-pricing.ts";
 import { formatOdometer } from "./overview-view-model.ts";
 
 const PLACEHOLDER = "--";
@@ -84,7 +89,14 @@ function parsePositive(raw: string): number | null {
  */
 export function validateFillUpInputs(
   inputs: FillUpInputs,
-  { submitted }: { submitted: boolean }
+  {
+    submitted,
+    previousOdometer = null,
+  }: {
+    submitted: boolean;
+    /** Odometer of the previous Fill-Up when logging now; readings must exceed it. */
+    previousOdometer?: number | null;
+  }
 ): FillUpValidation {
   const errors: FillUpValidation["errors"] = {};
   const parsed = {} as Record<FillUpField, number>;
@@ -97,6 +109,12 @@ export function validateFillUpInputs(
       errors[field] = "Numbers only";
     } else if (result.value <= 0) {
       errors[field] = `${FIELD_NAMES[field]} must be more than 0`;
+    } else if (
+      field === "odometer" &&
+      previousOdometer !== null &&
+      result.value <= previousOdometer
+    ) {
+      errors[field] = "Must be above the last odometer";
     } else {
       parsed[field] = result.value;
     }
@@ -150,15 +168,15 @@ export function buildLiveReadout(input: LiveReadoutInput): LiveReadout {
   const unitPrice =
     fuel !== null && cost !== null ? pumpUnitPrice(cost, fuel) : null;
 
-  const benchmarkPrice = input.quote
-    ? benchmarkPriceFor(vehicle.volumeUnit, input.quote)
-    : null;
   let benchmark: LiveReadout["benchmark"] = null;
-  if (input.quote && benchmarkPrice !== null && benchmarkPrice > 0) {
-    const priceLabel = `${formatCurrency(benchmarkPrice, input.quote.currency)}/${vehicle.volumeUnit}`;
+  const { quote } = input;
+  const displayPrice = quote ? benchmarkPriceFor(vehicle.volumeUnit, quote) : 0;
+  if (quote && displayPrice > 0) {
+    const priceLabel = formatUnitPrice(displayPrice, quote.currency, vehicle.volumeUnit);
+    const comparable = comparableBenchmarkPrice(vehicle, quote);
     benchmark =
-      unitPrice !== null
-        ? { priceLabel, ...describeDelta(benchmarkDeltaPct(unitPrice, benchmarkPrice)) }
+      unitPrice !== null && comparable !== null
+        ? { priceLabel, ...describeDelta(benchmarkDeltaPct(unitPrice, comparable)) }
         : { priceLabel, deltaLabel: null, tone: "neutral" };
   }
 
@@ -203,7 +221,7 @@ export function buildPeakEndVerdict({
     `${fillUp.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
     formatCurrency(fillUp.totalCost, vehicle.currency),
     unitPrice !== null
-      ? `${formatCurrency(unitPrice, vehicle.currency)}/${vehicle.volumeUnit}`
+      ? formatUnitPrice(unitPrice, vehicle.currency, vehicle.volumeUnit)
       : PLACEHOLDER,
   ].join(" • ");
 

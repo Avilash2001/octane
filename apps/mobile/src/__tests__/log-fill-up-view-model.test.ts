@@ -108,6 +108,22 @@ describe("buildLiveReadout", () => {
     });
   });
 
+  it("skips the delta when the local quote is in another currency", () => {
+    const readout = buildLiveReadout({
+      vehicle: CRETA,
+      fuel: "40",
+      cost: "3800",
+      odometer: "",
+      previousFillUp: PREVIOUS,
+      quote: quote({ currency: "USD", pricePerLiter: 1.2 }),
+    });
+    assert.deepEqual(readout.benchmark, {
+      priceLabel: "$1.20/L",
+      deltaLabel: null,
+      tone: "neutral",
+    });
+  });
+
   it("has no benchmark when no local quote is available", () => {
     const readout = buildLiveReadout({
       vehicle: CRETA,
@@ -197,6 +213,20 @@ describe("validateFillUpInputs", () => {
       cost: "Numbers only",
       odometer: "Numbers only",
     });
+  });
+
+  it("guards an odometer at or below the previous Fill-Up when one is given", () => {
+    const inputs = { fuel: "40", cost: "3800", odometer: "18000" };
+    const result = validateFillUpInputs(inputs, {
+      submitted: false,
+      previousOdometer: 18000,
+    });
+    assert.deepEqual(result.errors, { odometer: "Must be above the last odometer" });
+    assert.equal(result.values, null);
+    assert.deepEqual(
+      validateFillUpInputs(inputs, { submitted: false, previousOdometer: null }).errors,
+      {}
+    );
   });
 
   it("only flags empty inputs as required once the driver tries to seal", () => {

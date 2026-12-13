@@ -3,24 +3,24 @@ import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { fonts, obsidian, radius } from "@/theme";
 
-export interface SelectorPillOption {
-  id: string;
+export interface SelectorPillOption<Id extends string = string> {
+  id: Id;
   label: string;
   /** Optional colour dot (e.g. the Fuel Variant's accent). */
   dotColor?: string;
 }
 
 /** Horizontal, single-select hairline pill row with a causal selection haptic. */
-export function SelectorPills({
+export function SelectorPills<Id extends string>({
   options,
   selectedId,
   onSelect,
   testIDPrefix,
   accessibilityLabel,
 }: {
-  options: readonly SelectorPillOption[];
-  selectedId: string;
-  onSelect: (id: string) => void;
+  options: readonly SelectorPillOption<Id>[];
+  selectedId: Id;
+  onSelect: (id: Id) => void;
   testIDPrefix: string;
   accessibilityLabel: string;
 }) {

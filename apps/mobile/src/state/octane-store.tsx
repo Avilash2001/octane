@@ -39,7 +39,7 @@ import {
   upsertVehicle,
 } from "@/services/storage";
 import type { OctaneStorageAdapter } from "@/services/storage-shared";
-import { benchmarkPriceFor } from "@/view-models/fuel-pricing";
+import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
   name: string;
@@ -384,9 +384,10 @@ export function OctaneStoreProvider({
         countryCode: location.countryCode,
         latitude: location.latitude,
         longitude: location.longitude,
-        // Cached quotes follow whichever Vehicle refreshed them: price in this one's unit.
-        localBenchmarkPrice: quote
-          ? benchmarkPriceFor(vehicle?.volumeUnit ?? "L", quote)
+        // Cached quotes follow whichever Vehicle refreshed them: store the price in
+        // this Vehicle's unit and currency, or nothing when it can't be compared.
+        localBenchmarkPrice: vehicle
+          ? comparableBenchmarkPrice(vehicle, quote) ?? undefined
           : undefined,
         notes: input.notes?.trim() || undefined,
         createdAt: now,

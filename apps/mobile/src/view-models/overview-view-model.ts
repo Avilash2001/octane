@@ -17,7 +17,7 @@ import {
   resolveMetallicFinish,
   type MetallicFinish,
 } from "../theme/metallic-finishes.ts";
-import { benchmarkPriceFor, pumpUnitPrice } from "./fuel-pricing.ts";
+import { benchmarkPriceFor, formatUnitPrice, pumpUnitPrice } from "./fuel-pricing.ts";
 
 const PLACEHOLDER = "--";
 
@@ -120,7 +120,11 @@ export function buildTelemetryStrip(
       key: "localBenchmarkPrice",
       label: "Local Benchmark Price",
       value: localQuote
-        ? `${formatCurrency(benchmarkPriceFor(vehicle.volumeUnit, localQuote), localQuote.currency)}/${vehicle.volumeUnit}`
+        ? formatUnitPrice(
+            benchmarkPriceFor(vehicle.volumeUnit, localQuote),
+            localQuote.currency,
+            vehicle.volumeUnit
+          )
         : PLACEHOLDER,
       tone: "emerald",
     },
@@ -160,7 +164,7 @@ export function buildFillUpLedger(
         volumeLabel: `${f.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
         pumpUnitPriceLabel:
           unitPrice !== null
-            ? `${formatCurrency(unitPrice, vehicle.currency)}/${vehicle.volumeUnit}`
+            ? formatUnitPrice(unitPrice, vehicle.currency, vehicle.volumeUnit)
             : PLACEHOLDER,
         odometerLabel: formatOdometer(f.odometer, vehicle),
         totalCostLabel: formatCurrency(f.totalCost, vehicle.currency),
