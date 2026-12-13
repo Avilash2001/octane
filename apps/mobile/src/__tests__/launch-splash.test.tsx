@@ -78,7 +78,8 @@ async function launch(storage: OctaneStorageAdapter) {
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        locationPort={createFixedLocationPort({ status: "unasked" })}
+        // Permission granted: the Location Primer stays out of the handoff.
+        locationPort={createFixedLocationPort({ status: "granted" })}
       >
         <OverviewScreen />
         <LaunchHandoff />
