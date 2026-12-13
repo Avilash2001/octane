@@ -494,7 +494,13 @@ export function OctaneStoreProvider({
     }
   }, [refreshPricesInternal, storage]);
 
+  // A sync in flight would write the cloud rows back after an erase.
+  const isSyncingRef = useRef(false);
+
   const eraseData = useCallback(async () => {
+    if (isSyncingRef.current) {
+      throw new Error("Wait for Sync Now to finish, then try again.");
+    }
     await storage.eraseAll();
     setVehicles([]);
     setFillUps([]);
@@ -508,6 +514,7 @@ export function OctaneStoreProvider({
       setSyncError("Sign in to sync across devices.");
       return;
     }
+    isSyncingRef.current = true;
     setIsSyncing(true);
     setSyncError(null);
     try {
@@ -530,6 +537,7 @@ export function OctaneStoreProvider({
     } catch (err) {
       setSyncError(err instanceof Error ? err.message : "Cloud sync failed.");
     } finally {
+      isSyncingRef.current = false;
       setIsSyncing(false);
     }
   }, [storage, supabase, syncRunner, userId]);

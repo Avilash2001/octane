@@ -6,24 +6,22 @@ import { confirmDestructive } from "@/components/confirm-destructive";
 import { SettingsRow } from "@/components/settings/settings-rows";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian } from "@/theme";
+import { countFillUps, pluralize } from "@/view-models/overview-view-model";
 
-function pluralize(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
+const ERASED_FOR_GOOD =
+  "Every Vehicle and Fill-Up on this phone is removed for good, the Sample Garage included. Your Benchmark City stays.";
 
 /**
  * Erase Data, in the Settings danger zone: confirms with the counts, erases
  * every Vehicle and Fill-Up on this phone, then lands on Club Welcome.
  */
 export function EraseDataRow() {
-  const { vehicles, allVehicleAnalytics, eraseData } = useOctaneStore();
+  const { vehicles, allVehicleAnalytics, syncState, eraseData } = useOctaneStore();
+  const isSignedIn = Boolean(syncState.userId);
   const [isErasing, setIsErasing] = React.useState(false);
 
   // Counted the way the Garage counts them, so the numbers match what the user sees.
-  const fillUpCount = vehicles.reduce(
-    (sum, v) => sum + (allVehicleAnalytics[v.id]?.fillUpCount ?? 0),
-    0
-  );
+  const fillUpCount = countFillUps(vehicles, allVehicleAnalytics);
   const hasData = vehicles.length > 0 || fillUpCount > 0;
 
   const erase = async () => {
@@ -45,8 +43,10 @@ export function EraseDataRow() {
     if (isErasing) return;
     confirmDestructive({
       title: `Erase ${pluralize(vehicles.length, "Vehicle")} and ${pluralize(fillUpCount, "Fill-Up")}?`,
-      message:
-        "Every Vehicle and Fill-Up on this phone is removed for good, the Sample Garage included. Your Benchmark City and Sync Profile stay. This can't be undone.",
+      // Erasing the cloud copy too is a later ticket; until then, say so.
+      message: isSignedIn
+        ? `${ERASED_FOR_GOOD} You stay signed in, but your cloud copy isn't erased: Sync Now brings it back. This can't be undone.`
+        : `${ERASED_FOR_GOOD} This can't be undone.`,
       actionLabel: "Erase",
       onConfirm: () => void erase(),
     });

@@ -34,7 +34,8 @@ export function SettingsSection({
 /**
  * One Settings row: a label with an optional supporting line on the left, a
  * value on the right. With `onPress` it becomes a 52pt navigation row with a
- * chevron; without, it is plain read-only information.
+ * chevron (a danger row is an action: no chevron); without, it is plain
+ * read-only information.
  */
 export function SettingsRow({
   testID,
@@ -54,7 +55,10 @@ export function SettingsRow({
   onPress?: () => void;
   /** Defaults to the label. */
   accessibilityLabel?: string;
-  /** "danger" marks a destructive action; it is muted while the row is inert. */
+  /**
+   * "danger" marks a destructive action rather than navigation: crimson, no
+   * chevron, and muted while the row is inert.
+   */
   tone?: "default" | "danger";
 }) {
   const labelColor =
@@ -92,7 +96,7 @@ export function SettingsRow({
           {value}
         </Text>
       ) : null}
-      {onPress ? (
+      {onPress && tone !== "danger" ? (
         <ChevronRight size={16} color={obsidian.ivorySubtle} strokeWidth={2} />
       ) : null}
     </>

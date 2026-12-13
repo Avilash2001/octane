@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
 import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
+import SyncProfileScreen from "../app/sync-profile";
 import { createFixedLocationPort } from "../services/location-port";
 import {
   buildSampleGarage,
@@ -271,6 +272,7 @@ describe("Settings", () => {
       const [title, message, buttons] = jest.mocked(Alert.alert).mock.calls[0]!;
       expect(title).toBe("Erase 2 Vehicles and 3 Fill-Ups?");
       expect(message).toContain("This can't be undone.");
+      expect(message).not.toContain("cloud copy");
       expect((buttons as AlertButton[]).map((b) => [b.text, b.style])).toEqual([
         ["Cancel", "cancel"],
         ["Erase", "destructive"],
@@ -366,6 +368,9 @@ describe("Settings", () => {
       });
 
       await pressEraseData();
+      expect(jest.mocked(Alert.alert).mock.calls[0]![1]).toContain(
+        "your cloud copy isn't erased: Sync Now brings it back."
+      );
       await pressAlertButton("Erase");
 
       await waitFor(() => {
@@ -374,6 +379,48 @@ describe("Settings", () => {
       expect(await storage.loadAllVehicles()).toEqual([]);
       expect(supabase.auth.signOut).not.toHaveBeenCalled();
       expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
+    });
+
+    it("erases nothing while Sync Now is still running", async () => {
+      const storage = garageWithData();
+      let finishSync!: () => void;
+      const syncRunner = jest.fn(
+        () =>
+          new Promise<{ syncedAt: string }>((resolve) => {
+            finishSync = () => resolve({ syncedAt: "2026-05-01T00:00:00.000Z" });
+          })
+      );
+      await render(
+        <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+          <OctaneStoreProvider
+            storage={storage}
+            supabaseClient={fakeSignedInSupabase("driver@octane.app") as never}
+            supabaseConfigured
+            syncRunner={syncRunner as never}
+            locationPort={createFixedLocationPort({})}
+          >
+            <SyncProfileScreen />
+            <SettingsScreen />
+          </OctaneStoreProvider>
+        </SafeAreaProvider>
+      );
+      await fireEvent.press(await screen.findByRole("button", { name: "Sync Now" }));
+      await waitFor(() => {
+        expect(syncRunner).toHaveBeenCalledTimes(1);
+      });
+
+      await pressEraseData();
+      await pressAlertButton("Erase");
+
+      await waitFor(() => {
+        expect(Alert.alert).toHaveBeenLastCalledWith(
+          "Couldn't erase data",
+          "Wait for Sync Now to finish, then try again."
+        );
+      });
+      expect(await storage.loadAllVehicles()).toHaveLength(2);
+      expect(router.dismissTo).not.toHaveBeenCalled();
+      await act(async () => finishSync());
     });
 
     it("says so and stays put when erasing fails", async () => {

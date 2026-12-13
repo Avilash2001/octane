@@ -10,13 +10,13 @@ import { NeoPopButton } from "@/components/neo-pop-button";
 import { TabHeader } from "@/components/tab-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, typography } from "@/theme";
-import { buildVehiclePasses } from "@/view-models/overview-view-model";
+import {
+  buildVehiclePasses,
+  countFillUps,
+  pluralize,
+} from "@/view-models/overview-view-model";
 
 const GUTTER = 20;
-
-function pluralize(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
 
 /** Gear beside the Garage title that opens the Settings sheet. */
 function SettingsGear() {
@@ -55,10 +55,7 @@ export default function GarageScreen() {
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
 
-  const totalFillUps = vehicles.reduce(
-    (sum, v) => sum + (allVehicleAnalytics[v.id]?.fillUpCount ?? 0),
-    0
-  );
+  const totalFillUps = countFillUps(vehicles, allVehicleAnalytics);
   const openAddVehicle = () => router.push("/add-vehicle");
   const archiveVehicle = (vehicleId: string) => {
     deleteVehicle(vehicleId).catch((err: unknown) => {

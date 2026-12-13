@@ -69,6 +69,22 @@ export function formatOdometer(odometer: number, vehicle: Vehicle): string {
   return `${reading} ${vehicle.distanceUnit}`;
 }
 
+/** A count with its noun, e.g. "1 Vehicle", "3 Fill-Ups". */
+export function pluralize(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** Fill-Ups across these Vehicles, the way the Garage counts them. */
+export function countFillUps(
+  vehicles: readonly Vehicle[],
+  analyticsByVehicleId: Readonly<Record<string, VehicleAnalytics | undefined>>
+): number {
+  return vehicles.reduce(
+    (sum, v) => sum + (analyticsByVehicleId[v.id]?.fillUpCount ?? 0),
+    0
+  );
+}
+
 function pluralizeFillUps(count: number): string {
   if (count === 0) return "No Fill-Ups yet";
   return count === 1 ? "1 Fill-Up" : `${count} Fill-Ups`;

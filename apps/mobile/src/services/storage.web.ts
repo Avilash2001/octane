@@ -63,9 +63,11 @@ export async function setMetaValue(key: string, value: string): Promise<void> {
 // Unlike the writes above, a failed erase throws: the user must not be told
 // their data is gone while it is still here.
 export async function eraseAll(): Promise<void> {
-  globalThis.localStorage?.removeItem(WEB_VEHICLES_KEY);
-  globalThis.localStorage?.removeItem(WEB_FILLUPS_KEY);
+  const storage = globalThis.localStorage;
+  if (!storage) return; // nothing was ever saved
+  storage.removeItem(WEB_VEHICLES_KEY);
+  storage.removeItem(WEB_FILLUPS_KEY);
   const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
   delete meta[ACTIVE_VEHICLE_META_KEY];
-  writeWebJson(WEB_META_KEY, meta);
+  storage.setItem(WEB_META_KEY, JSON.stringify(meta));
 }
