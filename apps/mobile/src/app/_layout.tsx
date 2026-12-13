@@ -130,6 +130,16 @@ export default function RootLayout() {
                   sheetGrabberVisible: true,
                 }}
               />
+              <Stack.Screen
+                name="delete-account"
+                options={{
+                  title: "Delete Account",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.85, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
             </Stack>
             <LaunchHandoff />
           </OctaneStoreProvider>

@@ -1,5 +1,5 @@
 import { router } from "expo-router";
-import { MapPin } from "lucide-react-native";
+import { MapPin, UserX } from "lucide-react-native";
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { EraseDataRow } from "@/components/settings/erase-data-row";
@@ -54,7 +54,7 @@ export default function SettingsScreen() {
             detail={
               isSignedIn
                 ? (syncState.userEmail ?? undefined)
-                : "Vehicles and Fill-Ups stay on this phone"
+                : (syncState.notice ?? "Vehicles and Fill-Ups stay on this phone")
             }
             accessibilityLabel={
               isSignedIn
@@ -93,7 +93,17 @@ export default function SettingsScreen() {
 
         <SettingsSection title="Danger Zone">
           <EraseDataRow />
-          {/* Delete Account goes here, after Erase Data (signed in only). */}
+          {isSignedIn ? (
+            <SettingsRow
+              testID="settings-delete-account"
+              tone="danger"
+              label="Delete Account"
+              detail="Delete your Sync Profile and its cloud data"
+              accessibilityLabel="Delete Account: delete your Sync Profile and its cloud data"
+              leading={<UserX size={16} color={obsidian.crimson} strokeWidth={2.2} />}
+              onPress={() => router.push("/delete-account")}
+            />
+          ) : null}
         </SettingsSection>
       </ScrollView>
     </View>

@@ -14,6 +14,9 @@ import {
   createOctaneSupabaseClient,
   eraseCloudData,
   isSupabaseConfigured,
+  isRetryableFetchError,
+  isSyncProfileGoneError,
+  isWrongPasswordError,
   syncWithSupabase,
 } from "@octane/sync";
 import React, {
@@ -89,6 +92,25 @@ export interface SyncAccountState {
   lastSyncedAt: string | null;
   isSyncing: boolean;
   error: string | null;
+  /**
+   * Why this phone was signed out without the user asking, e.g. the Sync
+   * Profile was deleted from another device. Shown until dismissed or the
+   * next sign-in.
+   */
+  notice: string | null;
+}
+
+export interface DeleteAccountOptions {
+  /** Also run Erase Data's local part once the Sync Profile is gone. */
+  alsoEraseLocal: boolean;
+}
+
+export interface DeleteAccountResult {
+  /**
+   * Asked to also erase this phone's data, but that failed. The Sync Profile
+   * is gone regardless, and Erase Data can still be run.
+   */
+  localEraseFailed: boolean;
 }
 
 export type LocationPrimerAnswer = "approximate-location" | "choose-city";
@@ -149,6 +171,19 @@ interface OctaneContextValue {
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
   signOut: () => Promise<void>;
+  /**
+   * Account Deletion: re-authenticates with the password, has the
+   * `delete-account` Edge Function delete the Sync Profile and its cloud data,
+   * then signs out and, if asked, erases this phone's data. Throws with a
+   * message for the user when nothing was deleted (wrong password, offline,
+   * the function failed).
+   */
+  deleteAccount: (
+    password: string,
+    options: DeleteAccountOptions
+  ) => Promise<DeleteAccountResult>;
+  /** Hides the sync notice. */
+  dismissSyncNotice: () => void;
   syncNow: () => Promise<void>;
   updates: UpdatesState;
   /** Checks for a newer version and downloads it; reports the outcome in `updates.status`. */
@@ -170,6 +205,15 @@ const BENCHMARK_CITY_META_KEY = "benchmark_city";
 const LOCATION_PRIMER_META_KEY = "location_primer_answered";
 
 const CLOUD_ERASE_FAILED_MESSAGE = "Couldn't reach the cloud. Nothing was erased.";
+
+// The user id this phone was last signed in as; empty once it signs out. A
+// session found gone at launch was ended elsewhere, not signed out here.
+const SIGNED_IN_USER_META_KEY = "signed_in_user_id";
+
+const DELETED_ELSEWHERE_NOTICE = "Your Sync Profile was deleted from another device.";
+const WAIT_FOR_SYNC_MESSAGE = "Wait for Sync Now to finish, then try again.";
+const DELETE_FAILED_MESSAGE =
+  "Couldn't delete your Sync Profile. Nothing was deleted. Try again.";
 
 /** A saved city name, if it is still one of the benchmark cities. */
 function knownBenchmarkCity(saved: string | null): string | null {
@@ -243,6 +287,12 @@ export function OctaneStoreProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
+  // The signed-in user as the auth listener last saw it, read without re-rendering.
+  const userIdRef = useRef<string | null>(null);
+  // True while this phone signs itself out, so the auth listener can tell that
+  // apart from a session the server ended.
+  const signingOutRef = useRef(false);
 
   const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ phase: "idle" });
   const [updatePillDismissed, setUpdatePillDismissed] = useState(false);
@@ -381,20 +431,43 @@ export function OctaneStoreProvider({
   useEffect(() => {
     if (!supabase) return;
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    const applySession = (user: { id: string; email?: string } | null | undefined) => {
+      const id = user?.id ?? null;
+      if (id !== userIdRef.current) {
+        // A failed save only costs the notice after a session ended elsewhere.
+        void storage.setMetaValue(SIGNED_IN_USER_META_KEY, id ?? "").catch(() => {});
+      }
+      userIdRef.current = id;
+      setUserId(id);
+      setUserEmail(user?.email ?? null);
+    };
+    void (async () => {
+      const [{ data }, lastSignedInUser] = await Promise.all([
+        supabase.auth.getSession(),
+        storage.getMetaValue(SIGNED_IN_USER_META_KEY).catch(() => null),
+      ]);
       if (!active) return;
-      setUserId(data.session?.user?.id ?? null);
-      setUserEmail(data.session?.user?.email ?? null);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUserId(session?.user?.id ?? null);
-      setUserEmail(session?.user?.email ?? null);
+      // Signed in when the app last ran, but the auth client dropped the
+      // session while starting up: the server refused it.
+      if (!data.session && lastSignedInUser && !userIdRef.current) {
+        setSyncNotice(DELETED_ELSEWHERE_NOTICE);
+        void storage.setMetaValue(SIGNED_IN_USER_META_KEY, "").catch(() => {});
+      }
+      if (data.session || !userIdRef.current) applySession(data.session?.user);
+    })();
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+      // Signed out without this phone asking: the auth server refused the
+      // session (revoked, or the Sync Profile was deleted elsewhere). Local data stays.
+      if (event === "SIGNED_OUT" && userIdRef.current && !signingOutRef.current) {
+        setSyncNotice(DELETED_ELSEWHERE_NOTICE);
+      }
+      applySession(session?.user);
     });
     return () => {
       active = false;
       sub.subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [storage, supabase]);
 
   // Latest-value refs for async callbacks; synced after commit, never during render.
   const vehiclesRef = useRef(vehicles);
@@ -602,9 +675,19 @@ export function OctaneStoreProvider({
   const isSyncingRef = useRef(false);
   const isErasingRef = useRef(false);
 
+  /** Erase Data's local part: every Vehicle and Fill-Up on this phone. */
+  const eraseLocalData = useCallback(async () => {
+    await storage.eraseAll();
+    setVehicles([]);
+    setFillUps([]);
+    setActiveVehicleId(null);
+    // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
+    await refreshPricesInternal(false, [], [], null).catch(() => {});
+  }, [refreshPricesInternal, storage]);
+
   const eraseData = useCallback(async () => {
     if (isSyncingRef.current) {
-      throw new Error("Wait for Sync Now to finish, then try again.");
+      throw new Error(WAIT_FOR_SYNC_MESSAGE);
     }
     isErasingRef.current = true;
     try {
@@ -619,7 +702,7 @@ export function OctaneStoreProvider({
         }
       }
       try {
-        await storage.eraseAll();
+        await eraseLocalData();
       } catch (err) {
         if (!erasePoint) throw err;
         // The cloud is already erased; trying again erases this phone too.
@@ -628,9 +711,6 @@ export function OctaneStoreProvider({
           `Your cloud data was erased, but this phone's wasn't (${reason}). Try again.`
         );
       }
-      setVehicles([]);
-      setFillUps([]);
-      setActiveVehicleId(null);
       // Recorded only once this phone is erased too, so a sync still finds an
       // Erase Point it hasn't handled. A failed save only means the next sync
       // handles it again, which is harmless on an empty phone.
@@ -642,9 +722,45 @@ export function OctaneStoreProvider({
     } finally {
       isErasingRef.current = false;
     }
-    // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
-    await refreshPricesInternal(false, [], [], null).catch(() => {});
-  }, [refreshPricesInternal, storage, supabase, userId]);
+  }, [eraseLocalData, storage, supabase, userId]);
+
+  /**
+   * Signs this phone out only and keeps local data. A global sign-out would
+   * end the user's other phones' sessions, which they'd report as a Sync
+   * Profile deleted elsewhere. Never throws: the session is dropped locally
+   * even when the server can't be told.
+   */
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    signingOutRef.current = true;
+    try {
+      await supabase.auth.signOut({ scope: "local" });
+    } catch {
+      // supabase-js clears the stored session before it reports a failure.
+    } finally {
+      signingOutRef.current = false;
+    }
+    userIdRef.current = null;
+    setUserId(null);
+    setUserEmail(null);
+    setSyncError(null);
+    await storage.setMetaValue(SIGNED_IN_USER_META_KEY, "").catch(() => {});
+  }, [storage, supabase]);
+
+  /** True when the auth server says this phone's Sync Profile or session is gone. */
+  const isSyncProfileGone = useCallback(
+    async (cause: unknown) => {
+      if (!supabase) return false;
+      if (isSyncProfileGoneError(cause)) return true;
+      try {
+        const { error } = await supabase.auth.getUser();
+        return isSyncProfileGoneError(error);
+      } catch {
+        return false;
+      }
+    },
+    [supabase]
+  );
 
   const syncNow = useCallback(async () => {
     if (!supabase || !userId) {
@@ -676,12 +792,18 @@ export function OctaneStoreProvider({
       setLastSyncedAt(result.syncedAt);
       await storage.setMetaValue(LAST_SYNCED_META_KEY, result.syncedAt);
     } catch (err) {
-      setSyncError(err instanceof Error ? err.message : "Cloud sync failed.");
+      // A sync refused because the Sync Profile is gone signs out and keeps local data.
+      if (await isSyncProfileGone(err)) {
+        await signOut();
+        setSyncNotice(DELETED_ELSEWHERE_NOTICE);
+      } else {
+        setSyncError(err instanceof Error ? err.message : "Cloud sync failed.");
+      }
     } finally {
       isSyncingRef.current = false;
       setIsSyncing(false);
     }
-  }, [storage, supabase, syncRunner, userId]);
+  }, [isSyncProfileGone, signOut, storage, supabase, syncRunner, userId]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {
@@ -696,6 +818,7 @@ export function OctaneStoreProvider({
         password,
       });
       if (error) throw error;
+      setSyncNotice(null);
     },
     [supabase]
   );
@@ -718,12 +841,73 @@ export function OctaneStoreProvider({
     [supabase]
   );
 
-  const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    setUserId(null);
-    setUserEmail(null);
-  }, [supabase]);
+  const deleteAccount = useCallback(
+    async (password: string, { alsoEraseLocal }: DeleteAccountOptions) => {
+      if (!supabase || !userId || !userEmail) {
+        throw new Error("Sign in to delete your Sync Profile.");
+      }
+      if (isSyncingRef.current) {
+        throw new Error(WAIT_FOR_SYNC_MESSAGE);
+      }
+
+      // 1. Re-authenticate: a fresh session, and proof it's the owner.
+      let reauthError: unknown;
+      try {
+        ({ error: reauthError } = await supabase.auth.signInWithPassword({
+          email: userEmail,
+          password,
+        }));
+      } catch (err) {
+        reauthError = err;
+      }
+      // A refusal from a Sync Profile that's already gone (an earlier attempt
+      // deleted it but its answer was lost) finishes the deletion instead.
+      let deleted = false;
+      if (reauthError) {
+        deleted = await isSyncProfileGone(reauthError);
+        if (!deleted) {
+          throw new Error(
+            isWrongPasswordError(reauthError)
+              ? "That password isn't right. Nothing was deleted."
+              : isRetryableFetchError(reauthError)
+                ? "Couldn't reach the cloud. Nothing was deleted."
+                : DELETE_FAILED_MESSAGE
+          );
+        }
+      }
+
+      // 2. The Edge Function deletes the Sync Profile and its cloud data, or nothing.
+      if (!deleted) {
+        try {
+          const { data, error } = await supabase.functions.invoke<{ ok?: boolean }>(
+            "delete-account",
+            { method: "POST" }
+          );
+          deleted = !error && data?.ok === true;
+        } catch {
+          deleted = false;
+        }
+        // No confirmation: unless the auth server says the user is gone after
+        // all, nothing was deleted.
+        if (!deleted && !(await isSyncProfileGone(null))) {
+          throw new Error(DELETE_FAILED_MESSAGE);
+        }
+      }
+
+      // 3. The Sync Profile is gone: sign out, then erase this phone if asked.
+      await signOut();
+      if (!alsoEraseLocal) return { localEraseFailed: false };
+      try {
+        await eraseLocalData();
+        return { localEraseFailed: false };
+      } catch {
+        return { localEraseFailed: true };
+      }
+    },
+    [eraseLocalData, isSyncProfileGone, signOut, supabase, userEmail, userId]
+  );
+
+  const dismissSyncNotice = useCallback(() => setSyncNotice(null), []);
 
   // Latest update status for async callbacks; one check at a time, and none
   // once an update is ready.
@@ -819,8 +1003,9 @@ export function OctaneStoreProvider({
       lastSyncedAt,
       isSyncing,
       error: syncError,
+      notice: syncNotice,
     }),
-    [supabaseConfigured, userId, userEmail, lastSyncedAt, isSyncing, syncError]
+    [supabaseConfigured, userId, userEmail, lastSyncedAt, isSyncing, syncError, syncNotice]
   );
 
   const value = useMemo<OctaneContextValue>(
@@ -852,6 +1037,8 @@ export function OctaneStoreProvider({
       signInWithEmail,
       signUpWithEmail,
       signOut,
+      deleteAccount,
+      dismissSyncNotice,
       syncNow,
       updates,
       checkForUpdate,
@@ -885,6 +1072,8 @@ export function OctaneStoreProvider({
       signInWithEmail,
       signUpWithEmail,
       signOut,
+      deleteAccount,
+      dismissSyncNotice,
       syncNow,
       updates,
       checkForUpdate,

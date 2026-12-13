@@ -6,6 +6,7 @@ import {
   type KeyboardTypeOptions,
   type ReturnKeyTypeOptions,
   type TextInputInstance,
+  type TextInputProps,
 } from "react-native";
 import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { fonts, obsidian, radius, typography } from "@/theme";
@@ -25,6 +26,10 @@ export function ObsidianField({
   onSubmitEditing,
   inputRef,
   style,
+  secureTextEntry,
+  autoComplete,
+  textContentType,
+  editable,
 }: {
   testID: string;
   label: string;
@@ -39,6 +44,10 @@ export function ObsidianField({
   onSubmitEditing?: () => void;
   inputRef?: React.Ref<TextInputInstance>;
   style?: { flex?: number };
+  secureTextEntry?: boolean;
+  autoComplete?: TextInputProps["autoComplete"];
+  textContentType?: TextInputProps["textContentType"];
+  editable?: boolean;
 }) {
   const { focused, onFocus, onBlur } = useFieldFocus();
   return (
@@ -61,6 +70,10 @@ export function ObsidianField({
         returnKeyType={returnKeyType}
         submitBehavior={returnKeyType === "done" ? "blurAndSubmit" : "submit"}
         onSubmitEditing={onSubmitEditing}
+        secureTextEntry={secureTextEntry}
+        autoComplete={autoComplete}
+        textContentType={textContentType}
+        editable={editable}
         onFocus={onFocus}
         onBlur={onBlur}
         selectionColor={obsidian.champagne}
