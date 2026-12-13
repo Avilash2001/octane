@@ -1,12 +1,18 @@
 import { Tabs } from "expo-router/js-tabs";
 import React from "react";
 import { FloatingTabDock } from "@/components/floating-tab-dock";
+import { UpdatePill } from "@/components/update-pill";
 import { obsidian } from "@/theme";
 
 export default function TabLayout() {
   return (
     <Tabs
-      tabBar={(props) => <FloatingTabDock {...props} />}
+      tabBar={(props) => (
+        <>
+          <UpdatePill bottomInset={props.insets.bottom} />
+          <FloatingTabDock {...props} />
+        </>
+      )}
       screenOptions={{
         headerShown: false,
         animation: "none",

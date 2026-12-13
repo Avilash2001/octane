@@ -53,6 +53,17 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Production `.aab` 0.2.1 (`versionCode: 6`, from `e7c93e8`): redesign plus coarse-only location. `ACCESS_FINE_LOCATION` is listed in `android.blockedPermissions` because the expo-location plugin adds it otherwise.
 - **Manual upload:** no Play service-account key is configured, so `.aab` files are downloaded from EAS and uploaded in Play Console by hand.
 
+### EAS Update (over-the-air, from 0.3.0)
+- **Config:** `expo-updates` with `runtimeVersion: { policy: "fingerprint" }` and `updates.url` `https://u.expo.dev/265d9049-d62b-48ab-86e9-e6e57a7e59e3` in `apps/mobile/app.json`. `updates.checkAutomatically` is `NEVER`: the app checks once per cold launch after the store hydrates, and from Settings → Check for update (`apps/mobile/src/services/updater.ts`). A downloaded update applies when the user taps the "Update ready · Restart" pill, or on the next cold launch.
+- **Channels:** each EAS build profile builds into its own channel (`eas.json`): `development`, `preview`, `production`. Only builds from 0.3.0 on have `expo-updates`, so OTA updates never reach 0.2.x.
+- **Runtime safety:** the `fingerprint` runtime version hashes the native project. An update only reaches builds with the same fingerprint, so any native change (a new native package, an `app.json` native field, an SDK bump) needs a new store build instead of an OTA update. Before publishing, run `npx expo-updates runtimeversion:resolve --platform android` in `apps/mobile` and check it matches the runtime version of the installed build on expo.dev.
+- **One-time setup (not done yet):** the first `eas build` with a `channel` creates that channel and its branch on EAS. If a channel is missing when publishing, create it with `eas channel:create production` (and `preview`).
+- **Publishing a fix** (from `apps/mobile`; `--environment` pulls the `EXPO_PUBLIC_SUPABASE_*` variables from EAS, which are not in the repo):
+  - Testers on the Play closed test: `npx eas-cli@latest update --channel production --environment production --platform android --message "<what changed>"`
+  - Internal APKs: `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<what changed>"`
+  - Roll back a bad update with `npx eas-cli@latest update:republish` (an earlier group) or `npx eas-cli@latest update:roll-back-to-embedded`.
+- **Free plan:** 1,000 update MAUs, plenty for the closed test.
+
 ---
 
 ## 4. Google Play Console Status (`com.octane.fueltracker`)

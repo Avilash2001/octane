@@ -8,6 +8,13 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "newArchEnabled": true,
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/265d9049-d62b-48ab-86e9-e6e57a7e59e3",
+      "checkAutomatically": "NEVER"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.octane.fueltracker",

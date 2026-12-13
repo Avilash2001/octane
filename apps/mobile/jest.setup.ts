@@ -47,6 +47,16 @@ jest.mock("expo-location", () => ({
   reverseGeocodeAsync: jest.fn(async () => []),
 }));
 
+// A build without EAS Update: the real updater checks nothing.
+jest.mock("expo-updates", () => ({
+  isEnabled: false,
+  isEmbeddedLaunch: true,
+  updateId: null,
+  checkForUpdateAsync: jest.fn(),
+  fetchUpdateAsync: jest.fn(),
+  reloadAsync: jest.fn(() => Promise.resolve()),
+}));
+
 jest.mock("expo-sqlite", () => ({
   openDatabaseAsync: jest.fn(),
 }));
@@ -115,6 +125,7 @@ jest.mock("expo-router", () => {
       back: jest.fn(),
       canGoBack: jest.fn(() => true),
     },
+    useSegments: jest.fn(() => ["(tabs)"]),
     Tabs: Object.assign(
       ({ children }: { children?: React.ReactNode }) =>
         React.createElement(React.Fragment, null, children),
