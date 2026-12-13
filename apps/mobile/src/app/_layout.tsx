@@ -102,6 +102,16 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="settings"
+                options={{
+                  title: "Settings",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.85, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
                 name="sync-profile"
                 options={{
                   title: "Sync Profile",

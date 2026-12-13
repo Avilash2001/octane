@@ -1,8 +1,10 @@
 import { router } from "expo-router";
-import { Plus } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { Plus, Settings } from "lucide-react-native";
 import React from "react";
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CircleIconButton } from "@/components/circle-icon-button";
 import { EmptyVault, VaultPassList } from "@/components/garage/collector-vault";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { TabHeader } from "@/components/tab-header";
@@ -14,6 +16,24 @@ const GUTTER = 20;
 
 function pluralize(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+/** Gear beside the Garage title that opens the Settings sheet. */
+function SettingsGear() {
+  return (
+    <CircleIconButton
+      testID="garage-open-settings"
+      accessibilityLabel="Open Settings"
+      onPress={() => {
+        if (process.env.EXPO_OS === "ios") {
+          void Haptics.selectionAsync();
+        }
+        router.push("/settings");
+      }}
+    >
+      <Settings size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
+    </CircleIconButton>
+  );
 }
 
 /** Garage — Collector Vault (spec #1). */
@@ -90,6 +110,7 @@ export default function GarageScreen() {
                 ? "Collector Vault"
                 : `Collector Vault • ${pluralize(vehicles.length, "Vehicle")} • ${pluralize(totalFillUps, "Fill-Up")}`
             }
+            titleAccessory={<SettingsGear />}
           />
         </View>
 

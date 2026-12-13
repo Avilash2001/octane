@@ -8,7 +8,8 @@ import { fonts, obsidian, typography } from "@/theme";
 /**
  * Shared top-of-tab header: the Octane mark and wordmark with the location and
  * Sync Profile pills on one row (identical on every tab, so it never jumps when
- * switching), then an optional editorial title and summary line.
+ * switching), then an optional editorial title and summary line. One control
+ * can sit beside the title, so the pill row and the summary keep their width.
  */
 export function TabHeader({
   locationLabel,
@@ -16,12 +17,15 @@ export function TabHeader({
   title,
   summary,
   summaryTestID,
+  titleAccessory,
 }: {
   locationLabel: string;
   syncState: SyncAccountState;
   title?: string;
   summary?: string;
   summaryTestID?: string;
+  /** A control beside the title, above the summary (e.g. the Garage's Settings gear). */
+  titleAccessory?: React.ReactNode;
 }) {
   return (
     <View style={{ gap: 18 }}>
@@ -57,16 +61,19 @@ export function TabHeader({
 
       {title ? (
         <View style={{ gap: 6 }}>
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            style={[
-              typography.editorialHeadline,
-              { fontSize: 34, lineHeight: 40, color: obsidian.ivory },
-            ]}
-          >
-            {title}
-          </Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+            <Text
+              accessibilityRole="header"
+              numberOfLines={1}
+              style={[
+                typography.editorialHeadline,
+                { flex: 1, fontSize: 34, lineHeight: 40, color: obsidian.ivory },
+              ]}
+            >
+              {title}
+            </Text>
+            {titleAccessory}
+          </View>
           {summary ? (
             <Text
               testID={summaryTestID}
