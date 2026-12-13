@@ -34,7 +34,6 @@ export default function OverviewScreen() {
     selectVehicle,
     deleteFillUp,
     loadSampleData,
-    refreshLocalPrices,
   } = useOctaneStore();
 
   const passes = React.useMemo(
@@ -87,7 +86,6 @@ export default function OverviewScreen() {
       <TopStatusPills
         locationLabel={location.regionLabel}
         syncState={syncState}
-        onRefreshPrices={() => void refreshLocalPrices(true)}
       />
     </OverviewHeader>
   );

@@ -26,7 +26,6 @@ export default function GarageScreen() {
     syncState,
     selectVehicle,
     deleteVehicle,
-    refreshLocalPrices,
   } = useOctaneStore();
 
   const confirmDeleteVehicle = (id: string, name: string) => {
@@ -78,7 +77,6 @@ export default function GarageScreen() {
           <TopStatusPills
             locationLabel={location.regionLabel}
             syncState={syncState}
-            onRefreshPrices={() => void refreshLocalPrices(true)}
           />
         </View>
 

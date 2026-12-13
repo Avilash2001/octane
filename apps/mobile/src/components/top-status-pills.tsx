@@ -9,19 +9,19 @@ import { fonts, obsidian } from "@/theme";
 export interface TopStatusPillsProps {
   locationLabel: string;
   syncState: SyncAccountState;
-  onRefreshPrices: () => void;
+  onOpenBenchmarkSelector?: () => void;
   onOpenSyncProfile?: () => void;
 }
 
 /**
- * Compact header status pills: regional Local Benchmark Price refresh, then the
- * Sync Profile pill as the rightmost (top-right) element that opens the sheet.
+ * Compact header status pills: the location pill opens the Benchmark Selector
+ * sheet (city override + GPS refresh), then the Sync Profile pill as the rightmost (top-right) element that opens the sheet.
  * Each pill satisfies >= 44x44pt effective touch area via hitSlop.
  */
 export function TopStatusPills({
   locationLabel,
   syncState,
-  onRefreshPrices,
+  onOpenBenchmarkSelector,
   onOpenSyncProfile,
 }: TopStatusPillsProps) {
   const isConnected = Boolean(syncState.userId);
@@ -32,12 +32,16 @@ export function TopStatusPills({
       <Pressable
         testID="location-benchmark-pill"
         accessibilityRole="button"
-        accessibilityLabel={`Refresh local benchmark prices for ${locationLabel}`}
+        accessibilityLabel={`Open Benchmark Selector — ${locationLabel}`}
         onPress={() => {
           if (process.env.EXPO_OS === "ios") {
             void Haptics.selectionAsync();
           }
-          onRefreshPrices();
+          if (onOpenBenchmarkSelector) {
+            onOpenBenchmarkSelector();
+          } else {
+            router.push("/benchmark-selector");
+          }
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={({ pressed }) => ({

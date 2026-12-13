@@ -44,6 +44,14 @@ jest.mock("expo-sqlite", () => ({
   openDatabaseAsync: jest.fn(),
 }));
 
+// Gesture Handler's native module mocks (hook gestures run their JS callbacks in tests).
+require("react-native-gesture-handler/jestSetup");
+
+// Worklets' own JS mock: worklets run inline and scheduleOnRN calls straight through.
+jest.mock("react-native-worklets", () =>
+  require("react-native-worklets/src/mock")
+);
+
 jest.mock("react-native-reanimated", () => {
   const { View } = require("react-native");
   const mockUseReducedMotion = jest.fn(() => false);
@@ -59,19 +67,31 @@ jest.mock("react-native-reanimated", () => {
       bezier: () => (t: number) => t,
     },
     useReducedMotion: mockUseReducedMotion,
-    // Stateful so `.set()` re-renders and `useAnimatedStyle` reflects the new value.
+    isSharedValue: (value: unknown) =>
+      typeof value === "object" &&
+      value !== null &&
+      "get" in value &&
+      "set" in value,
+    // Synchronous like the real thing (`.get()` sees the latest `.set()` at
+    // once), and `.set()` re-renders so `useAnimatedStyle` reflects it.
     useSharedValue: (initial: number) => {
       const React = require("react");
-      const [current, setCurrent] = React.useState(initial);
-      return {
-        get: () => current,
-        set: (next: number | ((prev: number) => number)) => {
-          setCurrent((prev: number) =>
-            typeof next === "function" ? next(prev) : next
-          );
-        },
-        value: current,
-      };
+      const store = React.useRef({ current: initial }).current;
+      const [, rerender] = React.useReducer((n: number) => n + 1, 0);
+      return React.useMemo(
+        () => ({
+          get: () => store.current,
+          set: (next: number | ((prev: number) => number)) => {
+            store.current =
+              typeof next === "function" ? next(store.current) : next;
+            rerender();
+          },
+          get value() {
+            return store.current;
+          },
+        }),
+        [store]
+      );
     },
     useAnimatedStyle: (updater: () => Record<string, unknown>) => updater(),
     withTiming: (toValue: number) => toValue,

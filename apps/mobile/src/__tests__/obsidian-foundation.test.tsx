@@ -219,14 +219,8 @@ describe("Obsidian Foundation UI & Navigation", () => {
         isSyncing: false,
         error: null,
       };
-      const onRefresh = jest.fn();
-
       await render(
-        <TopStatusPills
-          locationLabel="Bengaluru, IN"
-          syncState={syncState}
-          onRefreshPrices={onRefresh}
-        />
+        <TopStatusPills locationLabel="Bengaluru, IN" syncState={syncState} />
       );
 
       expect(screen.getByText("Local")).toBeTruthy();
@@ -238,9 +232,9 @@ describe("Obsidian Foundation UI & Navigation", () => {
       expect(router.push).toHaveBeenCalledWith("/sync-profile");
 
       await fireEvent.press(
-        screen.getByRole("button", { name: /Refresh local benchmark prices/i })
+        screen.getByRole("button", { name: /Open Benchmark Selector/i })
       );
-      expect(onRefresh).toHaveBeenCalledTimes(1);
+      expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
     });
 
     it("preserves ADR 0001 local-first status when signed out", async () => {

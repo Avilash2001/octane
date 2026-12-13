@@ -90,6 +90,16 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="benchmark-selector"
+                options={{
+                  title: "Benchmark Selector",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.7, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
                 name="sync-profile"
                 options={{
                   title: "Sync Profile",
