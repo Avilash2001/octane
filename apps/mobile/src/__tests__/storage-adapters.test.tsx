@@ -291,4 +291,25 @@ describe("SQLite storage made by an earlier version", () => {
     const vehicles = await storage.loadAllVehicles();
     expect(vehicles.find((v) => v.id === "veh-new")?.localChangedAt).toBe(editedHere);
   });
+
+  // The upgrade has already run, or its column exists without the version bump.
+  const WITH_MARKER_COLUMN = `${V0_3_0_SCHEMA}
+    ALTER TABLE vehicles ADD COLUMN local_changed_at TEXT;
+    ALTER TABLE fill_ups ADD COLUMN local_changed_at TEXT;
+    UPDATE fill_ups SET local_changed_at = '2026-12-14T10:00:00.000Z';
+  `;
+
+  it.each([
+    ["already upgraded", `${WITH_MARKER_COLUMN} PRAGMA user_version = 1;`],
+    ["holding the column at version 0", WITH_MARKER_COLUMN],
+  ])("opens a database %s and keeps its markers", async (_label, existingSql) => {
+    mockExistingSql = existingSql;
+    const storage = freshModuleAdapter("../services/storage");
+
+    const fills = await storage.loadAllFillUps();
+    expect(fills.map((f) => [f.id, f.localChangedAt])).toEqual([
+      ["fill-old", "2026-12-14T10:00:00.000Z"],
+    ]);
+    expect((await storage.loadAllVehicles()).map((v) => v.id)).toEqual(["veh-old"]);
+  });
 });

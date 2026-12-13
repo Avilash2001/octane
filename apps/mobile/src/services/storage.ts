@@ -99,14 +99,30 @@ async function getDb(): Promise<SQLite.SQLiteDatabase> {
   return dbPromise;
 }
 
+/** Adds a column unless the table has it already, so a rerun can't fail. */
+async function addColumnIfMissing(
+  db: SQLite.SQLiteDatabase,
+  table: string,
+  column: string,
+  type: string
+): Promise<void> {
+  const columns = await db.getAllAsync<{ name: string }>(
+    `PRAGMA table_info(${table})`
+  );
+  if (columns.some((c) => c.name === column)) return;
+  await db.execAsync(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+}
+
 /**
  * Schema changes made after the tables above shipped, oldest first.
  * `PRAGMA user_version` counts how many a database has had.
  */
-const MIGRATIONS: string[] = [
+const MIGRATIONS: ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
   // #21: the Local Change Marker. Rows stored before it have none.
-  `ALTER TABLE vehicles ADD COLUMN local_changed_at TEXT;
-   ALTER TABLE fill_ups ADD COLUMN local_changed_at TEXT;`,
+  async (db) => {
+    await addColumnIfMissing(db, "vehicles", "local_changed_at", "TEXT");
+    await addColumnIfMissing(db, "fill_ups", "local_changed_at", "TEXT");
+  },
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -115,9 +131,9 @@ async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
   );
   for (let version = row?.user_version ?? 0; version < MIGRATIONS.length; version++) {
     const migration = MIGRATIONS[version]!;
-    // A change and its version bump commit together, so none runs twice.
+    // A change and its version bump commit together.
     await db.withTransactionAsync(async () => {
-      await db.execAsync(migration);
+      await migration(db);
       await db.execAsync(`PRAGMA user_version = ${version + 1}`);
     });
   }
