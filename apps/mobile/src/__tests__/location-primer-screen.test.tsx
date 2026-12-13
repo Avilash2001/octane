@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { Vehicle } from "@octane/core";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { router } from "expo-router";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -136,6 +136,28 @@ describe("Location Primer", () => {
     await relaunch(first, storage, port);
     await expectClubWelcome();
     await expectBenchmark("Mumbai, IN");
+  });
+
+  it("stays up behind the OS prompt until the user answers it", async () => {
+    let answerPrompt: (status: LocationPermissionStatus) => void = () => {};
+    const port = fakeLocationPort({ status: "unasked" });
+    port.requestPermission.mockImplementation(
+      () => new Promise((resolve) => (answerPrompt = resolve))
+    );
+    await launch(createMemoryStorageAdapter(), port);
+
+    await fireEvent.press(
+      await screen.findByRole("button", { name: "Use approximate location" })
+    );
+
+    expect(screen.getByText(PRIMER_TITLE)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Use approximate location" }).props.accessibilityState
+    ).toEqual(expect.objectContaining({ busy: true }));
+
+    await act(async () => answerPrompt("denied"));
+    await expectClubWelcome();
+    await expectBenchmark("India (Avg)");
   });
 
   it("counts a dismissed OS prompt as an answer and falls back to the India average", async () => {

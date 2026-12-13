@@ -370,7 +370,12 @@ export function OctaneStoreProvider({
     setIsLocationPrimerPending(false);
     if (primerAnsweredRef.current) return;
     primerAnsweredRef.current = true;
-    await storage.setMetaValue(LOCATION_PRIMER_META_KEY, "1");
+    try {
+      await storage.setMetaValue(LOCATION_PRIMER_META_KEY, "1");
+    } catch {
+      // Not saved: it stays hidden this session and asks again on the next launch.
+      primerAnsweredRef.current = false;
+    }
   }, [storage]);
 
   const setBenchmarkCity = useCallback(
@@ -398,13 +403,21 @@ export function OctaneStoreProvider({
 
   const answerLocationPrimer = useCallback(
     async (answer: LocationPrimerAnswer) => {
-      await Promise.all([
-        markLocationPrimerAnswered(),
-        // Asks for permission (no city is picked while the primer shows), then detects.
-        answer === "approximate-location" ? refreshLocalPrices(true) : undefined,
-      ]);
+      if (answer === "choose-city") {
+        // Answered at once: dismissing the Benchmark Selector counts too.
+        await markLocationPrimerAnswered();
+        return;
+      }
+      // The primer stays up behind the OS prompt; whatever the user answers, it's done.
+      try {
+        await locationPort.requestPermission();
+      } finally {
+        await markLocationPrimerAnswered();
+      }
+      // No city is picked while the primer shows, so this detects (if granted).
+      await refreshLocalPrices(false);
     },
-    [markLocationPrimerAnswered, refreshLocalPrices]
+    [locationPort, markLocationPrimerAnswered, refreshLocalPrices]
   );
 
   const selectVehicle = useCallback(

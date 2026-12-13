@@ -7,7 +7,8 @@ import { obsidian, typography } from "@/theme";
 export interface LocationPrimerStageProps {
   topInset: number;
   bottomInset: number;
-  onUseApproximateLocation: () => void;
+  /** Resolves once location is asked for and detected. */
+  onUseApproximateLocation: () => Promise<void>;
   onChooseCity: () => void;
 }
 
@@ -21,6 +22,19 @@ export function LocationPrimerStage({
   onUseApproximateLocation,
   onChooseCity,
 }: LocationPrimerStageProps) {
+  // Busy while the OS prompt is up, so a second tap can't ask twice.
+  const [isAsking, setIsAsking] = React.useState(false);
+
+  const askForLocation = async () => {
+    if (isAsking) return;
+    setIsAsking(true);
+    try {
+      await onUseApproximateLocation();
+    } finally {
+      setIsAsking(false);
+    }
+  };
+
   return (
     <View testID="location-primer" style={{ flex: 1, backgroundColor: obsidian.canvas }}>
       <ScrollView
@@ -73,13 +87,15 @@ export function LocationPrimerStage({
           <NeoPopButton
             testID="location-primer-use-location"
             label="Use approximate location"
+            loading={isAsking}
             icon={<LocateFixed size={16} color={obsidian.ink} strokeWidth={2.4} />}
-            onPress={onUseApproximateLocation}
+            onPress={() => void askForLocation()}
           />
           <NeoPopButton
             testID="location-primer-choose-city"
             tone="obsidian"
             label="Choose my city"
+            disabled={isAsking}
             icon={<MapPin size={16} color={obsidian.ivory} strokeWidth={2.2} />}
             onPress={onChooseCity}
           />

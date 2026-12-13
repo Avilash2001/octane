@@ -77,7 +77,7 @@ export default function OverviewScreen() {
       <LocationPrimerStage
         topInset={insets.top}
         bottomInset={insets.bottom}
-        onUseApproximateLocation={() => void answerLocationPrimer("approximate-location")}
+        onUseApproximateLocation={() => answerLocationPrimer("approximate-location")}
         onChooseCity={() => {
           // Dismissing the Benchmark Selector still counts as an answer.
           void answerLocationPrimer("choose-city");
