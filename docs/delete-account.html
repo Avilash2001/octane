@@ -76,7 +76,8 @@
       padding: 20px 22px;
       margin: 14px 0;
     }
-    .card.danger { border-left: 3px solid var(--crimson); }
+    .card.danger { border-color: rgba(248, 113, 113, 0.22); }
+    .card.danger .tag { color: var(--crimson); }
     .tag {
       display: inline-block;
       font-size: 0.72rem;
@@ -116,7 +117,7 @@
     <p>Both actions are in Octane's Settings: open the <span class="path">Garage</span> tab, tap the <span class="path">gear</span> next to the title, and scroll to <span class="path">Danger Zone</span>. Both take effect immediately and can't be undone.</p>
 
     <div class="card danger">
-      <span class="tag">Delete your account</span>
+      <span class="tag">Delete your Sync Profile</span>
       <h3>Delete Account</h3>
       <p>Deletes your Sync Profile and every Vehicle and Fill-Up stored in the cloud. Shown only while you're signed in.</p>
       <ol>
@@ -129,14 +130,14 @@
     </div>
 
     <div class="card danger">
-      <span class="tag">Delete your data, keep your account</span>
+      <span class="tag">Delete your data, keep your Sync Profile</span>
       <h3>Erase Data</h3>
       <p>Removes every Vehicle and Fill-Up from this phone, the Sample Garage included. When you're signed in, it also removes them from the cloud and from your other phones the next time they sync. Your Sync Profile stays and you stay signed in.</p>
       <ol>
         <li>Go to <span class="path">Settings → Danger Zone → Erase Data</span>.</li>
         <li>Check the counts in the confirmation and tap <span class="path">Erase</span>.</li>
       </ol>
-      <p class="note">When signed in, the cloud is erased first. If it can't be reached, nothing is erased, on the phone or in the cloud.</p>
+      <p class="note">When signed in, the cloud is erased first. If it can't be reached, nothing is erased, on the phone or in the cloud. Erase Data is offered only while this phone holds data: on a new or empty phone, tap <span class="path">Sync Now</span> in <span class="path">Settings → Sync Profile</span> first, so the phone holds your cloud data and the counts are right.</p>
     </div>
 
     <h2>2. Request deletion without the app</h2>
@@ -157,8 +158,8 @@
         <li><span class="gone">Deleted:</span> your Sync Profile (email address, user ID and password) and every session it has, on every device.</li>
         <li><span class="gone">Deleted:</span> every Vehicle and Fill-Up of yours in the cloud, with everything in them: amounts, costs, odometer readings, station names, notes, and the city and approximate coordinates attached to a Fill-Up. Vehicles and Fill-Ups you had already deleted one by one go too.</li>
         <li><span class="gone">Deleted:</span> the record of when you last used Erase Data.</li>
-        <li><span class="kept">Kept:</span> nothing of yours on our servers.</li>
-        <li><span class="kept">Kept on your phones:</span> the data on this phone, if you untick "Also erase data on this phone". Your other phones are signed out when they next connect, and keep the data stored on them until you erase it there (Settings → Erase Data) or uninstall Octane.</li>
+        <li><strong>Nothing of yours stays in our database.</strong></li>
+        <li><span class="kept">Kept on your phones:</span> the data on this phone, if you untick "Also erase data on this phone". Your other phones are signed out when they next sync or renew their sign-in, and keep the data stored on them until you erase it there (Settings → Erase Data) or uninstall Octane.</li>
       </ul>
     </div>
 
@@ -167,7 +168,7 @@
       <ul>
         <li><span class="gone">Deleted:</span> every Vehicle and Fill-Up on this phone.</li>
         <li><span class="gone">Deleted, when signed in:</span> every Vehicle and Fill-Up of yours in the cloud, with everything in them, including ones you had already deleted one by one.</li>
-        <li><span class="gone">Deleted on your other phones:</span> their copies, the next time each one syncs. A phone keeps only what was added or changed on it since its own last sync, which it then syncs as usual.</li>
+        <li><span class="gone">Deleted on your other phones:</span> their copies, the next time each one syncs. A phone keeps only what was added or changed on it since its own last sync, which it then syncs as usual; a phone that has never synced keeps everything. Your other phones need Octane 0.3.0 or later for this: update them before erasing, or an older version may sync the data back.</li>
         <li><span class="kept">Kept:</span> your Sync Profile (email address and user ID), so you stay signed in and can keep syncing.</li>
         <li><span class="kept">Kept:</span> the time of the erase, so your other phones know to erase too. It holds no Vehicle or Fill-Up data, and it's deleted with your Sync Profile.</li>
         <li><span class="kept">Kept on the phone:</span> your Benchmark City and app settings.</li>
@@ -176,7 +177,7 @@
 
     <div class="card">
       <h3>Deleting one Vehicle or Fill-Up</h3>
-      <p>When you're signed in, deleting a single Vehicle or Fill-Up hides it everywhere, but the cloud keeps the deleted record, with its contents, so your other phones learn about the deletion. Use Erase Data or Delete Account to remove those records from the cloud.</p>
+      <p>Deleting a single Vehicle or Fill-Up hides it, but Octane keeps the deleted record, with its contents, so your other phones learn about the deletion when they sync. When you sync, that record is stored in the cloud too. Use Erase Data or Delete Account to remove those records.</p>
     </div>
 
     <div class="card">

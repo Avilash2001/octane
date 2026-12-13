@@ -57,19 +57,19 @@
     <p><strong>Octane — Fuel &amp; Mileage Tracker</strong>, published by <strong>Avilash2001</strong>, is a local-first fuel and mileage tracker for Android, iOS, and Web.</p>
 
     <h2>1. Local-First Data (No Account Required)</h2>
-    <p>Octane works completely locally with zero sign-up required. Your vehicles, fill-ups (fuel added, cost, odometer, fuel variant, timestamps, and optional station name and notes), and analytics stay on your device.</p>
+    <p>Octane works completely locally with zero sign-up required. Your Vehicles, Fill-Ups (fuel added, cost, odometer, fuel variant, timestamps, and optional station name and notes), and analytics stay on your device.</p>
 
     <h2>2. Optional Location Access</h2>
-    <p>If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices; you can pick your city by hand instead. When you log a fill-up, its city and approximate coordinates are saved with it. We never track background location or sell location data.</p>
+    <p>If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices; you can pick your city by hand instead. When you log a Fill-Up, its city and approximate coordinates are saved with it. We never track background location or sell location data.</p>
 
     <h2>3. Optional Cloud Sync (Supabase)</h2>
-    <p>If you create a Sync Profile or sign in (Settings &rarr; Sync Profile) to sync across your own phones, your email, vehicles, and fill-ups are encrypted in transit and stored in Supabase under Row-Level Security, so only your Sync Profile can access your records.</p>
+    <p>If you create a Sync Profile or sign in (Settings &rarr; Sync Profile) to sync across your own phones, your email, Vehicles, and Fill-Ups are encrypted in transit and stored in Supabase under Row-Level Security, so only your Sync Profile can access your records.</p>
 
     <h2>4. Deleting Your Data &amp; Retention</h2>
     <ul>
-      <li><strong>Delete Account</strong> (Settings &rarr; Danger Zone, while signed in) immediately deletes your Sync Profile (email address, user ID, password, and every session) and every vehicle and fill-up of yours in the cloud, including ones you had deleted one by one. Nothing of yours is kept on our servers. Data on your phone is erased too unless you untick &ldquo;Also erase data on this phone&rdquo;; your other phones are signed out and keep the data stored on them.</li>
-      <li><strong>Erase Data</strong> (Settings &rarr; Danger Zone) immediately removes every vehicle and fill-up from your phone and, when signed in, from the cloud and from your other phones when they next sync (a phone keeps what was added or changed on it since its own last sync). Your Sync Profile, the time of the erase, and your Benchmark City and app settings are kept.</li>
-      <li><strong>Deleting a single vehicle or fill-up</strong> while signed in hides it everywhere, but the cloud keeps the deleted record, with its contents, until you use Erase Data or Delete Account.</li>
+      <li><strong>Delete Account</strong> (Settings &rarr; Danger Zone, while signed in) immediately deletes your Sync Profile (email address, user ID, password, and every session) and every Vehicle and Fill-Up of yours in the cloud, including ones you had deleted one by one. Nothing of yours stays in our database. Data on your phone is erased too unless you untick &ldquo;Also erase data on this phone&rdquo;; your other phones are signed out when they next sync or renew their sign-in, and keep the data stored on them.</li>
+      <li><strong>Erase Data</strong> (Settings &rarr; Danger Zone) immediately removes every Vehicle and Fill-Up from your phone and, when signed in, from the cloud and from your other phones running Octane 0.3.0 or later when they next sync (a phone keeps what was added or changed on it since its own last sync, and a phone that has never synced keeps everything). Your Sync Profile, the time of the erase, and your Benchmark City and app settings are kept.</li>
+      <li><strong>Deleting a single Vehicle or Fill-Up</strong> hides it, but Octane keeps the deleted record, with its contents, so your other phones learn about the deletion; once you sync, the cloud holds it too. Erase Data or Delete Account removes it.</li>
       <li><strong>Without the app</strong>, email <a href="mailto:avilashghosh2001@gmail.com?subject=Octane%20Account%20Deletion%20Request">avilashghosh2001@gmail.com</a> from your Sync Profile&rsquo;s email address with the subject <code>Octane Account Deletion Request</code>, asking for full deletion or cloud data only. Requests are carried out within 7 days. If you can&rsquo;t email, open an issue at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a> without posting your email address.</li>
       <li>Deleted data is never restored. Copies in Supabase&rsquo;s routine backups and service logs, if any, expire on Supabase&rsquo;s own schedule.</li>
     </ul>
