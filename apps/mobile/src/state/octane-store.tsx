@@ -198,9 +198,18 @@ interface OctaneContextValue {
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
 
-const LAST_SYNCED_META_KEY = "last_synced_at";
-// The latest Erase Point this phone has handled, exactly as the server stamped it.
-const HANDLED_ERASE_POINT_META_KEY = "handled_erase_point";
+/**
+ * Where this phone keeps its last sync time and the latest Erase Point it has
+ * handled (exactly as the server stamped it) for one Sync Profile. Both belong
+ * to that profile (ADR 0002): a phone signed in to another one has never
+ * synced with it.
+ */
+function syncMetaKeys(userId: string) {
+  return {
+    lastSyncedAt: `last_synced_at:${userId}`,
+    handledErasePoint: `handled_erase_point:${userId}`,
+  };
+}
 // The hand-picked Benchmark City; an empty value means none (detect instead).
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
 // Set once the Location Primer has been answered, whatever the answer.
@@ -307,7 +316,11 @@ export function OctaneStoreProvider({
 
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  // The last sync of the Sync Profile it was read for: another one's never shows.
+  const [savedLastSync, setSavedLastSync] = useState<{
+    userId: string;
+    at: string | null;
+  } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncNotice, setSyncNotice] = useState<string | null>(null);
@@ -408,7 +421,6 @@ export function OctaneStoreProvider({
         loadedVehicles,
         loadedFills,
         savedActiveId,
-        savedSynced,
         savedBenchmarkCity,
         savedPrimerAnswer,
         permissionStatus,
@@ -416,7 +428,6 @@ export function OctaneStoreProvider({
         storage.loadAllVehicles(),
         storage.loadAllFillUps(),
         storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
-        storage.getMetaValue(LAST_SYNCED_META_KEY),
         storage.getMetaValue(BENCHMARK_CITY_META_KEY),
         storage.getMetaValue(LOCATION_PRIMER_META_KEY),
         locationPort.getPermissionStatus(),
@@ -437,7 +448,6 @@ export function OctaneStoreProvider({
 
       const chosen = chooseActiveVehicle(loadedVehicles, savedActiveId);
       setActiveVehicleId(chosen?.id ?? null);
-      setLastSyncedAt(savedSynced);
       setIsHydrated(true);
 
       await refreshPricesInternal(false, loadedVehicles, loadedFills, chosen);
@@ -447,6 +457,22 @@ export function OctaneStoreProvider({
       mounted = false;
     };
   }, [locationPort, refreshPricesInternal, storage]);
+
+  const lastSyncedAt =
+    userId && savedLastSync?.userId === userId ? savedLastSync.at : null;
+  useEffect(() => {
+    if (!userId) return;
+    let current = true;
+    void storage
+      .getMetaValue(syncMetaKeys(userId).lastSyncedAt)
+      .catch(() => null)
+      .then((at) => {
+        if (current) setSavedLastSync({ userId, at });
+      });
+    return () => {
+      current = false;
+    };
+  }, [storage, userId]);
 
   // Optional Supabase auth listener
   useEffect(() => {
@@ -735,9 +761,9 @@ export function OctaneStoreProvider({
       // Recorded only once this phone is erased too, so a sync still finds an
       // Erase Point it hasn't handled. A failed save only means the next sync
       // handles it again, which is harmless on an empty phone.
-      if (erasePoint) {
+      if (erasePoint && userId) {
         await storage
-          .setMetaValue(HANDLED_ERASE_POINT_META_KEY, erasePoint)
+          .setMetaValue(syncMetaKeys(userId).handledErasePoint, erasePoint)
           .catch(() => {});
       }
     } finally {
@@ -796,9 +822,10 @@ export function OctaneStoreProvider({
     setIsSyncing(true);
     setSyncError(null);
     try {
+      const metaKeys = syncMetaKeys(userId);
       const [handledErasePoint, savedLastSyncedAt] = await Promise.all([
-        storage.getMetaValue(HANDLED_ERASE_POINT_META_KEY),
-        storage.getMetaValue(LAST_SYNCED_META_KEY),
+        storage.getMetaValue(metaKeys.handledErasePoint),
+        storage.getMetaValue(metaKeys.lastSyncedAt),
       ]);
       const result = await syncRunner({
         client: supabase,
@@ -838,10 +865,10 @@ export function OctaneStoreProvider({
       // the latter saved, the next sync would apply the same Erase Point again
       // and erase what this one pulled. A failure here fails the sync.
       if (result.erasePoint) {
-        await storage.setMetaValue(HANDLED_ERASE_POINT_META_KEY, result.erasePoint);
+        await storage.setMetaValue(metaKeys.handledErasePoint, result.erasePoint);
       }
-      await storage.setMetaValue(LAST_SYNCED_META_KEY, result.syncedAt);
-      setLastSyncedAt(result.syncedAt);
+      await storage.setMetaValue(metaKeys.lastSyncedAt, result.syncedAt);
+      setSavedLastSync({ userId, at: result.syncedAt });
       if (result.eraseApplied && result.erasePoint) {
         setSyncNotice(erasedElsewhereNotice(result.erasePoint));
       }
