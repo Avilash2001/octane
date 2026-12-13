@@ -7,11 +7,19 @@ import {
 
 type SqlParams = (string | number | null)[];
 
+/**
+ * SQL the next opened database already holds, such as an older app version's
+ * schema and rows. Reset after each open.
+ */
+let mockExistingSql: string | null = null;
+
 /** An expo-sqlite database backed by Node's own SQLite, so the adapter's real SQL runs. */
 function mockNodeSqliteDatabase() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { DatabaseSync } = require("node:sqlite") as typeof import("node:sqlite");
   const db = new DatabaseSync(":memory:");
+  if (mockExistingSql) db.exec(mockExistingSql);
+  mockExistingSql = null;
   return {
     execAsync: async (sql: string) => db.exec(sql),
     runAsync: async (sql: string, params: SqlParams = []) => {
@@ -147,6 +155,57 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
     });
   });
 
+  describe("Local Change Marker", () => {
+    const EDITED_HERE = "2026-05-01T00:00:00.000Z";
+
+    it("stores this phone's marker with each record", async () => {
+      await storage.upsertVehicle(vehicle("veh-1", { localChangedAt: EDITED_HERE }));
+      await storage.upsertFillUp(fillUp("fill-1", "veh-1", { localChangedAt: EDITED_HERE }));
+
+      const stored = await storage.loadAllVehicles();
+      expect(stored.find((v) => v.id === "veh-1")?.localChangedAt).toBe(EDITED_HERE);
+      const fills = await storage.loadAllFillUps();
+      expect(fills.find((f) => f.id === "fill-1")?.localChangedAt).toBe(EDITED_HERE);
+    });
+
+    it("keeps the stored marker when a pulled record without one replaces the row", async () => {
+      await storage.upsertVehicle(vehicle("veh-1", { localChangedAt: EDITED_HERE }));
+      await storage.upsertFillUp(fillUp("fill-1", "veh-1", { localChangedAt: EDITED_HERE }));
+
+      const pulledAt = "2027-01-01T00:00:00.000Z";
+      await storage.upsertVehicle(
+        vehicle("veh-1", { name: "Pulled", updatedAt: pulledAt, localChangedAt: null })
+      );
+      await storage.upsertFillUp(
+        fillUp("fill-1", "veh-1", { totalCost: 999, updatedAt: pulledAt })
+      );
+
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(v).toMatchObject({ name: "Pulled", updatedAt: pulledAt, localChangedAt: EDITED_HERE });
+      const f = (await storage.loadAllFillUps()).find((x) => x.id === "fill-1");
+      expect(f).toMatchObject({ totalCost: 999, updatedAt: pulledAt, localChangedAt: EDITED_HERE });
+    });
+
+    it("leaves a pulled record that was never changed here without a marker", async () => {
+      await storage.upsertVehicle(vehicle("veh-pulled", { localChangedAt: null }));
+      await storage.upsertFillUp(fillUp("fill-pulled", "veh-pulled"));
+
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-pulled");
+      expect(v?.localChangedAt ?? null).toBeNull();
+      const f = (await storage.loadAllFillUps()).find((x) => x.id === "fill-pulled");
+      expect(f?.localChangedAt ?? null).toBeNull();
+    });
+
+    it("moves the marker on a later local write", async () => {
+      const later = "2026-06-01T00:00:00.000Z";
+      await storage.upsertFillUp(fillUp("fill-1", "veh-1", { localChangedAt: EDITED_HERE }));
+      await storage.upsertFillUp(fillUp("fill-1", "veh-1", { localChangedAt: later }));
+
+      const f = (await storage.loadAllFillUps()).find((x) => x.id === "fill-1");
+      expect(f?.localChangedAt).toBe(later);
+    });
+  });
+
   describe("eraseRecords", () => {
     it("hard-deletes only the given Vehicles and Fill-Ups", async () => {
       await storage.upsertFillUp(fillUp("fill-2", "veh-archived"));
@@ -176,5 +235,60 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
         "2026-04-01T00:00:00.000Z"
       );
     });
+  });
+});
+
+describe("SQLite storage made by an earlier version", () => {
+  // The 0.3.0 schema, before the Local Change Marker (#21).
+  const V0_3_0_SCHEMA = `
+    CREATE TABLE vehicles (
+      id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, make_model TEXT, year INTEGER,
+      license_plate TEXT, distance_unit TEXT NOT NULL, volume_unit TEXT NOT NULL,
+      currency TEXT NOT NULL, default_fuel_variant TEXT NOT NULL, tank_capacity REAL,
+      accent_color TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      deleted_at TEXT
+    );
+    CREATE TABLE fill_ups (
+      id TEXT PRIMARY KEY NOT NULL, vehicle_id TEXT NOT NULL, fuel_amount REAL NOT NULL,
+      total_cost REAL NOT NULL, odometer REAL NOT NULL, fuel_variant TEXT NOT NULL,
+      logged_at TEXT NOT NULL, station_name TEXT, location_label TEXT, country_code TEXT,
+      latitude REAL, longitude REAL, local_benchmark_price REAL, notes TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL, deleted_at TEXT
+    );
+    CREATE TABLE sync_meta (key TEXT PRIMARY KEY NOT NULL, value TEXT NOT NULL);
+    INSERT INTO vehicles VALUES ('veh-old', 'Old', NULL, NULL, NULL, 'km', 'L', 'INR',
+      'petrol_normal', NULL, '#DFC07C', '2026-01-01T00:00:00.000Z',
+      '2026-01-01T00:00:00.000Z', NULL);
+    INSERT INTO fill_ups VALUES ('fill-old', 'veh-old', 30, 3000, 1000, 'petrol_normal',
+      '2026-02-01T00:00:00.000Z', NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+      '2026-02-01T00:00:00.000Z', '2026-02-01T00:00:00.000Z', NULL);
+    INSERT INTO sync_meta VALUES ('benchmark_city', 'Pune');
+  `;
+
+  it("keeps its records and settings, with no marker on the old records", async () => {
+    mockExistingSql = V0_3_0_SCHEMA;
+    const storage = freshModuleAdapter("../services/storage");
+
+    const vehicles = await storage.loadAllVehicles();
+    expect(vehicles.map((v) => v.id)).toEqual(["veh-old"]);
+    expect(vehicles[0]?.localChangedAt ?? null).toBeNull();
+    const fills = await storage.loadAllFillUps();
+    expect(fills.map((f) => f.id)).toEqual(["fill-old"]);
+    expect(fills[0]?.localChangedAt ?? null).toBeNull();
+    expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
+  });
+
+  it("stores the marker on records written after the upgrade", async () => {
+    mockExistingSql = V0_3_0_SCHEMA;
+    const storage = freshModuleAdapter("../services/storage");
+    const editedHere = "2026-12-14T10:00:00.000Z";
+
+    await storage.upsertFillUp(fillUp("fill-old", "veh-old", { localChangedAt: editedHere }));
+    await storage.upsertVehicle(vehicle("veh-new", { localChangedAt: editedHere }));
+
+    const fills = await storage.loadAllFillUps();
+    expect(fills.find((f) => f.id === "fill-old")?.localChangedAt).toBe(editedHere);
+    const vehicles = await storage.loadAllVehicles();
+    expect(vehicles.find((v) => v.id === "veh-new")?.localChangedAt).toBe(editedHere);
   });
 });

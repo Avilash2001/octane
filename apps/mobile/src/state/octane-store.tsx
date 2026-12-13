@@ -616,6 +616,7 @@ export function OctaneStoreProvider({
         accentColor: input.accentColor,
         createdAt: now,
         updatedAt: now,
+        localChangedAt: now,
         deletedAt: null,
       };
       await storage.upsertVehicle(vehicle);
@@ -632,7 +633,12 @@ export function OctaneStoreProvider({
       const target = vehiclesRef.current.find((v) => v.id === vehicleId);
       if (!target) return;
       const now = new Date().toISOString();
-      const tombstoned: Vehicle = { ...target, deletedAt: now, updatedAt: now };
+      const tombstoned: Vehicle = {
+        ...target,
+        deletedAt: now,
+        updatedAt: now,
+        localChangedAt: now,
+      };
       await storage.upsertVehicle(tombstoned);
       setVehicles((prev) =>
         prev.map((v) => (v.id === vehicleId ? tombstoned : v))
@@ -673,6 +679,7 @@ export function OctaneStoreProvider({
         notes: input.notes?.trim() || undefined,
         createdAt: now,
         updatedAt: now,
+        localChangedAt: now,
         deletedAt: null,
       };
       await storage.upsertFillUp(fillUp);
@@ -687,7 +694,12 @@ export function OctaneStoreProvider({
       const target = fillUpsRef.current.find((f) => f.id === fillUpId);
       if (!target) return;
       const now = new Date().toISOString();
-      const tombstoned: FillUp = { ...target, deletedAt: now, updatedAt: now };
+      const tombstoned: FillUp = {
+        ...target,
+        deletedAt: now,
+        updatedAt: now,
+        localChangedAt: now,
+      };
       await storage.upsertFillUp(tombstoned);
       setFillUps((prev) =>
         prev.map((f) => (f.id === fillUpId ? tombstoned : f))
@@ -697,8 +709,11 @@ export function OctaneStoreProvider({
   );
 
   const loadSampleData = useCallback(async () => {
-    const { vehicles: sampleVehicles, fillUps: sampleFills } =
-      buildSampleGarage();
+    // Made on this phone just now, whatever their back-dated updatedAt says.
+    const now = new Date().toISOString();
+    const sample = buildSampleGarage();
+    const sampleVehicles = sample.vehicles.map((v) => ({ ...v, localChangedAt: now }));
+    const sampleFills = sample.fillUps.map((f) => ({ ...f, localChangedAt: now }));
     for (const v of sampleVehicles) {
       await storage.upsertVehicle(v);
     }

@@ -47,6 +47,14 @@ export interface Vehicle {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+  /**
+   * Local Change Marker: when this device last added, edited or deleted the
+   * record, by its own clock. Device-only, never synced: a record only pulled
+   * from the cloud has none, or keeps this device's earlier one. An Erase Point
+   * keeps only records whose marker is later than the device's last sync
+   * (ADR 0002). `updatedAt` stays the last-write-wins time (ADR 0001).
+   */
+  localChangedAt?: string | null;
 }
 
 export interface FillUp {
@@ -69,6 +77,14 @@ export interface FillUp {
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;
+  /**
+   * Local Change Marker: when this device last added, edited or deleted the
+   * record, by its own clock. Device-only, never synced: a record only pulled
+   * from the cloud has none, or keeps this device's earlier one. An Erase Point
+   * keeps only records whose marker is later than the device's last sync
+   * (ADR 0002). `updatedAt` stays the last-write-wins time (ADR 0001).
+   */
+  localChangedAt?: string | null;
 }
 
 export interface IntervalMetric {

@@ -222,8 +222,10 @@ export function isNewErasePoint(
 
 /**
  * The device's records an Erase Point erases (ADR 0002): every one not changed
- * since the device's own last successful sync. Both times come from the
- * device's clock, so a skewed clock can't save erased records. A record
+ * on this device since its own last successful sync, read from each record's
+ * Local Change Marker (`localChangedAt`). Both times come from the device's
+ * clock, so a skewed clock, its own or another phone's, can't save erased
+ * records; a record with no marker counts as unchanged. A record
  * deleted since then is erased too: there's nothing in it to keep, and pushing
  * it would put an erased row's contents back in the cloud. A Vehicle with a
  * surviving Fill-Up survives, since the cloud keeps no Fill-Up without its
@@ -235,8 +237,10 @@ export function recordsErasedBy(
   localFillUps: FillUp[]
 ): ErasedRecords {
   const lastSync = Date.parse(lastSyncedAt);
-  const survives = (r: { updatedAt: string; deletedAt?: string | null }) =>
-    !r.deletedAt && Date.parse(r.updatedAt) > lastSync;
+  const survives = (r: Vehicle | FillUp) =>
+    !r.deletedAt &&
+    !!r.localChangedAt &&
+    Date.parse(r.localChangedAt) > lastSync;
 
   const survivingFillUps = localFillUps.filter(survives);
   const neededVehicleIds = new Set(survivingFillUps.map((f) => f.vehicleId));
