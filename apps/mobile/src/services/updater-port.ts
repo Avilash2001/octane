@@ -52,8 +52,7 @@ export interface UpdaterPort {
 }
 
 /**
- * The user said no to the store's own update prompt (Play's "Update available"
- * dialog). Not a failure and not "up to date": there is nothing to report, and
+ * The user said no to Google Play's own "Update available" prompt. Not a failure and not "up to date": there is nothing to report, and
  * the next check offers the update again.
  */
 export class UpdateDeclinedError extends Error {

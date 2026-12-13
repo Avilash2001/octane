@@ -57,7 +57,8 @@ function watchPlayDownload() {
   });
   // Settled before anyone awaits it (an early return): not an unhandled rejection.
   done.catch(() => {});
-  return { done, stop: () => stop() };
+  // The executor ran synchronously, so `stop` already removes the listeners.
+  return { done, stop };
 }
 
 /**

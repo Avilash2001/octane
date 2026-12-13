@@ -725,8 +725,8 @@ export function OctaneStoreProvider({
     try {
       await updater.apply(status.kind);
     } catch {
-      // The restart didn't happen: the update stays ready, and still loads on
-      // the next cold launch.
+      // The restart didn't happen: the update stays ready. An OTA update still
+      // loads on the next cold launch; a Play update is offered again then.
     }
   }, [updater]);
 
