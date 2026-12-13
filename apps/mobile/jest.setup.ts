@@ -21,6 +21,13 @@ jest.mock("expo-haptics", () => ({
   },
 }));
 
+jest.mock("expo-splash-screen", () => ({
+  preventAutoHideAsync: jest.fn(() => Promise.resolve(true)),
+  hideAsync: jest.fn(() => Promise.resolve()),
+  hide: jest.fn(),
+  setOptions: jest.fn(),
+}));
+
 jest.mock("expo-blur", () => {
   const React = require("react");
   const { View } = require("react-native");
