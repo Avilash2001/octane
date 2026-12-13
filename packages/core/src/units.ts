@@ -1,4 +1,4 @@
-import type { DistanceUnit, VolumeUnit } from "./types.ts";
+import type { DistanceUnit, FillUp, VolumeUnit } from "./types.ts";
 
 export const LITERS_PER_GALLON = 3.785411784;
 export const KM_PER_MILE = 1.609344;
@@ -15,6 +15,54 @@ export function fromLiters(liters: number, unit: VolumeUnit): number {
 
 export function toKilometers(distance: number, unit: DistanceUnit): number {
   return unit === "mi" ? distance * KM_PER_MILE : distance;
+}
+
+export function fromKilometers(km: number, unit: DistanceUnit): number {
+  return unit === "mi" ? km / KM_PER_MILE : km;
+}
+
+export function convertDistance(
+  distance: number,
+  from: DistanceUnit,
+  to: DistanceUnit
+): number {
+  return from === to ? distance : fromKilometers(toKilometers(distance, from), to);
+}
+
+export function convertVolume(amount: number, from: VolumeUnit, to: VolumeUnit): number {
+  return from === to ? amount : fromLiters(toLiters(amount, from), to);
+}
+
+/** The distance and volume units a Vehicle's Fill-Ups are recorded in. */
+export interface VehicleUnits {
+  distanceUnit: DistanceUnit;
+  volumeUnit: VolumeUnit;
+}
+
+/**
+ * The same Fill-Up re-expressed in another Vehicle's units: odometer, fuel and
+ * the per-unit Local Benchmark Price convert, the total cost stays. Fuel economy
+ * and costs per distance then describe the same drive.
+ */
+export function convertFillUpUnits<T extends FillUp>(
+  fillUp: T,
+  from: VehicleUnits,
+  to: VehicleUnits
+): T {
+  const converted: T = {
+    ...fillUp,
+    odometer: convertDistance(fillUp.odometer, from.distanceUnit, to.distanceUnit),
+    fuelAmount: convertVolume(fillUp.fuelAmount, from.volumeUnit, to.volumeUnit),
+  };
+  if (typeof fillUp.localBenchmarkPrice === "number") {
+    // A price per unit scales inversely to the amount: one gallon costs 3.785 litres' worth.
+    converted.localBenchmarkPrice = convertVolume(
+      fillUp.localBenchmarkPrice,
+      to.volumeUnit,
+      from.volumeUnit
+    );
+  }
+  return converted;
 }
 
 export function convertPricePerLiter(

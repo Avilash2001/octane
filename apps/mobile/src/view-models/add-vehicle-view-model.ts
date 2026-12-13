@@ -1,14 +1,29 @@
 /**
  * Pure Add Vehicle view-model: unit/currency presets, draft validation, the
- * curated metallic finish persisted onto the Vehicle, and the live preview
- * Vehicle Pass. No React Native imports, so it runs directly under `node --test`.
+ * curated metallic finish persisted onto the Vehicle, the live preview Vehicle
+ * Pass, and editing a saved Vehicle in the same form. No React Native imports,
+ * so it runs directly under `node --test`.
  */
-import type { DistanceUnit, FuelVariantId, Vehicle, VolumeUnit } from "@octane/core";
+import {
+  computeVehicleAnalytics,
+  convertFillUpUnits,
+  type DistanceUnit,
+  type FillUp,
+  type FuelVariantId,
+  type Vehicle,
+  type VehicleUnits,
+  type VolumeUnit,
+} from "@octane/core";
 import {
   getMetallicFinish,
+  resolveMetallicFinish,
   type MetallicFinishId,
 } from "../theme/metallic-finishes.ts";
-import { buildVehiclePasses, type VehiclePassModel } from "./overview-view-model.ts";
+import {
+  buildVehiclePasses,
+  pluralize,
+  type VehiclePassModel,
+} from "./overview-view-model.ts";
 
 export type UnitPresetId = "metric" | "imperial";
 
@@ -113,8 +128,21 @@ export function validateVehicleDraft(
   };
 }
 
-/** The draft rendered as a brand-new Vehicle Pass, for live finish feedback. */
-export function buildPreviewPass(draft: VehicleDraft): VehiclePassModel {
+/** A saved Vehicle's Fill-Ups and the units they are recorded in. */
+export interface PreviewHistory {
+  units: VehicleUnits;
+  fillUps: readonly FillUp[];
+}
+
+/**
+ * The draft rendered as a Vehicle Pass, for live finish feedback: brand-new
+ * when adding, or with an edited Vehicle's stats re-expressed in the draft's
+ * units, the way saving would convert its Fill-Ups.
+ */
+export function buildPreviewPass(
+  draft: VehicleDraft,
+  history?: PreviewHistory
+): VehiclePassModel {
   const units = unitPresetFor(draft.unitPreset);
   const vehicle: Vehicle = {
     id: PREVIEW_VEHICLE_ID,
@@ -129,5 +157,86 @@ export function buildPreviewPass(draft: VehicleDraft): VehiclePassModel {
     createdAt: "",
     updatedAt: "",
   };
-  return buildVehiclePasses([vehicle], {}, PREVIEW_VEHICLE_ID)[0]!;
+  const analytics = history?.fillUps.length
+    ? {
+        [PREVIEW_VEHICLE_ID]: computeVehicleAnalytics(
+          vehicle,
+          history.fillUps.map((f) => ({
+            ...convertFillUpUnits(f, history.units, units),
+            vehicleId: PREVIEW_VEHICLE_ID,
+          }))
+        ),
+      }
+    : {};
+  return buildVehiclePasses([vehicle], analytics, PREVIEW_VEHICLE_ID)[0]!;
+}
+
+/** A saved Vehicle's details as a draft, so the Add Vehicle form can edit them. */
+export function draftFromVehicle(vehicle: Vehicle): VehicleDraft {
+  return {
+    name: vehicle.name,
+    makeModel: vehicle.makeModel ?? "",
+    year: vehicle.year !== undefined && vehicle.year !== null ? String(vehicle.year) : "",
+    unitPreset: vehicle.distanceUnit === "mi" ? "imperial" : "metric",
+    currency: vehicle.currency,
+    defaultFuelVariant: vehicle.defaultFuelVariant,
+    finishId: resolveMetallicFinish(vehicle.accentColor).id,
+  };
+}
+
+/**
+ * Keeps the Vehicle's stored accent while its finish is unchanged, so saving
+ * other details never rewrites a legacy accent hex.
+ */
+export function keepUnchangedFinish(
+  vehicle: Vehicle,
+  values: VehicleDraftValues
+): VehicleDraftValues {
+  const sameFinish =
+    resolveMetallicFinish(values.accentColor).id ===
+    resolveMetallicFinish(vehicle.accentColor).id;
+  return sameFinish ? { ...values, accentColor: vehicle.accentColor } : values;
+}
+
+/** The currency presets, plus a Vehicle's own currency when it is not one of them. */
+export function currencyChoices(currency: string): string[] {
+  const presets: string[] = [...CURRENCY_PRESETS];
+  return presets.includes(currency) ? presets : [...presets, currency];
+}
+
+export interface FillUpImpact {
+  title: string;
+  message: string;
+}
+
+/**
+ * What saving these details does to the Vehicle's past Fill-Ups, for the
+ * confirmation before saving; null when they are untouched. A unit change
+ * converts them so their stats stay true; a currency change only relabels
+ * their costs, as Octane has no exchange rates.
+ */
+export function describeFillUpImpact(
+  vehicle: Vehicle,
+  values: VehicleDraftValues,
+  fillUpCount: number
+): FillUpImpact | null {
+  if (fillUpCount === 0) return null;
+  const unitsChanged =
+    values.distanceUnit !== vehicle.distanceUnit || values.volumeUnit !== vehicle.volumeUnit;
+  const currencyChanged = values.currency !== vehicle.currency;
+  if (!unitsChanged && !currencyChanged) return null;
+
+  const fillUps = pluralize(fillUpCount, "Fill-Up");
+  const sentences: string[] = [];
+  if (unitsChanged) {
+    sentences.push(
+      `${fillUpCount === 1 ? "Its Fill-Up" : `Its ${fillUps}`} will be converted to ${values.distanceUnit} and ${values.volumeUnit}, so fuel economy and costs per distance stay true.`
+    );
+  }
+  if (currencyChanged) {
+    sentences.push(
+      `Past costs keep their amounts and will show in ${values.currency}: Octane doesn't convert between currencies.`
+    );
+  }
+  return { title: `Update ${fillUps}?`, message: sentences.join(" ") };
 }
