@@ -1,2 +1,7 @@
 # pnpm patches must apply byte for byte on every OS: never convert their line endings.
 patches/*.patch -text
+
+# The Expo fingerprint (runtime version) hashes this file byte for byte. EAS builds on
+# Linux with LF; a CRLF checkout on Windows yields another runtime version, so an
+# OTA update published from it never reaches the store build.
+apps/mobile/.gitignore text eol=lf
