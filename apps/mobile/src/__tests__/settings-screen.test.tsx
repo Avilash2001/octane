@@ -258,7 +258,7 @@ describe("Settings", () => {
         meta: {
           active_vehicle_id: "veh-2",
           benchmark_city: "Pune",
-          last_synced_at: "2026-04-01T00:00:00.000Z",
+          "last_synced_at:user-123": "2026-04-01T00:00:00.000Z",
         },
       });
     }
@@ -344,7 +344,7 @@ describe("Settings", () => {
       expect(await storage.loadAllFillUps()).toEqual([]);
       expect(await storage.getMetaValue("active_vehicle_id")).toBeNull();
       expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
-      expect(await storage.getMetaValue("last_synced_at")).toBe(
+      expect(await storage.getMetaValue("last_synced_at:user-123")).toBe(
         "2026-04-01T00:00:00.000Z"
       );
       expect(row("settings-benchmark-city").getByText("Pune, IN")).toBeTruthy();
@@ -422,7 +422,7 @@ describe("Settings", () => {
         expect(supabase.rpc).toHaveBeenCalledWith("erase_data");
         expect(await storage.loadAllVehicles()).toEqual([]);
         expect(await storage.loadAllFillUps()).toEqual([]);
-        expect(await storage.getMetaValue("handled_erase_point")).toBe(ERASE_POINT);
+        expect(await storage.getMetaValue("handled_erase_point:user-123")).toBe(ERASE_POINT);
         expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
         expect(supabase.auth.signOut).not.toHaveBeenCalled();
         expect(row("settings-sync-profile").getByText("Signed in")).toBeTruthy();
@@ -491,7 +491,7 @@ describe("Settings", () => {
         expect(await storage.loadAllVehicles()).toHaveLength(2);
         expect(await storage.loadAllFillUps()).toHaveLength(3);
         expect(await storage.getMetaValue("active_vehicle_id")).toBe("veh-2");
-        expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+        expect(await storage.getMetaValue("handled_erase_point:user-123")).toBeNull();
         expect(screen.getByTestId("vehicle-pass-carousel")).toBeTruthy();
         expect(
           row("settings-erase-data").getByText(
@@ -519,7 +519,7 @@ describe("Settings", () => {
         expect(supabase.rpc).toHaveBeenCalledTimes(1);
         expect(router.dismissTo).not.toHaveBeenCalled();
         // Left unhandled, so the next sync still applies the Erase Point here.
-        expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+        expect(await storage.getMetaValue("handled_erase_point:user-123")).toBeNull();
       });
     });
 
@@ -541,7 +541,7 @@ describe("Settings", () => {
       });
       expect(supabase.rpc).not.toHaveBeenCalled();
       expect(await storage.loadAllVehicles()).toEqual([]);
-      expect(await storage.getMetaValue("handled_erase_point")).toBeNull();
+      expect(await storage.getMetaValue("handled_erase_point:user-123")).toBeNull();
     });
 
     it("keeps the Location Primer answered through an erase and a restart", async () => {

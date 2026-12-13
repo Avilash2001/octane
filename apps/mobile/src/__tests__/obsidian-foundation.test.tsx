@@ -275,7 +275,7 @@ describe("Obsidian Foundation UI & Navigation", () => {
       const storage = createMemoryStorageAdapter({
         vehicles: SAMPLE_VEHICLES,
         fillUps: SAMPLE_FILLUPS,
-        meta: { last_synced_at: "2026-02-01T12:00:00.000Z" },
+        meta: { "last_synced_at:user-123": "2026-02-01T12:00:00.000Z" },
       });
 
       const fakeSupabase = {

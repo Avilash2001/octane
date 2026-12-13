@@ -223,9 +223,11 @@ export function isNewErasePoint(
 /**
  * The device's records an Erase Point erases (ADR 0002): every one not changed
  * since the device's own last successful sync. Both times come from the
- * device's clock, so a skewed clock can't save erased records. A Vehicle with
- * a surviving Fill-Up survives too, since the cloud keeps no Fill-Up without
- * its Vehicle.
+ * device's clock, so a skewed clock can't save erased records. A record
+ * deleted since then is erased too: there's nothing in it to keep, and pushing
+ * it would put an erased row's contents back in the cloud. A Vehicle with a
+ * surviving Fill-Up survives, since the cloud keeps no Fill-Up without its
+ * Vehicle.
  */
 export function recordsErasedBy(
   lastSyncedAt: string,
@@ -233,16 +235,16 @@ export function recordsErasedBy(
   localFillUps: FillUp[]
 ): ErasedRecords {
   const lastSync = Date.parse(lastSyncedAt);
-  const changedSinceSync = (r: { updatedAt: string }) =>
-    Date.parse(r.updatedAt) > lastSync;
+  const survives = (r: { updatedAt: string; deletedAt?: string | null }) =>
+    !r.deletedAt && Date.parse(r.updatedAt) > lastSync;
 
-  const survivingFillUps = localFillUps.filter(changedSinceSync);
+  const survivingFillUps = localFillUps.filter(survives);
   const neededVehicleIds = new Set(survivingFillUps.map((f) => f.vehicleId));
   return {
     vehicleIds: localVehicles
-      .filter((v) => !changedSinceSync(v) && !neededVehicleIds.has(v.id))
+      .filter((v) => !survives(v) && !neededVehicleIds.has(v.id))
       .map((v) => v.id),
-    fillUpIds: localFillUps.filter((f) => !changedSinceSync(f)).map((f) => f.id),
+    fillUpIds: localFillUps.filter((f) => !survives(f)).map((f) => f.id),
   };
 }
 

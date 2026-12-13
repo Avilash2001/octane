@@ -247,6 +247,46 @@ describe("syncWithSupabase and the Erase Point", () => {
     assert.deepEqual(run.cloudFillUpIds, ["new-f"]);
   });
 
+  it("erases records deleted since the last sync instead of pushing them", async () => {
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [
+        { ...vehicle("deleted-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+        vehicle("new-v", AFTER_SYNC),
+      ],
+      fillUps: [
+        { ...fillUp("deleted-f", "new-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+      ],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.deepEqual(run.deviceVehicleIds, ["new-v"]);
+    assert.deepEqual(run.deviceFillUpIds, []);
+    assert.deepEqual(run.cloudVehicleIds, ["new-v"]);
+    assert.deepEqual(run.cloudFillUpIds, []);
+  });
+
+  it("keeps a deleted Vehicle that a surviving Fill-Up belongs to", async () => {
+    const cloud: FakeCloud = { erasePoint: ERASE_POINT, vehicles: [], fillUps: [] };
+
+    const run = await syncDevice({
+      cloud,
+      vehicles: [
+        { ...vehicle("deleted-v", BEFORE_SYNC), updatedAt: AFTER_SYNC, deletedAt: AFTER_SYNC },
+      ],
+      fillUps: [fillUp("new-f", "deleted-v", AFTER_SYNC)],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    assert.deepEqual(run.deviceVehicleIds, ["deleted-v"]);
+    assert.deepEqual(run.cloudVehicleIds, ["deleted-v"]);
+    assert.deepEqual(run.cloudFillUpIds, ["new-f"]);
+  });
+
   it("still pulls what other devices pushed after the erase", async () => {
     const cloud: FakeCloud = {
       erasePoint: ERASE_POINT,
