@@ -13,6 +13,12 @@ export interface OctaneStorageAdapter {
    * setting stays, such as the Benchmark City and the last-synced time.
    */
   eraseAll: () => Promise<void>;
+  /**
+   * Hard-deletes these Vehicles and Fill-Ups, all or none: an Erase Point
+   * applied during sync. The active-vehicle choice is cleared if its Vehicle
+   * goes; every other setting stays.
+   */
+  eraseRecords: (records: { vehicleIds: string[]; fillUpIds: string[] }) => Promise<void>;
 }
 
 /** Meta key for the Vehicle the user last focused. */
@@ -58,6 +64,14 @@ export function createMemoryStorageAdapter(seed?: {
       vehiclesMap.clear();
       fillUpsMap.clear();
       metaMap.delete(ACTIVE_VEHICLE_META_KEY);
+    },
+    async eraseRecords({ vehicleIds, fillUpIds }) {
+      for (const id of fillUpIds) fillUpsMap.delete(id);
+      for (const id of vehicleIds) vehiclesMap.delete(id);
+      const activeId = metaMap.get(ACTIVE_VEHICLE_META_KEY);
+      if (activeId && vehicleIds.includes(activeId)) {
+        metaMap.delete(ACTIVE_VEHICLE_META_KEY);
+      }
     },
   };
 }

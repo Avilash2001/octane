@@ -267,3 +267,25 @@ export async function eraseAll(): Promise<void> {
     ]);
   });
 }
+
+export async function eraseRecords({
+  vehicleIds,
+  fillUpIds,
+}: {
+  vehicleIds: string[];
+  fillUpIds: string[];
+}): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    for (const id of fillUpIds) {
+      await db.runAsync("DELETE FROM fill_ups WHERE id = ?", [id]);
+    }
+    for (const id of vehicleIds) {
+      await db.runAsync("DELETE FROM vehicles WHERE id = ?", [id]);
+      await db.runAsync("DELETE FROM sync_meta WHERE key = ? AND value = ?", [
+        ACTIVE_VEHICLE_META_KEY,
+        id,
+      ]);
+    }
+  });
+}

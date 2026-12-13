@@ -17,6 +17,7 @@ import {
   isRetryableFetchError,
   isSyncProfileGoneError,
   isWrongPasswordError,
+  parseErasePoint,
   syncWithSupabase,
 } from "@octane/sync";
 import React, {
@@ -41,6 +42,7 @@ import {
   buildSampleGarage,
   createUuid,
   eraseAll,
+  eraseRecords,
   getMetaValue,
   loadAllFillUps,
   loadAllVehicles,
@@ -211,6 +213,18 @@ const CLOUD_ERASE_FAILED_MESSAGE = "Couldn't reach the cloud. Nothing was erased
 const SIGNED_IN_USER_META_KEY = "signed_in_user_id";
 
 const DELETED_ELSEWHERE_NOTICE = "Your Sync Profile was deleted from another device.";
+
+/** The one-time notice after a sync applied another device's Erase Point. */
+function erasedElsewhereNotice(erasePoint: string): string {
+  const at = parseErasePoint(erasePoint);
+  if (Number.isNaN(at)) return "Your data was erased from another device.";
+  const date = new Date(at).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+  return `Your data was erased from another device on ${date}.`;
+}
 const WAIT_FOR_SYNC_MESSAGE = "Wait for Sync Now to finish, then try again.";
 const DELETE_FAILED_MESSAGE =
   "Couldn't delete your Sync Profile. Nothing was deleted. Try again.";
@@ -246,6 +260,7 @@ const defaultStorageAdapter: OctaneStorageAdapter = {
   getMetaValue,
   setMetaValue,
   eraseAll,
+  eraseRecords,
 };
 
 export interface OctaneStoreProviderProps {
@@ -775,11 +790,37 @@ export function OctaneStoreProvider({
     setIsSyncing(true);
     setSyncError(null);
     try {
+      const [handledErasePoint, savedLastSyncedAt] = await Promise.all([
+        storage.getMetaValue(HANDLED_ERASE_POINT_META_KEY),
+        storage.getMetaValue(LAST_SYNCED_META_KEY),
+      ]);
       const result = await syncRunner({
         client: supabase,
         userId,
         localVehicles: vehiclesRef.current,
         localFillUps: fillUpsRef.current,
+        handledErasePoint,
+        lastSyncedAt: savedLastSyncedAt,
+        eraseLocalRecords: async (records) => {
+          await storage.eraseRecords(records);
+          const [remainingVehicles, remainingFills] = await Promise.all([
+            storage.loadAllVehicles(),
+            storage.loadAllFillUps(),
+          ]);
+          setVehicles(remainingVehicles);
+          setFillUps(remainingFills);
+          const live = remainingVehicles.filter((v) => !v.deletedAt);
+          const chosen =
+            live.find((v) => v.id === activeVehicleId) ?? live[0] ?? null;
+          setActiveVehicleId(chosen?.id ?? null);
+          // Quotes may lean on the erased Fill-Ups; a failed re-price is no sync failure.
+          await refreshPricesInternal(
+            false,
+            remainingVehicles,
+            remainingFills,
+            chosen
+          ).catch(() => {});
+        },
         applyRemoteVehicles: async (remoteVehicles) => {
           for (const rv of remoteVehicles) await storage.upsertVehicle(rv);
           setVehicles(await storage.loadAllVehicles());
@@ -789,8 +830,17 @@ export function OctaneStoreProvider({
           setFillUps(await storage.loadAllFillUps());
         },
       });
-      setLastSyncedAt(result.syncedAt);
+      // The handled Erase Point is saved before the last sync time: with only
+      // the latter saved, the next sync would apply the same Erase Point again
+      // and erase what this one pulled. A failure here fails the sync.
+      if (result.erasePoint) {
+        await storage.setMetaValue(HANDLED_ERASE_POINT_META_KEY, result.erasePoint);
+      }
       await storage.setMetaValue(LAST_SYNCED_META_KEY, result.syncedAt);
+      setLastSyncedAt(result.syncedAt);
+      if (result.eraseApplied && result.erasePoint) {
+        setSyncNotice(erasedElsewhereNotice(result.erasePoint));
+      }
     } catch (err) {
       // A sync refused because the Sync Profile is gone signs out and keeps local data.
       if (await isSyncProfileGone(err)) {
@@ -803,7 +853,16 @@ export function OctaneStoreProvider({
       isSyncingRef.current = false;
       setIsSyncing(false);
     }
-  }, [isSyncProfileGone, signOut, storage, supabase, syncRunner, userId]);
+  }, [
+    activeVehicleId,
+    isSyncProfileGone,
+    refreshPricesInternal,
+    signOut,
+    storage,
+    supabase,
+    syncRunner,
+    userId,
+  ]);
 
   const signInWithEmail = useCallback(
     async (email: string, password: string) => {

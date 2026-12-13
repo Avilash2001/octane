@@ -300,6 +300,8 @@ describe("Obsidian Foundation UI & Navigation", () => {
         pulledVehicles: 0,
         pulledFillUps: 0,
         syncedAt: "2026-02-02T14:30:00.000Z",
+        eraseApplied: false,
+        erasePoint: null,
       }));
 
       await render(
