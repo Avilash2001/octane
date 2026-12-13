@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddFillUpScreen from "../app/add-fillup";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
@@ -58,10 +59,8 @@ async function renderLogFillUp(
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: "Bengaluru, IN",
-          permissionStatus: "unasked",
+        locationPort={createFixedLocationPort({
+          location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
       >
         <AddFillUpScreen />

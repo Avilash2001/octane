@@ -13,6 +13,7 @@ import React from "react";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddVehicleScreen from "../app/add-vehicle";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { METALLIC_FINISHES, resolveMetallicFinish } from "../theme/metallic-finishes";
@@ -37,10 +38,8 @@ async function renderAddVehicle(
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: "Bengaluru, IN",
-          permissionStatus: "unasked",
+        locationPort={createFixedLocationPort({
+          location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
       >
         <AddVehicleScreen />

@@ -15,6 +15,7 @@ import { Alert, StyleSheet, type AlertButton } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import OverviewScreen from "../app/(tabs)/index";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
@@ -98,10 +99,8 @@ async function renderOverview(
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: "Bengaluru, IN",
-          permissionStatus: "unasked",
+        locationPort={createFixedLocationPort({
+          location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
       >
         <OverviewScreen />

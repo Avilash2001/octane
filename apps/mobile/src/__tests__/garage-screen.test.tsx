@@ -14,6 +14,7 @@ import React from "react";
 import { Alert, type AlertButton } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
+import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
@@ -97,10 +98,8 @@ async function renderGarage(
         storage={storage}
         supabaseClient={null}
         supabaseConfigured={false}
-        detectLocation={async () => ({
-          countryCode: "IN",
-          regionLabel: "Bengaluru, IN",
-          permissionStatus: "unasked",
+        locationPort={createFixedLocationPort({
+          location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
       >
         <GarageScreen />
