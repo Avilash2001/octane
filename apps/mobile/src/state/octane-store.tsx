@@ -48,6 +48,12 @@ import {
   ACTIVE_VEHICLE_META_KEY,
   type OctaneStorageAdapter,
 } from "@/services/storage-shared";
+import { deviceUpdater } from "@/services/updater";
+import {
+  canCheckForUpdate,
+  type UpdateStatus,
+  type UpdaterPort,
+} from "@/services/updater-port";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -84,6 +90,16 @@ export interface SyncAccountState {
 }
 
 export type LocationPrimerAnswer = "approximate-location" | "choose-city";
+
+export interface UpdatesState {
+  /** False on web, which updates on reload: no update row, no checks. */
+  supported: boolean;
+  /** The version running on this phone, for display. */
+  currentVersion: string;
+  status: UpdateStatus;
+  /** The user closed the Update ready pill: it stays hidden this session. */
+  pillDismissed: boolean;
+}
 
 interface OctaneContextValue {
   isHydrated: boolean;
@@ -131,6 +147,13 @@ interface OctaneContextValue {
   signUpWithEmail: (email: string, password: string) => Promise<{ needsVerification: boolean }>;
   signOut: () => Promise<void>;
   syncNow: () => Promise<void>;
+  updates: UpdatesState;
+  /** Checks for a newer version and downloads it; reports the outcome in `updates.status`. */
+  checkForUpdate: () => Promise<void>;
+  /** Restarts into the ready update. Callers must not call it while a sheet is open. */
+  applyUpdate: () => Promise<void>;
+  /** Hides the Update ready pill for the rest of the session. */
+  dismissUpdatePill: () => void;
 }
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
@@ -152,6 +175,12 @@ function handPickedBenchmarkCity(
 ): DetectedLocation {
   return { countryCode: "IN", regionLabel: `${city}, IN`, permissionStatus };
 }
+
+/**
+ * Updaters that have had their launch check. The real updater lives as long as
+ * the JS runtime, so a remount without a cold start doesn't check again.
+ */
+const launchCheckedUpdaters = new WeakSet<UpdaterPort>();
 
 const supabaseConfig = {
   url: process.env.EXPO_PUBLIC_SUPABASE_URL,
@@ -175,6 +204,7 @@ export interface OctaneStoreProviderProps {
   supabaseClient?: ReturnType<typeof createOctaneSupabaseClient>;
   supabaseConfigured?: boolean;
   syncRunner?: typeof syncWithSupabase;
+  updater?: UpdaterPort;
 }
 
 export function OctaneStoreProvider({
@@ -184,6 +214,7 @@ export function OctaneStoreProvider({
   supabaseClient: supabaseClientOverride,
   supabaseConfigured,
   syncRunner = syncWithSupabase,
+  updater = deviceUpdater,
 }: OctaneStoreProviderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -205,6 +236,9 @@ export function OctaneStoreProvider({
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
+
+  const [updateStatus, setUpdateStatus] = useState<UpdateStatus>({ phase: "idle" });
+  const [updatePillDismissed, setUpdatePillDismissed] = useState(false);
 
   const supabase = useMemo(
     () =>
@@ -646,6 +680,65 @@ export function OctaneStoreProvider({
     setUserEmail(null);
   }, [supabase]);
 
+  // Latest update status for async callbacks; one check at a time, and none
+  // once an update is ready.
+  const updateStatusRef = useRef(updateStatus);
+  useLayoutEffect(() => {
+    updateStatusRef.current = updateStatus;
+  }, [updateStatus]);
+
+  const runUpdateCheck = useCallback(
+    async (quiet: boolean) => {
+      if (!updater.supported || !canCheckForUpdate(updateStatusRef.current)) return;
+      // The ref moves at once, so a second check can't start before the re-render.
+      const moveTo = (next: UpdateStatus) => {
+        updateStatusRef.current = next;
+        setUpdateStatus(next);
+      };
+      moveTo({ phase: "checking" });
+      try {
+        const kind = await updater.check(() => moveTo({ phase: "downloading" }));
+        moveTo(kind ? { phase: "ready", kind } : { phase: "upToDate" });
+      } catch {
+        // The launch check fails quietly; a check the user asked for says so.
+        moveTo(quiet ? { phase: "idle" } : { phase: "error" });
+      }
+    },
+    [updater]
+  );
+
+  // Once per cold launch, after hydration, in the background.
+  useEffect(() => {
+    if (!isHydrated || !updater.supported || launchCheckedUpdaters.has(updater)) return;
+    launchCheckedUpdaters.add(updater);
+    void runUpdateCheck(true);
+  }, [isHydrated, runUpdateCheck, updater]);
+
+  const checkForUpdate = useCallback(() => runUpdateCheck(false), [runUpdateCheck]);
+
+  const applyUpdate = useCallback(async () => {
+    const status = updateStatusRef.current;
+    if (status.phase !== "ready") return;
+    try {
+      await updater.apply(status.kind);
+    } catch {
+      // The restart didn't happen: the update stays ready, and still loads on
+      // the next cold launch.
+    }
+  }, [updater]);
+
+  const dismissUpdatePill = useCallback(() => setUpdatePillDismissed(true), []);
+
+  const updates: UpdatesState = useMemo(
+    () => ({
+      supported: updater.supported,
+      currentVersion: updater.currentVersion(),
+      status: updateStatus,
+      pillDismissed: updatePillDismissed,
+    }),
+    [updater, updateStatus, updatePillDismissed]
+  );
+
   const allVehicleAnalytics = useMemo(() => {
     const map: Record<string, VehicleAnalytics> = {};
     for (const v of activeVehicles) {
@@ -713,6 +806,10 @@ export function OctaneStoreProvider({
       signUpWithEmail,
       signOut,
       syncNow,
+      updates,
+      checkForUpdate,
+      applyUpdate,
+      dismissUpdatePill,
     }),
     [
       isHydrated,
@@ -742,6 +839,10 @@ export function OctaneStoreProvider({
       signUpWithEmail,
       signOut,
       syncNow,
+      updates,
+      checkForUpdate,
+      applyUpdate,
+      dismissUpdatePill,
     ]
   );
 

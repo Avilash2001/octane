@@ -19,6 +19,8 @@ export type FloatingTabBarProps = BottomTabBarProps;
 
 export interface FloatingTabDockProps extends FloatingTabBarProps {
   onLogFillUp?: () => void;
+  /** Floats just above the dock, on every tab (the Update ready pill). */
+  accessory?: React.ReactNode;
 }
 
 const TAB_CONFIG: Record<
@@ -45,6 +47,7 @@ const TAB_CONFIG: Record<
 };
 
 const VISIBLE_TAB_NAMES = new Set(["index", "analytics", "garage"]);
+
 const PRESS_EASING = Easing.bezier(0.23, 1, 0.32, 1);
 
 /**
@@ -57,6 +60,7 @@ export function FloatingTabDock({
   navigateToTab,
   insets,
   onLogFillUp,
+  accessory,
 }: FloatingTabDockProps) {
   const reduced = useReducedMotion();
   const ctaPress = useSharedValue(0);
@@ -98,8 +102,10 @@ export function FloatingTabDock({
         right: 16,
         bottom: bottomOffset,
         alignItems: "center",
+        gap: 10,
       }}
     >
+      {accessory}
       <View
         style={{
           width: "100%",

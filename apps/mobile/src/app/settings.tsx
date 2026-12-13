@@ -5,18 +5,18 @@ import { ScrollView, View } from "react-native";
 import { EraseDataRow } from "@/components/settings/erase-data-row";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
-import { getAppVersion } from "@/services/app-version";
+import { canCheckForUpdate, type UpdateStatus } from "@/services/updater-port";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, spacing } from "@/theme";
 
 /**
  * Settings sheet, opened from the gear in the Garage header: the Benchmark
- * City, the Sync Profile entry, the app version and the danger zone.
+ * City, the Sync Profile entry, the app version with "Check for update",
+ * and the danger zone.
  */
 export default function SettingsScreen() {
-  const { location, syncState } = useOctaneStore();
+  const { location, syncState, updates, checkForUpdate } = useOctaneStore();
   const isSignedIn = Boolean(syncState.userId);
-  const appVersion = getAppVersion();
 
   return (
     <View style={{ flex: 1, backgroundColor: obsidian.canvas }}>
@@ -77,8 +77,18 @@ export default function SettingsScreen() {
         </SettingsSection>
 
         <SettingsSection title="App">
-          <SettingsRow testID="settings-app-version" label="Version" value={appVersion} />
-          {/* #16 adds the "Check for update" row here (hidden on web). */}
+          <SettingsRow
+            testID="settings-app-version"
+            label="Version"
+            value={updates.currentVersion}
+          />
+          {updates.supported ? (
+            <CheckForUpdateRow
+              status={updates.status}
+              pillDismissed={updates.pillDismissed}
+              onCheck={() => void checkForUpdate()}
+            />
+          ) : null}
         </SettingsSection>
 
         <SettingsSection title="Danger Zone">
@@ -88,4 +98,58 @@ export default function SettingsScreen() {
       </ScrollView>
     </View>
   );
+}
+
+/**
+ * "Check for update": runs the same check as launch and reports it. A ready
+ * update is never applied from here: Settings is a sheet, so the user restarts
+ * from the Update ready pill once it closes.
+ */
+function CheckForUpdateRow({
+  status,
+  pillDismissed,
+  onCheck,
+}: {
+  status: UpdateStatus;
+  pillDismissed: boolean;
+  onCheck: () => void;
+}) {
+  const { label, detail } = describeUpdateStatus(status, pillDismissed);
+  return (
+    <SettingsRow
+      testID="settings-check-update"
+      label={label}
+      detail={detail}
+      accessibilityLabel={detail ? `${label}. ${detail}` : label}
+      onPress={canCheckForUpdate(status) ? onCheck : undefined}
+    />
+  );
+}
+
+function describeUpdateStatus(
+  status: UpdateStatus,
+  pillDismissed: boolean
+): { label: string; detail?: string } {
+  switch (status.phase) {
+    case "idle":
+      return { label: "Check for update" };
+    case "checking":
+      return { label: "Checking for update…" };
+    case "downloading":
+      return { label: "Downloading update…" };
+    case "upToDate":
+      return { label: "Check for update", detail: "You're up to date" };
+    case "error":
+      return {
+        label: "Check for update",
+        detail: "Couldn't check for updates. Try again later.",
+      };
+    case "ready":
+      return {
+        label: "Update ready",
+        detail: pillDismissed
+          ? "Installs the next time Octane starts"
+          : "Close Settings, then tap Restart",
+      };
+  }
 }
