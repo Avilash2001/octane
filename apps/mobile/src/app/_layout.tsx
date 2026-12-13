@@ -84,6 +84,7 @@ export default function RootLayout() {
                 name="add-vehicle"
                 options={{
                   title: "Add Vehicle",
+                  headerShown: false,
                   presentation: "formSheet",
                   sheetAllowedDetents: [0.85, 1],
                   sheetGrabberVisible: true,

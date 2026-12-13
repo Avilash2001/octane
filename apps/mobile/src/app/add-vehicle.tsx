@@ -1,308 +1,301 @@
-import {
-  FUEL_VARIANTS,
-  type DistanceUnit,
-  type FuelVariantId,
-  type VolumeUnit,
-} from "@octane/core";
+import { FUEL_VARIANTS, type FuelVariantId } from "@octane/core";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
-import { Check } from "lucide-react-native";
-import React, { useState } from "react";
+import { Check, X } from "lucide-react-native";
+import React, { useMemo, useRef, useState } from "react";
 import {
+  Keyboard,
   KeyboardAvoidingView,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
-  TextInput,
   View,
+  useWindowDimensions,
+  type TextInputInstance,
 } from "react-native";
-import { OctaneButton, OctaneCard } from "@/components/ui-primitives";
+import { useReducedMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { FinishSwatches } from "@/components/add-vehicle/finish-swatches";
+import { ObsidianField } from "@/components/add-vehicle/obsidian-field";
+import { SelectorPills } from "@/components/log-fill-up/selector-pills";
+import { NeoPopButton } from "@/components/neo-pop-button";
+import { VehiclePass } from "@/components/vehicle-pass";
 import { useOctaneStore } from "@/state/octane-store";
-import { radius, spacing, typography, useOctaneColors } from "@/theme";
+import { obsidian, radius, typography } from "@/theme";
+import {
+  buildPreviewPass,
+  CURRENCY_PRESETS,
+  UNIT_PRESETS,
+  validateVehicleDraft,
+  type VehicleDraft,
+} from "@/view-models/add-vehicle-view-model";
 
-const CURRENCIES = ["INR", "USD", "AED", "SGD", "EUR", "GBP"];
-const ACCENT_SWATCHES = ["#F59E0B", "#10B981", "#38BDF8", "#A78BFA", "#FB7185"];
+const GUTTER = 20;
+const MAX_PREVIEW_WIDTH = 420;
 
+const UNIT_OPTIONS = UNIT_PRESETS.map((p) => ({ id: p.id, label: p.label }));
+const CURRENCY_OPTIONS = CURRENCY_PRESETS.map((code) => ({ id: code, label: code }));
+const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
+  id: meta.id,
+  label: meta.shortLabel,
+  dotColor: meta.accentColor,
+}));
+
+const INITIAL_DRAFT: VehicleDraft = {
+  name: "",
+  makeModel: "",
+  year: "",
+  unitPreset: "metric",
+  currency: "INR",
+  defaultFuelVariant: "petrol_normal",
+  finishId: "obsidian-brass",
+};
+
+function closeSheet() {
+  if (router.canGoBack()) {
+    router.back();
+  } else {
+    router.replace("/(tabs)/garage");
+  }
+}
+
+/** Add Vehicle: obsidian inputs, presets and the curated metallic finishes (spec #1). */
 export default function AddVehicleScreen() {
-  const colors = useOctaneColors();
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const reduced = useReducedMotion();
   const { addVehicle } = useOctaneStore();
 
-  const [name, setName] = useState("");
-  const [makeModel, setMakeModel] = useState("");
-  const [yearStr, setYearStr] = useState("");
-  const [unitPreset, setUnitPreset] = useState<"metric" | "imperial">("metric");
-  const [currency, setCurrency] = useState("INR");
-  const [defaultFuelVariant, setDefaultFuelVariant] =
-    useState<FuelVariantId>("petrol_normal");
-  const [accentColor, setAccentColor] = useState(ACCENT_SWATCHES[0]!);
+  const [draft, setDraft] = useState<VehicleDraft>(INITIAL_DRAFT);
+  const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  // Synchronous in-flight guard: `saving` only disables the button after a re-render.
+  const savingRef = useRef(false);
+  const makeModelRef = useRef<TextInputInstance>(null);
+  const yearRef = useRef<TextInputInstance>(null);
+  const [currentYear] = useState(() => new Date().getFullYear());
 
-  const distanceUnit: DistanceUnit = unitPreset === "metric" ? "km" : "mi";
-  const volumeUnit: VolumeUnit = unitPreset === "metric" ? "L" : "gal";
+  const validation = validateVehicleDraft(draft, { submitted, currentYear });
+  const previewPass = useMemo(() => buildPreviewPass(draft), [draft]);
+  const previewWidth = Math.min(width - GUTTER * 2, MAX_PREVIEW_WIDTH);
+
+  const update =
+    <K extends keyof VehicleDraft>(key: K) =>
+    (value: VehicleDraft[K]) =>
+      setDraft((prev) => ({ ...prev, [key]: value }));
 
   const handleSave = async () => {
-    setErrorMsg(null);
-    if (!name.trim()) {
-      setErrorMsg("Give this vehicle a short name (e.g. Daily Civic or Moto).");
-      return;
-    }
+    setSubmitted(true);
+    setSaveError(null);
+    const { values } = validateVehicleDraft(draft, { submitted: true, currentYear });
+    if (!values || savingRef.current) return;
 
-    const parsedYear = Number.parseInt(yearStr, 10);
+    savingRef.current = true;
+    Keyboard.dismiss();
     setSaving(true);
     try {
-      await addVehicle({
-        name: name.trim(),
-        makeModel: makeModel.trim() || undefined,
-        year: Number.isFinite(parsedYear) ? parsedYear : undefined,
-        distanceUnit,
-        volumeUnit,
-        currency,
-        defaultFuelVariant,
-        accentColor,
-      });
+      await addVehicle(values);
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      router.back();
+      closeSheet();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Failed to save vehicle.");
+      setSaveError(err instanceof Error ? err.message : "Could not save this Vehicle.");
+    } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   return (
     <KeyboardAvoidingView
-      behavior={process.env.EXPO_OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, backgroundColor: colors.canvas }}
+      // Android is edge-to-edge (no adjustResize), so it needs avoidance too.
+      behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
+      style={{ flex: 1, backgroundColor: obsidian.canvas }}
     >
       <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
+        testID="add-vehicle-scroll"
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          padding: spacing.lg,
-          paddingBottom: spacing.xxxl,
-          gap: spacing.lg,
+        keyboardDismissMode="interactive"
+        contentContainerStyle={{ paddingTop: 24, paddingBottom: 24, gap: 24 }}
+      >
+        <View
+          style={{
+            paddingHorizontal: GUTTER,
+            flexDirection: "row",
+            alignItems: "flex-start",
+            gap: 12,
+          }}
+        >
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[typography.micro, { color: obsidian.champagne }]}>
+              Collector Vault
+            </Text>
+            <Text
+              accessibilityRole="header"
+              style={[typography.title, { color: obsidian.ivory }]}
+            >
+              Add Vehicle
+            </Text>
+          </View>
+          <Pressable
+            testID="close-add-vehicle"
+            accessibilityRole="button"
+            accessibilityLabel="Close Add Vehicle"
+            onPress={closeSheet}
+            style={({ pressed }) => ({
+              width: 44,
+              height: 44,
+              borderRadius: radius.full,
+              backgroundColor: obsidian.surface,
+              borderWidth: 1,
+              borderColor: obsidian.hairline,
+              alignItems: "center",
+              justifyContent: "center",
+              opacity: pressed ? 0.72 : 1,
+            })}
+          >
+            <X size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        <View style={{ alignItems: "center" }}>
+          <VehiclePass
+            testID="add-vehicle-preview"
+            pass={previewPass}
+            width={previewWidth}
+            reducedMotion={reduced}
+          />
+        </View>
+
+        <FinishSwatches
+          selectedId={draft.finishId}
+          onSelect={update("finishId")}
+        />
+
+        <View style={{ paddingHorizontal: GUTTER, gap: 14 }}>
+          <ObsidianField
+            testID="add-vehicle-name"
+            label="Vehicle Name"
+            value={draft.name}
+            onChangeText={update("name")}
+            placeholder="Daily Creta, Himalayan 450…"
+            error={validation.errors.name}
+            onSubmitEditing={() => makeModelRef.current?.focus()}
+          />
+          <View style={{ flexDirection: "row", gap: 12 }}>
+            <ObsidianField
+              testID="add-vehicle-make-model"
+              inputRef={makeModelRef}
+              label="Make & Model"
+              value={draft.makeModel}
+              onChangeText={update("makeModel")}
+              placeholder="Hyundai Creta"
+              onSubmitEditing={() => yearRef.current?.focus()}
+              style={{ flex: 2 }}
+            />
+            <ObsidianField
+              testID="add-vehicle-year"
+              inputRef={yearRef}
+              label="Year"
+              value={draft.year}
+              onChangeText={update("year")}
+              placeholder="2024"
+              error={validation.errors.year}
+              keyboardType="number-pad"
+              maxLength={4}
+              autoCapitalize="none"
+              returnKeyType="done"
+              style={{ flex: 1 }}
+            />
+          </View>
+        </View>
+
+        <PresetSection title="Units">
+          <SelectorPills
+            accessibilityLabel="Units"
+            testIDPrefix="unit-preset"
+            options={UNIT_OPTIONS}
+            selectedId={draft.unitPreset}
+            onSelect={update("unitPreset")}
+          />
+        </PresetSection>
+
+        <PresetSection title="Currency">
+          <SelectorPills
+            accessibilityLabel="Currency"
+            testIDPrefix="currency"
+            options={CURRENCY_OPTIONS}
+            selectedId={draft.currency}
+            onSelect={update("currency")}
+          />
+        </PresetSection>
+
+        <PresetSection title="Default Fuel Variant">
+          <SelectorPills<FuelVariantId>
+            accessibilityLabel="Default Fuel Variant"
+            testIDPrefix="fuel-variant-pill"
+            options={FUEL_VARIANT_OPTIONS}
+            selectedId={draft.defaultFuelVariant}
+            onSelect={update("defaultFuelVariant")}
+          />
+        </PresetSection>
+      </ScrollView>
+
+      <View
+        testID="add-vehicle-footer"
+        style={{
+          paddingHorizontal: GUTTER,
+          paddingTop: 12,
+          paddingBottom: Math.max(insets.bottom, 12),
+          gap: 8,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderColor: obsidian.hairline,
+          backgroundColor: obsidian.canvas,
         }}
       >
-        <OctaneCard elevated style={{ gap: spacing.md }}>
-          <View style={{ gap: spacing.xs }}>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
-              Vehicle Nickname *
-            </Text>
-            <TextInput
-              value={name}
-              onChangeText={setName}
-              placeholder="e.g. Daily Creta, Himalayan 450, City Sedan"
-              placeholderTextColor={colors.textMuted}
-              autoFocus
-              style={{
-                minHeight: 48,
-                borderRadius: radius.md,
-                borderWidth: 1,
-                borderColor: colors.borderStrong,
-                backgroundColor: colors.surfaceMuted,
-                color: colors.textPrimary,
-                paddingHorizontal: spacing.md,
-                ...typography.body,
-              }}
-            />
-          </View>
-
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            <View style={{ flex: 2, gap: spacing.xs }}>
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Make & Model
-              </Text>
-              <TextInput
-                value={makeModel}
-                onChangeText={setMakeModel}
-                placeholder="Hyundai Creta / Tata Nexon"
-                placeholderTextColor={colors.textMuted}
-                style={{
-                  minHeight: 46,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surfaceMuted,
-                  color: colors.textPrimary,
-                  paddingHorizontal: spacing.md,
-                  ...typography.body,
-                }}
-              />
-            </View>
-            <View style={{ flex: 1, gap: spacing.xs }}>
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                Year
-              </Text>
-              <TextInput
-                value={yearStr}
-                onChangeText={setYearStr}
-                placeholder="2024"
-                placeholderTextColor={colors.textMuted}
-                keyboardType="number-pad"
-                maxLength={4}
-                style={{
-                  minHeight: 46,
-                  borderRadius: radius.md,
-                  borderWidth: 1,
-                  borderColor: colors.border,
-                  backgroundColor: colors.surfaceMuted,
-                  color: colors.textPrimary,
-                  paddingHorizontal: spacing.md,
-                  ...typography.body,
-                }}
-              />
-            </View>
-          </View>
-        </OctaneCard>
-
-        {/* Units */}
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            MEASUREMENT UNITS
-          </Text>
-          <View style={{ flexDirection: "row", gap: spacing.sm }}>
-            <OctaneButton
-              title="Metric (km & L)"
-              variant={unitPreset === "metric" ? "primary" : "secondary"}
-              onPress={() => setUnitPreset("metric")}
-              style={{ flex: 1 }}
-            />
-            <OctaneButton
-              title="Imperial (mi & gal)"
-              variant={unitPreset === "imperial" ? "primary" : "secondary"}
-              onPress={() => setUnitPreset("imperial")}
-              style={{ flex: 1 }}
-            />
-          </View>
-        </View>
-
-        {/* Currency */}
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            CURRENCY
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing.sm }}
+        {saveError ? (
+          <Text
+            selectable
+            testID="add-vehicle-save-error"
+            style={[typography.subhead, { color: obsidian.crimson }]}
           >
-            {CURRENCIES.map((code) => {
-              const selected = code === currency;
-              return (
-                <Pressable
-                  key={code}
-                  onPress={() => setCurrency(code)}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: selected ? colors.accentSoft : colors.surface,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.accent : colors.border,
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={[
-                      typography.subhead,
-                      {
-                        color: selected ? colors.accent : colors.textPrimary,
-                        fontWeight: "700",
-                      },
-                    ]}
-                  >
-                    {code}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Default Fuel Variant */}
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            DEFAULT FUEL GRADE
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={{ gap: spacing.sm }}
-          >
-            {FUEL_VARIANTS.map((meta) => {
-              const selected = meta.id === defaultFuelVariant;
-              return (
-                <Pressable
-                  key={meta.id}
-                  onPress={() => setDefaultFuelVariant(meta.id)}
-                  style={{
-                    minHeight: 44,
-                    paddingHorizontal: spacing.md,
-                    borderRadius: radius.md,
-                    backgroundColor: selected ? colors.accentSoft : colors.surface,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.accent : colors.border,
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={[
-                      typography.subhead,
-                      {
-                        color: selected ? colors.accent : colors.textPrimary,
-                        fontWeight: "600",
-                      },
-                    ]}
-                  >
-                    {meta.shortLabel}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </ScrollView>
-        </View>
-
-        {/* Accent Badge Color */}
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
-            GARAGE COLOR TAG
-          </Text>
-          <View style={{ flexDirection: "row", gap: spacing.md }}>
-            {ACCENT_SWATCHES.map((swatch) => {
-              const selected = swatch === accentColor;
-              return (
-                <Pressable
-                  key={swatch}
-                  onPress={() => setAccentColor(swatch)}
-                  style={{
-                    width: 44,
-                    height: 44,
-                    borderRadius: radius.full,
-                    backgroundColor: swatch,
-                    borderWidth: selected ? 3 : 0,
-                    borderColor: colors.textPrimary,
-                  }}
-                />
-              );
-            })}
-          </View>
-        </View>
-
-        {errorMsg ? (
-          <Text selectable style={[typography.subhead, { color: colors.danger }]}>
-            {errorMsg}
+            {saveError}
           </Text>
         ) : null}
-
-        <OctaneButton
-          title="Save Vehicle"
+        <NeoPopButton
+          testID="save-vehicle"
+          label="Save Vehicle"
           loading={saving}
-          icon={<Check size={18} color={colors.accentContrast} strokeWidth={2.5} />}
+          icon={<Check size={16} color="#0A0A0C" strokeWidth={2.6} />}
           onPress={() => void handleSave()}
         />
-      </ScrollView>
+      </View>
     </KeyboardAvoidingView>
+  );
+}
+
+function PresetSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <View style={{ gap: 10 }}>
+      <Text
+        accessibilityRole="header"
+        style={[
+          typography.micro,
+          { color: obsidian.ivoryMuted, paddingHorizontal: GUTTER },
+        ]}
+      >
+        {title}
+      </Text>
+      {children}
+    </View>
   );
 }
