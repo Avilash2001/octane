@@ -2,8 +2,9 @@ import { router } from "expo-router";
 import * as Haptics from "expo-haptics";
 import { Plus, Settings } from "lucide-react-native";
 import React from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { CircleIconButton } from "@/components/circle-icon-button";
 import { EmptyVault, VaultPassList } from "@/components/garage/collector-vault";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { TabHeader } from "@/components/tab-header";
@@ -17,12 +18,11 @@ function pluralize(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** 44pt gear on the Garage title row that opens the Settings sheet. */
+/** Gear beside the Garage title that opens the Settings sheet. */
 function SettingsGear() {
   return (
-    <Pressable
+    <CircleIconButton
       testID="garage-open-settings"
-      accessibilityRole="button"
       accessibilityLabel="Open Settings"
       onPress={() => {
         if (process.env.EXPO_OS === "ios") {
@@ -30,19 +30,9 @@ function SettingsGear() {
         }
         router.push("/settings");
       }}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: 999,
-        backgroundColor: pressed ? obsidian.surfaceRaised : obsidian.surface,
-        borderWidth: 1,
-        borderColor: obsidian.hairline,
-        alignItems: "center",
-        justifyContent: "center",
-      })}
     >
       <Settings size={18} color={obsidian.ivoryMuted} strokeWidth={2} />
-    </Pressable>
+    </CircleIconButton>
   );
 }
 

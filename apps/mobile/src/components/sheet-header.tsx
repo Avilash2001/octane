@@ -1,8 +1,9 @@
 import { router, type Href } from "expo-router";
 import { X } from "lucide-react-native";
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { fonts, obsidian, radius, typography } from "@/theme";
+import { Text, View } from "react-native";
+import { CircleIconButton } from "@/components/circle-icon-button";
+import { fonts, obsidian, typography } from "@/theme";
 
 /** Dismisses a sheet, or lands on `fallback` when it was opened as a deep link. */
 export function closeSheet(fallback: Href) {
@@ -54,25 +55,13 @@ export function SheetHeader({
           subtitle ?? null
         )}
       </View>
-      <Pressable
+      <CircleIconButton
         testID={closeTestID}
-        accessibilityRole="button"
         accessibilityLabel={closeLabel}
-        hitSlop={8}
         onPress={onClose}
-        style={({ pressed }) => ({
-          width: 40,
-          height: 40,
-          borderRadius: radius.full,
-          backgroundColor: pressed ? obsidian.surfaceRaised : obsidian.surface,
-          borderWidth: 1,
-          borderColor: obsidian.hairline,
-          alignItems: "center",
-          justifyContent: "center",
-        })}
       >
         <X size={17} color={obsidian.ivoryMuted} strokeWidth={2} />
-      </Pressable>
+      </CircleIconButton>
     </View>
   );
 }

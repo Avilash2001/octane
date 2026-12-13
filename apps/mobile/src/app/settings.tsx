@@ -10,7 +10,7 @@ import { obsidian, spacing } from "@/theme";
 
 /**
  * Settings sheet, opened from the gear in the Garage header: the Benchmark
- * City, the Sync Profile entry and the app version, with the danger zone last.
+ * City, the Sync Profile entry and the app version.
  */
 export default function SettingsScreen() {
   const { location, syncState } = useOctaneStore();

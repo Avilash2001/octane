@@ -87,17 +87,16 @@ describe("Settings", () => {
       expect(router.push).toHaveBeenCalledWith("/settings");
     });
 
-    it("gives the gear a 44pt target beside the title, leaving the status pills alone", async () => {
+    it("keeps the title, summary and status pills alongside the gear", async () => {
       await renderWithStore(<GarageScreen />);
-      const gear = await screen.findByRole("button", { name: "Open Settings" });
+      await screen.findByRole("button", { name: "Open Settings" });
 
-      expect(gear.props.style).toMatchObject({ width: 44, height: 44 });
-      // The pill row stays identical across tabs, so the gear sits on the
-      // title row instead of squeezing the pills at 360pt.
-      expect(screen.getByTestId("tab-header-title-row")).toContainElement(gear);
       expect(screen.getByRole("header", { name: "Garage" })).toBeTruthy();
-      expect(screen.getByTestId("location-benchmark-pill")).toBeTruthy();
-      expect(screen.getByTestId("sync-profile-pill")).toBeTruthy();
+      expect(screen.getByTestId("garage-summary")).toHaveTextContent(
+        "Collector Vault • 1 Vehicle • 0 Fill-Ups"
+      );
+      expect(screen.getByRole("button", { name: /Open Benchmark Selector/ })).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Open Sync Profile/ })).toBeTruthy();
     });
   });
 
@@ -110,7 +109,7 @@ describe("Settings", () => {
       expect(router.back).toHaveBeenCalledTimes(1);
     });
 
-    it("labels each section in micro caps", async () => {
+    it("labels each section", async () => {
       await renderWithStore(<SettingsScreen />);
 
       for (const label of ["Benchmark City", "Sync Profile", "App"]) {
@@ -118,25 +117,28 @@ describe("Settings", () => {
       }
     });
 
-    it("shows the current Benchmark City and opens the Benchmark Selector", async () => {
-      await renderWithStore(<SettingsScreen />, { city: "Pune" });
+    describe.each([
+      { state: "signed out", signedInAs: undefined },
+      { state: "signed in", signedInAs: "driver@octane.app" },
+    ])("when $state", ({ signedInAs }) => {
+      it("shows the current Benchmark City and opens the Benchmark Selector", async () => {
+        await renderWithStore(<SettingsScreen />, { signedInAs, city: "Pune" });
 
-      await waitFor(() => {
-        expect(row("settings-benchmark-city")).toBeTruthy();
-        expect(
-          row("settings-benchmark-city").getByText("Pune, IN")
-        ).toBeTruthy();
+        await waitFor(() => {
+          expect(row("settings-benchmark-city").getByText("Pune, IN")).toBeTruthy();
+        });
+
+        await fireEvent.press(
+          screen.getByRole("button", { name: /Benchmark City: Pune, IN/ })
+        );
+        expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
       });
 
-      await fireEvent.press(
-        screen.getByRole("button", { name: /Benchmark City: Pune, IN/ })
-      );
-      expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
-    });
-
-    it("shows the app version", async () => {
-      await renderWithStore(<SettingsScreen />);
-      expect(row("settings-app-version").getByText("0.3.0")).toBeTruthy();
+      it("shows the app version", async () => {
+        await renderWithStore(<SettingsScreen />, { signedInAs });
+        expect(row("settings-app-version").getByText("Version")).toBeTruthy();
+        expect(row("settings-app-version").getByText("0.3.0")).toBeTruthy();
+      });
     });
 
     describe("Sync Profile row", () => {

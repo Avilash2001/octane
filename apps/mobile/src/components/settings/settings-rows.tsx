@@ -6,11 +6,9 @@ import { HairlineDivider } from "@/components/hairline";
 import { InsightsSectionLabel } from "@/components/insights/insights-sections";
 import { fonts, obsidian, spacing, typography } from "@/theme";
 
-const TABULAR = { fontVariant: ["tabular-nums" as const] };
-
 /**
- * A Settings section: micro-caps label, then its rows separated by hairlines
- * and framed top and bottom, so sections read as one list.
+ * A Settings section: micro-caps label, then its rows with hairlines between
+ * them, like the city list in the Benchmark Selector.
  */
 export function SettingsSection({
   title,
@@ -23,14 +21,12 @@ export function SettingsSection({
   return (
     <View>
       <InsightsSectionLabel title={title} />
-      <HairlineDivider />
       {rows.map((child, index) => (
         <React.Fragment key={index}>
           {index > 0 ? <HairlineDivider /> : null}
           {child}
         </React.Fragment>
       ))}
-      <HairlineDivider />
     </View>
   );
 }
@@ -55,7 +51,7 @@ export function SettingsRow({
   value?: string;
   leading?: React.ReactNode;
   onPress?: () => void;
-  /** Defaults to "label: value, detail". */
+  /** Defaults to the label. */
   accessibilityLabel?: string;
 }) {
   const content = (
@@ -82,7 +78,6 @@ export function SettingsRow({
             color: obsidian.ivoryMuted,
             flexShrink: 1,
             maxWidth: "55%",
-            ...TABULAR,
           }}
         >
           {value}
@@ -110,15 +105,11 @@ export function SettingsRow({
     );
   }
 
-  const spokenLabel =
-    accessibilityLabel ??
-    [label, [value, detail].filter(Boolean).join(", ")].filter(Boolean).join(": ");
-
   return (
     <Pressable
       testID={testID}
       accessibilityRole="button"
-      accessibilityLabel={spokenLabel}
+      accessibilityLabel={accessibilityLabel ?? label}
       onPress={() => {
         if (process.env.EXPO_OS === "ios") {
           void Haptics.selectionAsync();

@@ -8,8 +8,8 @@ import { fonts, obsidian, typography } from "@/theme";
 /**
  * Shared top-of-tab header: the Octane mark and wordmark with the location and
  * Sync Profile pills on one row (identical on every tab, so it never jumps when
- * switching), then an optional editorial title and summary line, with room
- * for one control at its right so the pill row never has to make space.
+ * switching), then an optional editorial title and summary line. One control
+ * can sit beside the title, so the pill row and the summary keep their width.
  */
 export function TabHeader({
   locationLabel,
@@ -24,7 +24,7 @@ export function TabHeader({
   title?: string;
   summary?: string;
   summaryTestID?: string;
-  /** A control at the right of the title row (e.g. the Garage's Settings gear). */
+  /** A control beside the title, above the summary (e.g. the Garage's Settings gear). */
   titleAccessory?: React.ReactNode;
 }) {
   return (
@@ -60,32 +60,29 @@ export function TabHeader({
       </View>
 
       {title ? (
-        <View
-          testID="tab-header-title-row"
-          style={{ flexDirection: "row", alignItems: "center", gap: 12 }}
-        >
-          <View style={{ flex: 1, gap: 6 }}>
+        <View style={{ gap: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
             <Text
               accessibilityRole="header"
               numberOfLines={1}
               style={[
                 typography.editorialHeadline,
-                { fontSize: 34, lineHeight: 40, color: obsidian.ivory },
+                { flex: 1, fontSize: 34, lineHeight: 40, color: obsidian.ivory },
               ]}
             >
               {title}
             </Text>
-            {summary ? (
-              <Text
-                testID={summaryTestID}
-                numberOfLines={1}
-                style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 1.4 }]}
-              >
-                {summary}
-              </Text>
-            ) : null}
+            {titleAccessory}
           </View>
-          {titleAccessory}
+          {summary ? (
+            <Text
+              testID={summaryTestID}
+              numberOfLines={1}
+              style={[typography.micro, { color: obsidian.ivorySubtle, letterSpacing: 1.4 }]}
+            >
+              {summary}
+            </Text>
+          ) : null}
         </View>
       ) : null}
     </View>
