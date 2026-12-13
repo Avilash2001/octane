@@ -25,6 +25,8 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - `public.vehicles` and `public.fill_ups` with `rowsecurity = true`
   - Granular `SELECT` / `INSERT` / `UPDATE` / `DELETE` policies scoped `TO authenticated` using `(select auth.uid()) = user_id`
   - Indexes: `vehicles_user_updated_idx`, `fill_ups_user_updated_idx`, `fill_ups_vehicle_odometer_idx`
+- **Erase Point (0.3.0):** `packages/sync/supabase/migrations/20261214000000_erase_point.sql` applied on 2026-12-14 with `supabase db query --remote=vytirfithszetpbdkuhx -f ...`. It adds `public.erase_points` (RLS on, 3 policies) and the `erase_data()` RPC, which runs as the caller (not security definer). It's safe to re-run.
+- **Edge Function `delete-account` (0.3.0):** deployed on 2026-12-14 (version 1, `verify_jwt = true`) from `packages/sync` with `supabase functions deploy delete-account --remote=vytirfithszetpbdkuhx --use-api`. No secrets to set; an unauthenticated call returns 401.
 - **Deletion requests by email/GitHub** (the no-app route on `delete-account.html`, promised within 7 days): confirm the sender owns the Sync Profile's email, then find the user ID in Authentication → Users.
   - *Full deletion:* delete the user there (cascades to `vehicles`, `fill_ups`, `erase_points`, and ends their sessions), the same as the in-app Delete Account.
   - *Cloud data only:* run in the SQL editor, the same as the `erase_data` RPC, so the user's other phones erase too (the trigger stamps the Erase Point with `now()`; needs the Erase Point migration applied):
@@ -63,13 +65,15 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Production `.aab` 0.2.0 (`versionCode: 4`): failed in Install dependencies (the pnpm overrides mismatch above).
   - Production `.aab` 0.2.0 (`versionCode: 5`, from `00c781a`): build `3ab6a86a`, the redesign with new brand assets.
   - Production `.aab` 0.2.1 (`versionCode: 6`, from `e7c93e8`): redesign plus coarse-only location. `ACCESS_FINE_LOCATION` is listed in `android.blockedPermissions` because the expo-location plugin adds it otherwise.
+  - Production `.aab` 0.3.0 (`versionCode: 7`): cancelled, superseded by 8.
+  - Production `.aab` 0.3.0 (`versionCode: 8`, build `96b6c44c`): splash handoff, Location Primer, Erase Data, Account Deletion, OTA and Play in-app updates (spec #7).
 - **Manual upload:** no Play service-account key is configured, so `.aab` files are downloaded from EAS and uploaded in Play Console by hand.
 
 ### EAS Update (over-the-air, from 0.3.0)
 - **Config:** `expo-updates` with `runtimeVersion: { policy: "fingerprint" }` and `updates.url` `https://u.expo.dev/265d9049-d62b-48ab-86e9-e6e57a7e59e3` in `apps/mobile/app.json`. `updates.checkAutomatically` is `NEVER`: the app checks once per cold launch after the store hydrates, and from Settings → Check for update (`apps/mobile/src/services/updater.ts`). A downloaded update applies when the user taps the "Update ready · Restart" pill, or on the next cold launch.
 - **Channels:** each EAS build profile builds into its own channel (`eas.json`): `development`, `preview`, `production`. Only builds from 0.3.0 on have `expo-updates`, so OTA updates never reach 0.2.x.
 - **Runtime safety:** the `fingerprint` runtime version hashes the native project. An update only reaches builds with the same fingerprint, so any native change (a new native package, an `app.json` native field, an SDK bump) needs a new store build instead of an OTA update. Before publishing, run `npx expo-updates runtimeversion:resolve --platform android` in `apps/mobile` and check it matches the runtime version of the installed build on expo.dev.
-- **One-time setup (not done yet):** the first `eas build` with a `channel` creates that channel and its branch on EAS. If a channel is missing when publishing, create it with `eas channel:create production` (and `preview`).
+- **One-time setup:** the `production` channel and branch were created by the 0.3.0 build on 2026-12-14; `preview` is created by the first preview build. The first `eas build` with a `channel` creates that channel and its branch on EAS. If a channel is missing when publishing, create it with `eas channel:create production` (and `preview`).
 - **Publishing a fix** (from `apps/mobile`; `--environment` pulls the `EXPO_PUBLIC_SUPABASE_*` variables from EAS, which are not in the repo):
   - Testers on the Play closed test: `npx eas-cli@latest update --channel production --environment production --platform android --message "<what changed>"`
   - Internal APKs: `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<what changed>"`
