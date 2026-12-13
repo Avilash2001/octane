@@ -2,7 +2,7 @@
   "expo": {
     "name": "Octane",
     "slug": "octane",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "scheme": "octane",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -29,9 +29,9 @@
         "backgroundColor": "#070709"
       },
       "permissions": [
-        "ACCESS_COARSE_LOCATION",
-        "ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION"
+      ],
+      "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
