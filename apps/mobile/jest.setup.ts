@@ -135,6 +135,7 @@ jest.mock("expo-router", () => {
       canGoBack: jest.fn(() => true),
     },
     useSegments: jest.fn(() => ["(tabs)"]),
+    useLocalSearchParams: jest.fn(() => ({})),
     Tabs: Object.assign(
       ({ children }: { children?: React.ReactNode }) =>
         React.createElement(React.Fragment, null, children),

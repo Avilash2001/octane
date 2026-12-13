@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { Archive, Plus } from "lucide-react-native";
+import { Archive, Pencil, Plus } from "lucide-react-native";
 import React from "react";
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
@@ -29,14 +29,59 @@ function useVaultPassWidth() {
   return Math.min(width - GUTTER * 2, MAX_PASS_WIDTH);
 }
 
-/** Vertical stack of full-strength Vehicle Passes with selection and archive. */
+/** A 44pt round control pinned to a Vault pass, such as Edit or Archive. */
+function PassActionButton({
+  label,
+  onPress,
+  children,
+}: {
+  label: string;
+  onPress: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{
+        width: 44,
+        height: 44,
+        borderRadius: radius.full,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {({ pressed }) => (
+        <View
+          style={{
+            width: 32,
+            height: 32,
+            borderRadius: radius.full,
+            borderWidth: 1,
+            borderColor: obsidian.hairline,
+            backgroundColor: pressed ? "rgba(0, 0, 0, 0.55)" : "rgba(0, 0, 0, 0.32)",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {children}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+
+/** Vertical stack of full-strength Vehicle Passes with selection, edit and archive. */
 export function VaultPassList({
   passes,
   onSelectVehicle,
+  onEditVehicle,
   onArchiveVehicle,
 }: {
   passes: VehiclePassModel[];
   onSelectVehicle: (vehicleId: string) => void;
+  onEditVehicle: (vehicleId: string) => void;
   onArchiveVehicle: (vehicleId: string) => void;
 }) {
   const passWidth = useVaultPassWidth();
@@ -61,40 +106,24 @@ export function VaultPassList({
             recedeWhenInactive={false}
             showActiveBadge
             onPress={() => select(pass)}
+            accessorySlots={2}
             accessory={
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Archive ${pass.name}`}
-                onPress={() =>
-                  confirmVehicleArchive(pass.name, () => onArchiveVehicle(pass.vehicleId))
-                }
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: radius.full,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {({ pressed }) => (
-                  <View
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: radius.full,
-                      borderWidth: 1,
-                      borderColor: obsidian.hairline,
-                      backgroundColor: pressed
-                        ? "rgba(0, 0, 0, 0.55)"
-                        : "rgba(0, 0, 0, 0.32)",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Archive size={14} color={obsidian.ivoryMuted} strokeWidth={2} />
-                  </View>
-                )}
-              </Pressable>
+              <View style={{ flexDirection: "row" }}>
+                <PassActionButton
+                  label={`Edit ${pass.name}`}
+                  onPress={() => onEditVehicle(pass.vehicleId)}
+                >
+                  <Pencil size={14} color={obsidian.ivoryMuted} strokeWidth={2} />
+                </PassActionButton>
+                <PassActionButton
+                  label={`Archive ${pass.name}`}
+                  onPress={() =>
+                    confirmVehicleArchive(pass.name, () => onArchiveVehicle(pass.vehicleId))
+                  }
+                >
+                  <Archive size={14} color={obsidian.ivoryMuted} strokeWidth={2} />
+                </PassActionButton>
+              </View>
             }
           />
         </View>

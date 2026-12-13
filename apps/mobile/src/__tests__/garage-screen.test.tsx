@@ -267,6 +267,25 @@ describe("Garage — Collector Vault", () => {
     expect(archive.props.style).toMatchObject({ width: 44, height: 44 });
   });
 
+  it("opens a Vehicle's details for editing from its pass", async () => {
+    await renderPopulated();
+
+    await fireEvent.press(screen.getByRole("button", { name: "Edit Himalayan 450" }));
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/edit-vehicle",
+      params: { vehicleId: "veh-2" },
+    });
+    // Editing doesn't change which Vehicle is active.
+    expect(screen.getByTestId("vehicle-pass-veh-1-active-badge")).toBeTruthy();
+  });
+
+  it("gives every edit control a 44pt touch target", async () => {
+    await renderPopulated();
+    const edit = screen.getByRole("button", { name: "Edit Daily Creta" });
+    expect(edit.props.style).toMatchObject({ width: 44, height: 44 });
+  });
+
   it("opens Add Vehicle from the vault", async () => {
     await renderPopulated();
     await fireEvent.press(screen.getByTestId("garage-add-vehicle"));

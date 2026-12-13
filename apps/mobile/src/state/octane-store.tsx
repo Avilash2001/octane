@@ -2,7 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   computeFleetAnalytics,
   computeVehicleAnalytics,
+  convertFillUpUnits,
+  convertVolume,
   matchIndianCityRate,
+  unitsDiffer,
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
@@ -49,6 +52,7 @@ import {
   setMetaValue,
   upsertFillUp,
   upsertVehicle,
+  upsertVehicleWithFillUps,
 } from "@/services/storage";
 import {
   ACTIVE_VEHICLE_META_KEY,
@@ -75,6 +79,19 @@ export interface AddVehicleInput {
   tankCapacity?: number;
   accentColor: string;
 }
+
+/** The details the Add Vehicle form sets, and edits later. */
+export type VehicleDetailsInput = Pick<
+  AddVehicleInput,
+  | "name"
+  | "makeModel"
+  | "year"
+  | "distanceUnit"
+  | "volumeUnit"
+  | "currency"
+  | "defaultFuelVariant"
+  | "accentColor"
+>;
 
 export interface AddFillUpInput {
   vehicleId: string;
@@ -153,6 +170,13 @@ interface OctaneContextValue {
   answerLocationPrimer: (answer: LocationPrimerAnswer) => Promise<void>;
   selectVehicle: (vehicleId: string) => void;
   addVehicle: (input: AddVehicleInput) => Promise<Vehicle>;
+  /**
+   * Saves a Vehicle's edited details as a change made on this phone. A unit
+   * change converts its Fill-Ups too, in the same save, so their stats stay
+   * true; a currency change leaves their amounts as they are. Saving nothing
+   * new writes nothing.
+   */
+  updateVehicle: (vehicleId: string, input: VehicleDetailsInput) => Promise<Vehicle>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
   addFillUp: (input: AddFillUpInput) => Promise<FillUp>;
   deleteFillUp: (fillUpId: string) => Promise<void>;
@@ -274,6 +298,7 @@ const defaultStorageAdapter: OctaneStorageAdapter = {
   upsertVehicle,
   loadAllFillUps,
   upsertFillUp,
+  upsertVehicleWithFillUps,
   getMetaValue,
   setMetaValue,
   eraseAll,
@@ -624,6 +649,59 @@ export function OctaneStoreProvider({
       setActiveVehicleId(vehicle.id);
       await storage.setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicle.id);
       return vehicle;
+    },
+    [storage]
+  );
+
+  const updateVehicle = useCallback(
+    async (vehicleId: string, input: VehicleDetailsInput) => {
+      const target = vehiclesRef.current.find((v) => v.id === vehicleId && !v.deletedAt);
+      if (!target) throw new Error("This Vehicle is no longer in your Garage.");
+
+      const details = {
+        name: input.name.trim(),
+        makeModel: input.makeModel?.trim() || undefined,
+        year: input.year,
+        distanceUnit: input.distanceUnit,
+        volumeUnit: input.volumeUnit,
+        currency: input.currency,
+        defaultFuelVariant: input.defaultFuelVariant,
+        accentColor: input.accentColor,
+      };
+      const unchanged = (Object.keys(details) as (keyof typeof details)[]).every(
+        (key) => (details[key] ?? null) === (target[key] ?? null)
+      );
+      if (unchanged) return target;
+
+      const now = new Date().toISOString();
+      const unitsChanged = unitsDiffer(details, target);
+      const updated: Vehicle = {
+        ...target,
+        ...details,
+        tankCapacity:
+          typeof target.tankCapacity === "number"
+            ? convertVolume(target.tankCapacity, target.volumeUnit, details.volumeUnit)
+            : target.tankCapacity,
+        updatedAt: now,
+        localChangedAt: now,
+      };
+      const convertedFillUps: FillUp[] = unitsChanged
+        ? fillUpsRef.current
+            .filter((f) => f.vehicleId === vehicleId && !f.deletedAt)
+            .map((f) => ({
+              ...convertFillUpUnits(f, target, details),
+              updatedAt: now,
+              localChangedAt: now,
+            }))
+        : [];
+
+      await storage.upsertVehicleWithFillUps(updated, convertedFillUps);
+      setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
+      if (convertedFillUps.length > 0) {
+        const byId = new Map(convertedFillUps.map((f) => [f.id, f]));
+        setFillUps((prev) => prev.map((f) => byId.get(f.id) ?? f));
+      }
+      return updated;
     },
     [storage]
   );
@@ -1131,6 +1209,7 @@ export function OctaneStoreProvider({
       answerLocationPrimer,
       selectVehicle,
       addVehicle,
+      updateVehicle,
       deleteVehicle,
       addFillUp,
       deleteFillUp,
@@ -1166,6 +1245,7 @@ export function OctaneStoreProvider({
       answerLocationPrimer,
       selectVehicle,
       addVehicle,
+      updateVehicle,
       deleteVehicle,
       addFillUp,
       deleteFillUp,

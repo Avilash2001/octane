@@ -101,6 +101,16 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="edit-vehicle"
+                options={{
+                  title: "Edit Vehicle",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.85, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
                 name="benchmark-selector"
                 options={{
                   title: "Benchmark Selector",
