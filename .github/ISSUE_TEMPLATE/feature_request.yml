@@ -1,0 +1,65 @@
+name: 💡 Feature idea
+description: Suggest something that would make Octane more useful for you.
+title: "[Idea]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Ideas are welcome! Tell us the problem first; the best solution often comes from understanding it well.
+        **This issue is public**, so keep personal details out of it.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+      description: What were you trying to do, and what got in the way?
+      placeholder: "I fill up at the same 2 stations and want to compare which one gives better mileage."
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like Octane to do?
+      placeholder: "Let me tag each Fill-Up with a station and show average economy per station in Insights."
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of the app does it touch?
+      options:
+        - Logging Fill-Ups
+        - Overview
+        - Insights / charts
+        - Garage / Vehicles
+        - Fuel prices / location
+        - Cloud sync / backup
+        - Something new
+    validations:
+      required: true
+
+  - type: dropdown
+    id: importance
+    attributes:
+      label: How important is this to you?
+      options:
+        - Nice to have
+        - Would use it often
+        - I'd stop using the app without it
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you handle this today?
+      description: Another app, a spreadsheet, a notebook, or not at all?
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Sketches, screenshots from other apps, or links.

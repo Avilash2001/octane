@@ -6,7 +6,8 @@ Persistent project memory for continuing work in Claude Code or any future agent
 
 ## 1. Repository & GitHub Pages
 - **GitHub Repo:** `https://github.com/Avilash2001/octane` (public, default branch `main`)
-- **Active Feature Branch (as of 2026-12-13):** `feat/obsidian-neopop-redesign` (has uncommitted UI redesign work in `apps/mobile/`).
+- **Redesign status (as of 2026-12-13):** the CRED-inspired Obsidian & NeoPOP redesign (spec #1, tickets #2–#6, all closed) is merged and pushed to `main`, followed by a visual audit pass and new brand assets. `feat/obsidian-neopop-redesign` is fully merged and no longer needed.
+- **Issue forms:** `.github/ISSUE_TEMPLATE/` holds bug report, feature idea and tester feedback forms; new issues get the `needs-triage` label.
 - **GitHub Pages:** Enabled on `main` → `/docs` (`https_enforced: true`).
   - **Privacy Policy URL:** `https://avilash2001.github.io/octane/` (`docs/index.html`, `docs/privacy-policy.md`)
   - **Account & Data Deletion URL:** `https://avilash2001.github.io/octane/delete-account.html` (`docs/delete-account.html`)
@@ -40,11 +41,17 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - `submit.internal` / `submit.production`: Android Play Store tracks
 - **EAS Environment Variables:** `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` are set on `@avixion/octane` for both `preview` and `production` environments.
 - **EAS Build Exclusions:** `apps/mobile/.easignore` excludes `.env`, `.env.*`, keystores, and service-account JSONs.
-- **Workaround in `pnpm-workspace.yaml`:** `minimumReleaseAgeExclude: ["node-releases"]` prevents `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` during EAS `pnpm install --frozen-lockfile`.
+- **Workarounds in `pnpm-workspace.yaml`:**
+  - `minimumReleaseAgeExclude: ["node-releases"]` prevents `ERR_PNPM_MINIMUM_RELEASE_AGE_VIOLATION` during EAS `pnpm install --frozen-lockfile`.
+  - `overrides` (`react-dom: 19.3.0`) lives here, not in the root `package.json` `"pnpm"` field, which EAS's pnpm no longer reads (it failed with `ERR_PNPM_LOCKFILE_CONFIG_MISMATCH`). The root `package.json` pins `packageManager: pnpm@10.23.0`.
 - **Android Signing:** Cloud-managed Android keystore generated on Expo (`Build Credentials zTppZ4PPyZ`).
-- **Completed Builds (from `main` commit `da7494c`):**
-  - Preview `.apk` (`versionCode: 1`): `ced9501e-4f1a-423a-a407-56cc83cfb1fd` → saved locally in `builds/octane-preview.apk` (gitignored)
-  - Production `.aab` (`versionCode: 3`): `5faffd5a-fa44-461c-97df-c886f495a718` → saved locally in `builds/octane-production.aab` (gitignored)
+- **Completed Builds:**
+  - Preview `.apk` (`versionCode: 1`, from `da7494c`): `ced9501e-4f1a-423a-a407-56cc83cfb1fd` → `builds/octane-preview.apk` (gitignored)
+  - Production `.aab` 0.1.0 (`versionCode: 3`, from `da7494c`): `5faffd5a-fa44-461c-97df-c886f495a718` → `builds/octane-production.aab` (gitignored)
+  - Production `.aab` 0.2.0 (`versionCode: 4`): failed in Install dependencies (the pnpm overrides mismatch above).
+  - Production `.aab` 0.2.0 (`versionCode: 5`, from `00c781a`): build `3ab6a86a`, the redesign with new brand assets.
+  - Production `.aab` 0.2.1 (`versionCode: 6`, from `e7c93e8`): redesign plus coarse-only location. `ACCESS_FINE_LOCATION` is listed in `android.blockedPermissions` because the expo-location plugin adds it otherwise.
+- **Manual upload:** no Play service-account key is configured, so `.aab` files are downloaded from EAS and uploaded in Play Console by hand.
 
 ---
 
@@ -52,17 +59,22 @@ Persistent project memory for continuing work in Claude Code or any future agent
 - **Play Console IDs:** Developer `6608665895264393942` / App `4974908111655915914`
 - **Listing Copy & Assets:**
   - Copy-paste sheet: `docs/play-store-listing.md`
-  - 512×512 Store Icon: `docs/store-assets/play-icon-512.png`
+  - 512×512 Store Icon: `docs/store-assets/play-icon-512.png` (champagne mark, matches the app icon in `apps/mobile/assets/`)
   - 1024×500 Feature Graphic: `docs/store-assets/feature-graphic.png`
+  - Phone screenshots (1080×1920, display order): `docs/store-assets/screenshots/01-overview.png` … `06-sync-profile.png`
 - **Completed Console Steps (as of 2026-12-02):**
   - App created (`Octane: Fuel & Mileage Tracker`, `com.octane.fueltracker`)
   - Privacy Policy URL, Sign-in details (demo account), Ads (`No`), Advertising ID (`No`), Content Rating, Target Audience, Data Safety (`Approximate location`, `Email address`, `User IDs`, delete-account URL), Store Settings (`Auto & vehicles`, tags, contact email), and Default Store Listing completed.
   - Closed Testing (`Closed testing - Alpha`): Release `3 (0.1.0)` uploaded & sent for review; Google Group **Octane India Testers** created and linked on the **Testers** tab.
+- **Status as of 2026-12-13:**
+  - **Closed testing - Alpha:** release `6 (0.2.1)` and the new listing graphics (icon, feature graphic, six screenshots; old screenshots removed) are **in Google review** (typically up to 7 days). It replaces `5 (0.2.0)`, which went into the same review. Until approval, testers get `3 (0.1.0)`.
+  - **Track countries:** India only (deliberate). The bundle needs Android 7.0+ (API 24).
+  - **Location permissions declaration:** cleared. 0.2.1 requests only approximate (coarse) location, and App content shows "You're all caught up".
+  - **Testers:** the Google Group has 4 members. The Play dashboard's opted-in count lags (it showed 1 while 3+ people could install). Joining the group is not enough: each tester must also accept the opt-in link at `https://play.google.com/apps/testing/com.octane.fueltracker` with the same Google account as their Play Store.
 - **Remaining Steps to Publish to Production:**
-  1. Ensure **Octane India Testers** Google Group allows **Anyone on the web** to join, confirm any pending testers accepted, and confirm the **Testers** tab + feedback contact are saved in Play Console.
-  2. Share the Google Group link + Play Store closed-testing opt-in link so **12+ real Android users stay opted in for 14 consecutive days**.
-  3. After finishing and merging UI/feature changes from `feat/obsidian-neopop-redesign` to `main`, build a fresh `.aab` with `pnpm mobile:aab` and upload it (or configure a Google Play service-account key via `npx --yes eas-cli@latest credentials -p android` and run `pnpm mobile:submit:internal`).
-  4. Once the 14-day closed test finishes, click **Apply for production** in Play Console.
+  1. Recruit **18–20 testers** (to stay above 12 after dropouts) who stay opted in for **14 consecutive days**. A tester who leaves and rejoins restarts their own 14 days. India-based channels work best because the track is India only: friends via WhatsApp, r/developersIndia, and the monthly threads in r/CarsIndia and r/IndianBikes.
+  2. Collect tester feedback (GitHub issue forms) and ship at least one fix build during the test. Google's production application asks how testers were recruited, what feedback came in and what changed.
+  3. Once 12+ testers have been opted in for 14 days, click **Apply for production** in Play Console, then create and roll out a production release.
 
 ---
 
@@ -70,6 +82,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
 - **India-First Localization:** Fuel grades (`petrol_normal`, `petrol_xp95`, `petrol_xp100`, `diesel_normal`, `diesel_premium`, `cng`, `e20`), `INR` (`₹`, `en-IN`), metric `km`/`L` defaults, and 14 Indian city fuel rates in `packages/core/src/fuel-prices.ts`.
 - **Storage Split:** `apps/mobile/src/services/storage.ts` uses `expo-sqlite` on iOS/Android, while `storage.web.ts` uses `localStorage` so Metro web bundling avoids `wa-sqlite.wasm`.
 - **Commands:**
-  - `pnpm test` — unit tests in `@octane/core` and `@octane/sync` (plus any mobile tests added on feature branches)
+  - `pnpm test` — unit tests in `@octane/core` and `@octane/sync`, plus `@octane/mobile` view-model tests (`node --test`) and screen tests (`jest-expo`)
+  - `pnpm --filter @octane/mobile lint` — mobile ESLint
   - `pnpm typecheck` — workspace TypeScript checks
   - `pnpm mobile:apk` / `pnpm mobile:aab` — EAS Android builds

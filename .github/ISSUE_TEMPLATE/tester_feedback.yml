@@ -1,0 +1,104 @@
+name: 🧪 Tester feedback
+description: For closed-test testers. Share your overall experience after using Octane for a few days.
+title: "[Feedback]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing Octane! This takes about 3 minutes and helps get the app onto the Play Store.
+        Found a specific bug? Please also file a **Bug report** for it.
+        **This issue is public**, so keep personal details out of it.
+
+  - type: dropdown
+    id: days
+    attributes:
+      label: How long have you used Octane?
+      options:
+        - 1–2 days
+        - 3–7 days
+        - 1–2 weeks
+        - More than 2 weeks
+    validations:
+      required: true
+
+  - type: dropdown
+    id: vehicle
+    attributes:
+      label: What do you track?
+      multiple: true
+      options:
+        - Car
+        - Motorbike / scooter
+        - More than one vehicle
+        - Only tried the Sample Garage
+    validations:
+      required: true
+
+  - type: dropdown
+    id: rating
+    attributes:
+      label: Overall, how would you rate it?
+      options:
+        - ⭐⭐⭐⭐⭐ Love it
+        - ⭐⭐⭐⭐ Good
+        - ⭐⭐⭐ OK
+        - ⭐⭐ Needs work
+        - ⭐ Not useful for me
+    validations:
+      required: true
+
+  - type: dropdown
+    id: logging
+    attributes:
+      label: How easy is it to log a Fill-Up at the pump?
+      options:
+        - Very easy
+        - Easy enough
+        - A bit fiddly
+        - Hard
+    validations:
+      required: true
+
+  - type: dropdown
+    id: look
+    attributes:
+      label: How does the app look and feel?
+      options:
+        - Premium, polished
+        - Good
+        - OK
+        - Rough in places
+    validations:
+      required: true
+
+  - type: textarea
+    id: liked
+    attributes:
+      label: What did you like most?
+    validations:
+      required: true
+
+  - type: textarea
+    id: confusing
+    attributes:
+      label: What was confusing, annoying, or missing?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: keep
+    attributes:
+      label: Would you keep using it after the test?
+      options:
+        - "Yes"
+        - Maybe
+        - "No"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Phone model and Android version (optional)
+      placeholder: "Pixel 7a, Android 15"

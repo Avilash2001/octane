@@ -1,0 +1,134 @@
+name: 🐞 Bug report
+description: Something broke, looks wrong, or doesn't do what you expected.
+title: "[Bug]: "
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing Octane! Clear details help us fix things fast.
+        **This issue is public.** Don't include your email, phone number, exact location, or anything private in text or screenshots.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the problem in a sentence or two.
+      placeholder: "The Seal Fill-Up button is hidden behind the keyboard, so I can't save."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact taps that lead to the problem.
+      placeholder: |
+        1. Open Overview
+        2. Tap "+ Log"
+        3. Tap the Odometer field
+        4. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: screen
+    attributes:
+      label: Which screen?
+      options:
+        - Club Welcome (first launch / empty garage)
+        - Overview
+        - Log Fill-Up
+        - Fill-Up confirmation (verdict)
+        - Insights
+        - Benchmark Selector (city / location)
+        - Garage
+        - Add Vehicle
+        - Sync Profile (account / cloud sync)
+        - Floating dock / navigation
+        - Other / not sure
+    validations:
+      required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - Crash or freeze
+        - Wrong number or calculation
+        - Layout / visual glitch (overlap, cut-off text, misaligned)
+        - Data missing or not saved
+        - Sync problem
+        - Location / fuel price problem
+        - Slow or laggy
+        - Something else
+    validations:
+      required: true
+
+  - type: dropdown
+    id: frequency
+    attributes:
+      label: How often does it happen?
+      options:
+        - Every time
+        - Sometimes
+        - Happened once
+    validations:
+      required: true
+
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: Play Store → Octane → About this app → Version.
+      placeholder: "0.2.1"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: Phone model
+      placeholder: "Samsung Galaxy M34"
+    validations:
+      required: true
+
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version
+      description: Settings → About phone → Android version.
+      placeholder: "14"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: sync
+    attributes:
+      label: Are you signed in to cloud sync?
+      options:
+        - "No, local only"
+        - "Yes, signed in"
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or screen recording
+      description: Drag and drop images or a short video here. Crop out anything private.
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: Vehicle type, fuel type, number of Fill-Ups, or anything that might help.
