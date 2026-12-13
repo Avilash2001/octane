@@ -10,6 +10,8 @@ export interface StatStripCell {
   caption?: string;
   color: string;
   accessibilityLabel: string;
+  /** Relative column width (default 1), for a cell with a longer label. */
+  weight?: number;
 }
 
 /** "₹102.44/L" → ["₹102.44", "/L"], so the unit can sit smaller beside the figure. */
@@ -21,6 +23,7 @@ export function splitUnitSuffix(value: string): [string, string | null] {
 /** Steps the figure down for long values so three columns never truncate. */
 export function statValueSize(figure: string): number {
   if (figure.length > 9) return 14;
+  if (figure.length > 8) return 15;
   if (figure.length > 7) return 16;
   return 18;
 }
@@ -62,7 +65,7 @@ export function StatStrip({
               testID={`${cellTestIDPrefix}-${cell.key}`}
               accessible
               accessibilityLabel={cell.accessibilityLabel}
-              style={{ flex: 1, minWidth: 0, gap: 5 }}
+              style={{ flex: cell.weight ?? 1, minWidth: 0, gap: 5 }}
             >
               <View style={{ flexDirection: "row", alignItems: "baseline" }}>
                 <Text

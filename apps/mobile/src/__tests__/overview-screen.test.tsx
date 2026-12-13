@@ -297,7 +297,11 @@ describe("Overview — Vault Deck", () => {
     it("labels the strip with glossary terms", async () => {
       await renderPopulated();
       expect(screen.getByText("Total Spent")).toBeTruthy();
-      expect(screen.getByText("Local Benchmark Price")).toBeTruthy();
+      // Shown shortened to fit one line; the full glossary term stays in the label.
+      expect(screen.getByText("Local Benchmark")).toBeTruthy();
+      expect(
+        screen.getByTestId("telemetry-localBenchmarkPrice").props.accessibilityLabel
+      ).toMatch(/^Local Benchmark Price: /);
       expect(screen.getByText("Cost / km")).toBeTruthy();
     });
 

@@ -236,9 +236,7 @@ export default function AddFillUpScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="interactive"
         contentContainerStyle={{
-          flexGrow: 1,
-          justifyContent: "flex-end",
-          paddingTop: 16,
+          paddingTop: 20,
           paddingBottom: 16,
           gap: 18,
         }}

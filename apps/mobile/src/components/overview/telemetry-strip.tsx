@@ -26,13 +26,20 @@ export function TelemetryStrip({
       <StatStrip
         testID="telemetry-strip"
         cellTestIDPrefix="telemetry"
-        cells={cells.map((cell) => ({
-          key: cell.key,
-          label: cell.label,
-          value: cell.value,
-          color: toneColor[cell.tone],
-          accessibilityLabel: `${cell.label}: ${cell.value}`,
-        }))}
+        cells={cells.map((cell) => {
+          const isBenchmark = cell.key === "localBenchmarkPrice";
+          return {
+            key: cell.key,
+            // The per-unit suffix on the figure already reads as a price, so the
+            // strip shows "Local Benchmark" on one line; screen readers keep
+            // the full glossary term.
+            label: isBenchmark ? "Local Benchmark" : cell.label,
+            value: cell.value,
+            color: toneColor[cell.tone],
+            accessibilityLabel: `${cell.label}: ${cell.value}`,
+            weight: isBenchmark ? 1.3 : 0.85,
+          };
+        })}
       />
     </View>
   );
