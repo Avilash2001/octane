@@ -8,12 +8,16 @@ import { useOctaneStore } from "@/state/octane-store";
 import { obsidian } from "@/theme";
 import { countFillUps, pluralize } from "@/view-models/overview-view-model";
 
-const ERASED_FOR_GOOD =
-  "Every Vehicle and Fill-Up on this phone is removed for good, the Sample Garage included. Your Benchmark City stays.";
+const ERASED_FROM_THIS_PHONE =
+  "Every Vehicle and Fill-Up on this phone is removed for good, the Sample Garage included. Your Benchmark City stays. This can't be undone.";
+
+const ERASED_EVERYWHERE =
+  "Every Vehicle and Fill-Up is removed for good from this phone and the cloud, the Sample Garage included, and from your other phones when they next sync. You stay signed in, and your Benchmark City stays. This can't be undone.";
 
 /**
  * Erase Data, in the Settings danger zone: confirms with the counts, erases
- * every Vehicle and Fill-Up on this phone, then lands on Club Welcome.
+ * every Vehicle and Fill-Up (signed in: from the cloud first), then lands on
+ * Club Welcome.
  */
 export function EraseDataRow() {
   const { vehicles, allVehicleAnalytics, syncState, eraseData } = useOctaneStore();
@@ -23,6 +27,9 @@ export function EraseDataRow() {
   // Counted the way the Garage counts them, so the numbers match what the user sees.
   const fillUpCount = countFillUps(vehicles, allVehicleAnalytics);
   const hasData = vehicles.length > 0 || fillUpCount > 0;
+  const scope = isSignedIn
+    ? "every Vehicle and Fill-Up from this phone and the cloud"
+    : "every Vehicle and Fill-Up from this phone";
 
   const erase = async () => {
     setIsErasing(true);
@@ -43,10 +50,7 @@ export function EraseDataRow() {
     if (isErasing) return;
     confirmDestructive({
       title: `Erase ${pluralize(vehicles.length, "Vehicle")} and ${pluralize(fillUpCount, "Fill-Up")}?`,
-      // Erasing the cloud copy too is a later ticket; until then, say so.
-      message: isSignedIn
-        ? `${ERASED_FOR_GOOD} You stay signed in, but your cloud copy isn't erased: Sync Now brings it back. This can't be undone.`
-        : `${ERASED_FOR_GOOD} This can't be undone.`,
+      message: isSignedIn ? ERASED_EVERYWHERE : ERASED_FROM_THIS_PHONE,
       actionLabel: "Erase",
       onConfirm: () => void erase(),
     });
@@ -58,11 +62,13 @@ export function EraseDataRow() {
       tone="danger"
       label="Erase Data"
       detail={
-        hasData
-          ? "Remove every Vehicle and Fill-Up from this phone"
-          : "Nothing on this phone to erase"
+        isErasing
+          ? "Erasing…"
+          : hasData
+            ? `Remove ${scope}`
+            : "Nothing on this phone to erase"
       }
-      accessibilityLabel="Erase Data: remove every Vehicle and Fill-Up from this phone"
+      accessibilityLabel={`Erase Data: remove ${scope}`}
       leading={
         <Trash2
           size={16}
