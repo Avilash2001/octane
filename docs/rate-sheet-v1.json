@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "checkedAt": "2026-12-18T19:24:34.566Z",
-  "lastPostingDate": "2026-12-18",
+  "lastPostingDate": "2026-12-01",
   "source": "PPAC (Petroleum Planning & Analysis Cell, Ministry of Petroleum and Natural Gas, Government of India)",
   "cities": [
     {
       "city": "Delhi",
       "state": "Delhi",
       "petrol": {
-        "value": 102.12,
+        "value": 101.12,
         "kind": "published",
         "setOn": "2026-12-11"
       },
