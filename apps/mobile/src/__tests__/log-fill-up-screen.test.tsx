@@ -260,6 +260,23 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(router.back).toHaveBeenCalledTimes(1);
     });
 
+    it("stores the Rate Sheet benchmark in India, not the average of recent Fill-Ups", async () => {
+      // ₹100/L two days ago: the own-Fill-Up average would set ₹100, not Bengaluru's ₹111.68.
+      const recent: FillUp = {
+        ...PREVIOUS,
+        loggedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),
+      };
+      const storage = await renderLogFillUp({ vehicles: [CRETA], fillUps: [recent] });
+      await fillValidInputs();
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.localBenchmarkPrice).toBe(111.68);
+    });
+
     it("backfills a receipt from an earlier day", async () => {
       const storage = await renderLogFillUp();
       await fillValidInputs();

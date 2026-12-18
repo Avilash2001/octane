@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BUNDLED_RATE_SHEET,
   computeVehicleAnalytics,
   type FillUp,
   type LocalFuelPriceQuote,
@@ -67,8 +68,8 @@ function quote(partial: Partial<LocalFuelPriceQuote> = {}): LocalFuelPriceQuote 
     currency: "INR",
     regionLabel: "Bengaluru, IN",
     countryCode: "IN",
-    source: "regional-index",
-    confidence: "estimated",
+    source: "rate-sheet",
+    rateKind: "manual",
     updatedAt: "2026-02-08T10:00:00.000Z",
     ...partial,
   };
@@ -199,21 +200,21 @@ describe("buildBenchmarkQuoteRows", () => {
 
 describe("buildBenchmarkCityOptions", () => {
   it("marks the city named by the region label", () => {
-    const active = buildBenchmarkCityOptions("Pune, IN").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Pune, IN").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Pune"]);
   });
 
   it("marks the state's benchmark city when only the state matches", () => {
-    const active = buildBenchmarkCityOptions("Nagpur, Maharashtra").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Nagpur, Maharashtra").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Mumbai"]);
   });
 
   it("marks nothing outside the Indian city list", () => {
-    assert.deepEqual(buildBenchmarkCityOptions("Singapore").filter((c) => c.isActive), []);
+    assert.deepEqual(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Singapore").filter((c) => c.isActive), []);
   });
 
   it("understands legacy city names", () => {
-    assert.ok(buildBenchmarkCityOptions("Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
-    assert.ok(buildBenchmarkCityOptions("Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
   });
 });

@@ -5,16 +5,16 @@
  */
 import {
   FUEL_VARIANTS,
-  INDIAN_CITY_FUEL_RATES,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
-  matchIndianCityRate,
+  matchBenchmarkCity,
   type FuelVariantId,
   type IntervalMetric,
   type LocalFuelPriceQuote,
   type MonthlySpendPoint,
+  type RateSheet,
   type Vehicle,
   type VehicleAnalytics,
   type VolumeUnit,
@@ -257,7 +257,7 @@ export function buildPumpVsBenchmark(
 
 const SOURCE_LABELS: Record<LocalFuelPriceQuote["source"], string> = {
   "community-cache": "Local Fill-Ups",
-  "live-api": "Live market feed",
+  "rate-sheet": "Regional estimate",
   "regional-index": "Regional estimate",
 };
 
@@ -291,14 +291,15 @@ export function buildBenchmarkQuoteRows(
 }
 
 /**
- * Indian city benchmarks, marking the one whose pump rates core uses to price
- * the current region label.
+ * The Rate Sheet's Benchmark Cities, marking the one whose prices core uses to
+ * price the current region label.
  */
 export function buildBenchmarkCityOptions(
+  rateSheet: RateSheet,
   regionLabel: string
 ): BenchmarkCityOptionModel[] {
-  const active = matchIndianCityRate(regionLabel)?.city ?? null;
-  return INDIAN_CITY_FUEL_RATES.map((c) => ({
+  const active = matchBenchmarkCity(rateSheet, regionLabel)?.city ?? null;
+  return rateSheet.cities.map((c) => ({
     city: c.city,
     state: c.state,
     isActive: c.city === active,

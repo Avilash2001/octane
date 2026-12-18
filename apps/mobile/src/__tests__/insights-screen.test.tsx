@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
+  BUNDLED_RATE_SHEET,
   formatCurrency,
   resolveLocalFuelPriceQuote,
   type FillUp,
@@ -127,6 +128,7 @@ beforeEach(() => {
 function petrolBenchmark(regionLabel: string): RegExp {
   const { pricePerLiter } = resolveLocalFuelPriceQuote({
     variant: "petrol_normal",
+    rateSheet: BUNDLED_RATE_SHEET,
     countryCode: "IN",
     regionLabel,
     volumeUnit: "L",

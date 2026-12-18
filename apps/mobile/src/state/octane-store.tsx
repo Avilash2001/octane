@@ -4,12 +4,14 @@ import {
   computeVehicleAnalytics,
   convertFillUpUnits,
   convertVolume,
-  matchIndianCityRate,
+  BUNDLED_RATE_SHEET,
+  matchBenchmarkCity,
   unitsDiffer,
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
   type LocalFuelPriceQuote,
+  type RateSheet,
   type Vehicle,
   type VehicleAnalytics,
 } from "@octane/core";
@@ -34,7 +36,7 @@ import React, {
 } from "react";
 import {
   deviceLocationPort,
-  fetchQuotesForAllVariants,
+  quoteAllVariants,
 } from "@/services/location-fuel";
 import {
   indiaAverageLocation,
@@ -155,6 +157,8 @@ interface OctaneContextValue {
   fleetAnalytics: FleetAnalytics;
   location: DetectedLocation;
   localQuotes: Partial<Record<FuelVariantId, LocalFuelPriceQuote>>;
+  /** The Rate Sheet Indian benchmarks are priced from. */
+  rateSheet: RateSheet;
   isRefreshingPrices: boolean;
   syncState: SyncAccountState;
   /**
@@ -270,9 +274,9 @@ function erasedElsewhereNotice(erasePoint: string): string {
   return `Your data was erased from another device on ${date}.`;
 }
 
-/** A saved city name, if it is still one of the benchmark cities. */
-function knownBenchmarkCity(saved: string | null): string | null {
-  return matchIndianCityRate(saved)?.city ?? null;
+/** A saved city name, if it is still one of the Rate Sheet's Benchmark Cities. */
+function knownBenchmarkCity(sheet: RateSheet, saved: string | null): string | null {
+  return matchBenchmarkCity(sheet, saved)?.city ?? null;
 }
 
 function handPickedBenchmarkCity(
@@ -334,6 +338,13 @@ export function OctaneStoreProvider({
   const [localQuotes, setLocalQuotes] = useState<
     Partial<Record<FuelVariantId, LocalFuelPriceQuote>>
   >({});
+  // The Rate Sheet benchmarks are priced from: the Bundled Rate Sheet for now.
+  const [rateSheet] = useState<RateSheet>(BUNDLED_RATE_SHEET);
+  // Read by pricing callbacks, so a new sheet doesn't rebuild them.
+  const rateSheetRef = useRef(rateSheet);
+  useEffect(() => {
+    rateSheetRef.current = rateSheet;
+  }, [rateSheet]);
   const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
   const [isLocationPrimerPending, setIsLocationPrimerPending] = useState(false);
   // Set by any answer, so a hydration still in flight can't raise the primer after it.
@@ -421,11 +432,11 @@ export function OctaneStoreProvider({
         if (!isLatest()) return;
         setLocation(loc);
         const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
-        const quotes = await fetchQuotesForAllVariants({
+        const quotes = quoteAllVariants({
           location: loc,
+          rateSheet: rateSheetRef.current,
           volumeUnit: focusedVehicle?.volumeUnit ?? "L",
           currency: focusedVehicle?.currency ?? "INR",
-          selectedVariant: focusedVehicle?.defaultFuelVariant ?? "petrol_normal",
           fillUps: targetFillUps,
           volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
         });
@@ -460,7 +471,10 @@ export function OctaneStoreProvider({
 
       if (!mounted) return;
       if (benchmarkCityRef.current === undefined) {
-        benchmarkCityRef.current = knownBenchmarkCity(savedBenchmarkCity);
+        benchmarkCityRef.current = knownBenchmarkCity(
+          rateSheetRef.current,
+          savedBenchmarkCity
+        );
       }
       if (savedPrimerAnswer) primerAnsweredRef.current = true;
       setIsLocationPrimerPending(
@@ -576,7 +590,7 @@ export function OctaneStoreProvider({
 
   const setBenchmarkCity = useCallback(
     async (city: string) => {
-      const known = knownBenchmarkCity(city);
+      const known = knownBenchmarkCity(rateSheetRef.current, city);
       if (!known) return;
       benchmarkCityRef.current = known;
       await Promise.all([
@@ -1203,6 +1217,7 @@ export function OctaneStoreProvider({
       fleetAnalytics,
       location,
       localQuotes,
+      rateSheet,
       isRefreshingPrices,
       syncState,
       isLocationPrimerPending,
@@ -1239,6 +1254,7 @@ export function OctaneStoreProvider({
       fleetAnalytics,
       location,
       localQuotes,
+      rateSheet,
       isRefreshingPrices,
       syncState,
       isLocationPrimerPending,

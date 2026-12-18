@@ -1,0 +1,274 @@
+{
+  "schemaVersion": 1,
+  "checkedAt": "2026-12-11T00:00:00.000Z",
+  "lastPostingDate": "2026-12-10",
+  "source": "PPAC (Petroleum Planning & Analysis Cell, Ministry of Petroleum and Natural Gas, Government of India)",
+  "cities": [
+    {
+      "city": "Delhi",
+      "state": "Delhi",
+      "petrol": {
+        "value": 102.12,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 95.2,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 86.98,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Mumbai",
+      "state": "Maharashtra",
+      "petrol": {
+        "value": 111.21,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 97.83,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 91.5,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Bengaluru",
+      "state": "Karnataka",
+      "petrol": {
+        "value": 111.68,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 99.56,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 99,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Chennai",
+      "state": "Tamil Nadu",
+      "petrol": {
+        "value": 107.77,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 99.55,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 101.5,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Hyderabad",
+      "state": "Telangana",
+      "petrol": {
+        "value": 116.15,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 104.23,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 115,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Kolkata",
+      "state": "West Bengal",
+      "petrol": {
+        "value": 113.51,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 99.82,
+        "kind": "published",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 103,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Pune",
+      "state": "Maharashtra",
+      "petrol": {
+        "value": 111.9,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 98.55,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 99,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Ahmedabad",
+      "state": "Gujarat",
+      "petrol": {
+        "value": 102.15,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 98.27,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 100.77,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Jaipur",
+      "state": "Rajasthan",
+      "petrol": {
+        "value": 113.19,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 98.25,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 103.5,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Chandigarh",
+      "state": "Chandigarh",
+      "petrol": {
+        "value": 101.54,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 89.47,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 101,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Kochi",
+      "state": "Kerala",
+      "petrol": {
+        "value": 113.53,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 102.45,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 99,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Lucknow",
+      "state": "Uttar Pradesh",
+      "petrol": {
+        "value": 102.23,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 95.71,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 110,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Gurugram",
+      "state": "Haryana",
+      "petrol": {
+        "value": 102.97,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 95.64,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 94.01,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    },
+    {
+      "city": "Noida",
+      "state": "Uttar Pradesh",
+      "petrol": {
+        "value": 101.96,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "diesel": {
+        "value": 95.44,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      },
+      "cng": {
+        "value": 97.59,
+        "kind": "manual",
+        "setOn": "2026-12-11"
+      }
+    }
+  ]
+}

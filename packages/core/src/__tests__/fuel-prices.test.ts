@@ -1,66 +1,56 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FuelVariantId } from "../types.ts";
-import {
-  INDIAN_FUEL_RATES_AS_OF,
-  fetchLocationFuelPrice,
-  matchIndianCityRate,
-  resolveLocalFuelPriceQuote,
-} from "../fuel-prices.ts";
+import { resolveLocalFuelPriceQuote } from "../fuel-prices.ts";
+import { BUNDLED_RATE_SHEET, matchBenchmarkCity, type RateSheet } from "../rate-sheet.ts";
+
+const sheet = BUNDLED_RATE_SHEET;
+
+function quote(
+  variant: FuelVariantId,
+  regionLabel: string | null,
+  extra: Partial<Parameters<typeof resolveLocalFuelPriceQuote>[0]> = {}
+) {
+  return resolveLocalFuelPriceQuote({
+    variant,
+    rateSheet: sheet,
+    countryCode: "IN",
+    regionLabel,
+    volumeUnit: "L",
+    ...extra,
+  });
+}
 
 describe("Indian fuel price intelligence", () => {
   it("computes Indian city-level quotes for Petrol, XP95, Diesel, and CNG in INR", () => {
-    const delhiPetrol = resolveLocalFuelPriceQuote({
-      variant: "petrol_normal",
-      countryCode: "IN",
-      regionLabel: "New Delhi",
-      volumeUnit: "L",
-    });
+    const delhiPetrol = quote("petrol_normal", "New Delhi");
     assert.equal(delhiPetrol.currency, "INR");
     assert.equal(delhiPetrol.regionLabel, "Delhi, IN");
     assert.equal(delhiPetrol.pricePerDisplayUnit, 102.12);
 
-    const mumbaiDiesel = resolveLocalFuelPriceQuote({
-      variant: "diesel_normal",
-      countryCode: "IN",
-      regionLabel: "Mumbai, Maharashtra",
-      volumeUnit: "L",
-    });
-    assert.equal(mumbaiDiesel.currency, "INR");
+    const mumbaiDiesel = quote("diesel_normal", "Mumbai, Maharashtra");
     assert.equal(mumbaiDiesel.regionLabel, "Mumbai, IN");
     assert.equal(mumbaiDiesel.pricePerDisplayUnit, 97.83);
 
-    const blrXp95 = resolveLocalFuelPriceQuote({
-      variant: "petrol_xp95",
-      countryCode: "IN",
-      regionLabel: "Bangalore",
-      volumeUnit: "L",
-    });
+    const blrXp95 = quote("petrol_xp95", "Bangalore");
     assert.equal(blrXp95.regionLabel, "Bengaluru, IN");
-    assert.ok(
-      blrXp95.pricePerDisplayUnit >
-        matchIndianCityRate("Bengaluru")!.petrolPerLiter
-    );
+    assert.ok(blrXp95.pricePerDisplayUnit > matchBenchmarkCity(sheet, "Bengaluru")!.petrol.value);
   });
 
-  it("prefers community cache when local station data exists", async () => {
-    const quote = await fetchLocationFuelPrice({
-      variant: "petrol_xp95",
-      countryCode: "IN",
-      regionLabel: "Bengaluru, IN",
-      volumeUnit: "L",
-      communityAveragePerLiter: 109.5,
-    });
-    assert.equal(quote.source, "community-cache");
-    assert.equal(quote.confidence, "high");
-    assert.equal(quote.pricePerDisplayUnit, 109.5);
+  it("prices from the Rate Sheet it is given", () => {
+    const revised: RateSheet = {
+      ...sheet,
+      cities: sheet.cities.map((c) =>
+        c.city === "Delhi" ? { ...c, petrol: { ...c.petrol, value: 105.5 } } : c
+      ),
+    };
+    assert.equal(quote("petrol_normal", "Delhi, IN", { rateSheet: revised }).pricePerLiter, 105.5);
   });
 });
 
 describe("Indian benchmark city rates", () => {
   const metroRate = (regionLabel: string, variant: FuelVariantId) =>
-    resolveLocalFuelPriceQuote({ variant, countryCode: "IN", regionLabel, volumeUnit: "L" })
-      .pricePerLiter;
+    quote(variant, regionLabel).pricePerLiter;
 
   // IOC retail selling prices from PPAC's metro table, unchanged since the
   // May–June 2026 hikes (Delhi petrol was 94.77 before them).
@@ -80,70 +70,122 @@ describe("Indian benchmark city rates", () => {
     );
   });
 
-  it("dates estimated quotes to when the rates were checked, not to now", () => {
-    assert.match(INDIAN_FUEL_RATES_AS_OF, /^\d{4}-\d{2}-\d{2}$/);
-    const quote = resolveLocalFuelPriceQuote({
-      variant: "petrol_normal",
-      countryCode: "IN",
-      regionLabel: "Delhi, IN",
-      volumeUnit: "L",
-      now: new Date("2027-03-01T00:00:00Z"),
-    });
-    assert.equal(quote.source, "regional-index");
-    assert.equal(quote.updatedAt.slice(0, 10), INDIAN_FUEL_RATES_AS_OF);
-
-    const live = resolveLocalFuelPriceQuote({
-      variant: "petrol_normal",
-      countryCode: "IN",
-      regionLabel: "Delhi, IN",
-      volumeUnit: "L",
-      livePricePerLiter: 104,
-      now: new Date("2027-03-01T00:00:00Z"),
-    });
-    assert.equal(live.updatedAt, "2027-03-01T00:00:00.000Z");
-  });
-
-  it("treats a non-positive live price as no live price", () => {
-    const quote = resolveLocalFuelPriceQuote({
-      variant: "petrol_normal",
-      countryCode: "IN",
-      regionLabel: "Delhi, IN",
-      volumeUnit: "L",
-      livePricePerLiter: -1,
-    });
-    assert.equal(quote.pricePerLiter, 102.12);
-    assert.equal(quote.source, "regional-index");
-    assert.equal(quote.confidence, "estimated");
+  it("dates Rate Sheet quotes to when the rate was set, not to now", () => {
+    const delhi = quote("petrol_normal", "Delhi, IN", { now: new Date("2027-03-01T00:00:00Z") });
+    assert.equal(delhi.source, "rate-sheet");
+    assert.equal(delhi.updatedAt, "2026-12-11T00:00:00.000Z");
   });
 
   it("prices India (Avg) as the mean of the benchmark cities", () => {
-    const avg = (variant: FuelVariantId) =>
-      resolveLocalFuelPriceQuote({
-        variant,
-        countryCode: "IN",
-        regionLabel: "India (Avg)",
-        volumeUnit: "L",
-      });
+    const avg = (variant: FuelVariantId) => quote(variant, "India (Avg)");
     assert.equal(avg("petrol_normal").regionLabel, "India (Avg)");
+    assert.equal(avg("petrol_normal").rateKind, "estimated");
     assert.deepEqual(
       (["petrol_normal", "diesel_normal", "cng"] as const).map((v) => avg(v).pricePerLiter),
       [107.99, 97.86, 100.13]
     );
   });
 
+  it("falls back to the state's first city, then to India (Avg)", () => {
+    assert.equal(quote("diesel_normal", "Nagpur, Maharashtra").pricePerLiter, 97.83);
+    assert.equal(quote("petrol_normal", "Shimla, IN").pricePerLiter, 107.99);
+    assert.equal(quote("petrol_normal", null).regionLabel, "India (Avg)");
+  });
 });
 
-describe("matchIndianCityRate", () => {
+describe("Quote rate kinds", () => {
+  it("reports the Rate Sheet kind for normal petrol, normal diesel and CNG", () => {
+    assert.equal(quote("petrol_normal", "Delhi, IN").rateKind, "published");
+    assert.equal(quote("diesel_normal", "Pune, IN").rateKind, "manual");
+    for (const city of sheet.cities) {
+      assert.equal(quote("cng", `${city.city}, IN`).rateKind, "manual", city.city);
+    }
+  });
+
+  it("reports a Derived Rate as derived", () => {
+    const derived: RateSheet = {
+      ...sheet,
+      cities: sheet.cities.map((c) =>
+        c.city === "Pune" ? { ...c, petrol: { ...c.petrol, kind: "derived", setOn: "2026-12-15" } } : c
+      ),
+    };
+    const pune = quote("petrol_normal", "Pune, IN", { rateSheet: derived });
+    assert.equal(pune.rateKind, "derived");
+    assert.equal(pune.updatedAt, "2026-12-15T00:00:00.000Z");
+  });
+
+  it("marks every multiplier grade Estimated, dated by its base rate", () => {
+    for (const variant of ["petrol_xp95", "petrol_xp100", "diesel_premium", "e20"] as const) {
+      const delhi = quote(variant, "Delhi, IN");
+      assert.equal(delhi.rateKind, "estimated", variant);
+      assert.equal(delhi.updatedAt, "2026-12-11T00:00:00.000Z", variant);
+    }
+  });
+
+  it("prices E20 at normal petrol in every Benchmark City", () => {
+    for (const city of sheet.cities) {
+      assert.equal(
+        quote("e20", `${city.city}, IN`).pricePerLiter,
+        quote("petrol_normal", `${city.city}, IN`).pricePerLiter,
+        city.city
+      );
+    }
+  });
+});
+
+describe("Own Fill-Up averages", () => {
+  it("never set the benchmark in India: the Rate Sheet wins", () => {
+    const delhi = quote("petrol_normal", "Delhi, IN", { communityAveragePerLiter: 99 });
+    assert.equal(delhi.pricePerLiter, 102.12);
+    assert.equal(delhi.source, "rate-sheet");
+  });
+
+  it("still beat the regional baseline outside India", () => {
+    const now = new Date("2027-03-01T00:00:00Z");
+    const uk = quote("petrol_normal", "London, GB", {
+      countryCode: "GB",
+      communityAveragePerLiter: 1.52,
+      now,
+    });
+    assert.equal(uk.pricePerLiter, 1.52);
+    assert.equal(uk.source, "community-cache");
+    assert.equal(uk.rateKind, "estimated");
+    assert.equal(uk.updatedAt, now.toISOString());
+  });
+});
+
+describe("Non-India baselines", () => {
+  it("are unchanged", () => {
+    const us = quote("petrol_normal", null, { countryCode: "US" });
+    assert.deepEqual([us.pricePerLiter, us.currency, us.regionLabel, us.source], [
+      0.89,
+      "USD",
+      "United States",
+      "regional-index",
+    ]);
+    assert.equal(quote("diesel_normal", null, { countryCode: "AE" }).pricePerLiter, 2.86);
+    assert.equal(quote("cng", null, { countryCode: "SG" }).pricePerLiter, 2);
+    assert.equal(quote("diesel_premium", null, { countryCode: "GB" }).pricePerLiter, 1.53);
+  });
+
+  it("ignores a non-positive own-Fill-Up average", () => {
+    const uk = quote("petrol_normal", null, { countryCode: "GB", communityAveragePerLiter: -1 });
+    assert.equal(uk.pricePerLiter, 1.41);
+    assert.equal(uk.source, "regional-index");
+  });
+});
+
+describe("matchBenchmarkCity", () => {
   it("prefers a named city over its state", () => {
-    assert.equal(matchIndianCityRate("Pune, Maharashtra")?.city, "Pune");
-    assert.equal(matchIndianCityRate("Noida, Uttar Pradesh")?.city, "Noida");
+    assert.equal(matchBenchmarkCity(sheet, "Pune, Maharashtra")?.city, "Pune");
+    assert.equal(matchBenchmarkCity(sheet, "Noida, Uttar Pradesh")?.city, "Noida");
   });
 
   it("falls back to the state's listed city, then to aliases or nothing", () => {
-    assert.equal(matchIndianCityRate("Nagpur, Maharashtra")?.city, "Mumbai");
-    assert.equal(matchIndianCityRate("Bangalore Urban")?.city, "Bengaluru");
-    assert.equal(matchIndianCityRate("Gurgaon")?.city, "Gurugram");
-    assert.equal(matchIndianCityRate("Singapore"), null);
-    assert.equal(matchIndianCityRate(null), null);
+    assert.equal(matchBenchmarkCity(sheet, "Nagpur, Maharashtra")?.city, "Mumbai");
+    assert.equal(matchBenchmarkCity(sheet, "Bangalore Urban")?.city, "Bengaluru");
+    assert.equal(matchBenchmarkCity(sheet, "Gurgaon")?.city, "Gurugram");
+    assert.equal(matchBenchmarkCity(sheet, "Singapore"), null);
+    assert.equal(matchBenchmarkCity(sheet, null), null);
   });
 });
