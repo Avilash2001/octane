@@ -130,7 +130,7 @@ jobs:
           if [ ! -s "$BODY_FILE" ]; then
             mkdir -p "$(dirname "$BODY_FILE")"
             printf '%s\n\n- **Run:** %s\n' \
-              "**The daily Rate Sheet workflow failed on $(date -u '+%Y-%m-%d %H:%M') UTC, outside the update itself** (setup, commit or push). The run's log says which step." \
+              "**A step of the daily Rate Sheet workflow failed on $(date -u '+%Y-%m-%d %H:%M') UTC, outside the PPAC update itself.** The run's log says which step, and whether the Rate Sheet was committed before it." \
               "$RUN_URL" > "$BODY_FILE"
           fi
           gh label create price-feed-broken --color B60205 --force \

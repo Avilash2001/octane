@@ -70,6 +70,11 @@ describe("pickPpacMetroPdfLink", () => {
     assertNoPick(page(REAL_LINK, `<a href="${undated}">`), /no DD\.MM\.YYYY date/);
   });
 
+  it("ignores data-href and data-src attributes", () => {
+    const decoy = PDF_18_DEC.replace("18.12.2026", "19.12.2026");
+    assertPicked(page(`<a data-href="${decoy}" href="${PDF_18_DEC}">`), PDF_18_DEC);
+  });
+
   it("ignores a metro PDF link on a host that isn't PPAC's", () => {
     assertNoPick(
       page(`<a href="https://example.com/PP_9_a_DailyPriceMSHSD_Metro_18.12.2026.pdf">`),

@@ -33,7 +33,7 @@ export type PdfLinkResult = { ok: true; url: string } | { ok: false; reason: str
 /** The metro PDF's file name: "<upload id>_PP_9_a_DailyPriceMSHSD_Metro_18.12.2026.pdf". */
 const METRO_PDF_NAME = /DailyPriceMSHSD_Metro[^/]*\.pdf$/i;
 const PDF_DATE = /_(\d{2})\.(\d{2})\.(\d{4})\.pdf$/i;
-const LINK_ATTRIBUTE = /\b(?:href|src)\s*=\s*(["'])(.*?)\1/gis;
+const LINK_ATTRIBUTE = /(?:^|\s)(?:href|src)\s*=\s*(["'])(.*?)\1/gis;
 
 function decodeEntities(value: string): string {
   return value

@@ -101,7 +101,8 @@ async function main(): Promise<number> {
   let pdfUrl: string | undefined;
 
   const fail = (reason: string) => {
-    console.error(`::error title=Rate Sheet not updated::${reason}`);
+    const escaped = reason.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+    console.error(`::error title=Rate Sheet not updated::${escaped}`);
     report("broken.md", brokenFeedReport({ reason, now, runUrl, listingUrl, pdfUrl }));
     output("result", "fail-closed");
     return 1;
