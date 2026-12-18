@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
   BUNDLED_RATE_SHEET,
   formatCurrency,
@@ -439,5 +439,133 @@ describe("Benchmark Selector sheet", () => {
 
     await waitFor(() => expect(screen.getByTestId("benchmark-gps-denied")).toBeTruthy());
     expect(screen.getByTestId("benchmark-region-label")).toHaveTextContent("India (Avg)");
+  });
+});
+
+/** Fakes only the clock, so the Rate Sheet's age is fixed while timers stay real. */
+function fakeToday(iso: string) {
+  jest.useFakeTimers({
+    now: new Date(iso),
+    doNotFake: [
+      "hrtime",
+      "nextTick",
+      "performance",
+      "queueMicrotask",
+      "requestAnimationFrame",
+      "cancelAnimationFrame",
+      "requestIdleCallback",
+      "cancelIdleCallback",
+      "setImmediate",
+      "clearImmediate",
+      "setInterval",
+      "clearInterval",
+      "setTimeout",
+      "clearTimeout",
+    ],
+  });
+}
+
+// The bundled Rate Sheet was checked on 11 Dec 2026 (00:00 UTC).
+const TWO_DAYS_AFTER_CHECK = "2026-12-13T09:00:00.000Z";
+const EIGHT_DAYS_AFTER_CHECK = "2026-12-19T09:00:00.000Z";
+
+const DELHI = { countryCode: "IN", regionLabel: "Delhi, IN" };
+
+function sourceOf(list: "benchmark-quotes" | "selector-quotes", variant: string) {
+  return screen.getByTestId(`${list}-${variant}-source`);
+}
+
+describe("Benchmark labels and the Prices checked line", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("labels each Insights row by where its price came from", async () => {
+    fakeToday(TWO_DAYS_AFTER_CHECK);
+    await renderWithStore(<InsightsScreen />, undefined, createFixedLocationPort({ location: DELHI }));
+    await waitFor(() =>
+      expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Delhi, IN"))
+    );
+
+    expect(sourceOf("benchmark-quotes", "petrol_normal")).toHaveTextContent("PPAC");
+    expect(sourceOf("benchmark-quotes", "diesel_normal")).toHaveTextContent("PPAC");
+    for (const variant of ["petrol_xp95", "petrol_xp100", "diesel_premium", "e20"]) {
+      expect(sourceOf("benchmark-quotes", variant)).toHaveTextContent("Estimated");
+    }
+    expect(sourceOf("benchmark-quotes", "cng")).toHaveTextContent("Checked by hand");
+    expect(screen.queryByText("Regional estimate")).toBeNull();
+    expect(screen.queryByText("Local Fill-Ups")).toBeNull();
+  });
+
+  it("labels the Benchmark Selector rows by each rate's kind", async () => {
+    fakeToday(TWO_DAYS_AFTER_CHECK);
+    await renderWithStore(
+      <BenchmarkSelectorScreen />,
+      undefined,
+      createFixedLocationPort({ location: { countryCode: "IN", regionLabel: "Pune, IN" } })
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Pune, IN"))
+    );
+
+    const pune = BUNDLED_RATE_SHEET.cities.find((c) => c.city === "Pune")!;
+    const kindLabel = { published: "PPAC", derived: "Estimated", manual: "Checked by hand" };
+    expect(sourceOf("selector-quotes", "petrol_normal")).toHaveTextContent(kindLabel[pune.petrol.kind]);
+    expect(sourceOf("selector-quotes", "cng")).toHaveTextContent("Checked by hand");
+    expect(sourceOf("selector-quotes", "e20")).toHaveTextContent("Estimated");
+
+    // Switching to Delhi relabels its petrol as PPAC.
+    await fireEvent.press(screen.getByTestId("benchmark-city-Delhi"));
+    await waitFor(() => expect(sourceOf("selector-quotes", "petrol_normal")).toHaveTextContent("PPAC"));
+  });
+
+  it("reads each label out with the row for screen readers", async () => {
+    fakeToday(TWO_DAYS_AFTER_CHECK);
+    await renderWithStore(<InsightsScreen />, undefined, createFixedLocationPort({ location: DELHI }));
+    await waitFor(() => expect(screen.getByTestId("benchmark-quotes-cng")).toBeTruthy());
+
+    expect(screen.getByTestId("benchmark-quotes-petrol_normal").props.accessibilityLabel).toMatch(
+      /^Petrol Local Benchmark Price ₹[\d,.]+\/L, published by PPAC$/
+    );
+    expect(screen.getByTestId("benchmark-quotes-e20").props.accessibilityLabel).toMatch(/, estimated$/);
+    expect(screen.getByTestId("benchmark-quotes-cng").props.accessibilityLabel).toMatch(/, checked by hand$/);
+  });
+
+  it("shows when the prices were checked and credits PPAC below the benchmark", async () => {
+    fakeToday(TWO_DAYS_AFTER_CHECK);
+    await renderInsights();
+
+    const line = screen.getByTestId("prices-checked");
+    expect(line).toHaveTextContent("Prices checked 11 Dec · Source: PPAC");
+    expect(line.props.accessibilityRole).toBe("text");
+    expect(line.props.accessibilityLabel).toMatch(/^Fuel prices checked 11 Dec\. Source: PPAC/);
+    expect(screen.queryAllByTestId("prices-checked-warning")).toHaveLength(0);
+  });
+
+  it("warns once the prices are more than a week old, and still prices the benchmark", async () => {
+    fakeToday(EIGHT_DAYS_AFTER_CHECK);
+    await renderInsights();
+
+    const line = screen.getByTestId("prices-checked");
+    expect(line).toHaveTextContent("Prices last checked 11 Dec, may be out of date · Source: PPAC");
+    expect(line.props.accessibilityRole).toBe("alert");
+    expect(line.props.accessibilityLabel).toMatch(/^Warning: fuel prices last checked 11 Dec, may be out of date/);
+    expect(screen.getAllByTestId("prices-checked-warning").length).toBeGreaterThan(0);
+    expect(screen.getByTestId("benchmark-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Bengaluru, IN"));
+  });
+
+  it("gives no PPAC credit outside India", async () => {
+    fakeToday(EIGHT_DAYS_AFTER_CHECK);
+    await renderWithStore(
+      <InsightsScreen />,
+      undefined,
+      createFixedLocationPort({ location: { countryCode: "US", regionLabel: "Austin, US" } })
+    );
+    await waitFor(() =>
+      expect(sourceOf("benchmark-quotes", "petrol_normal")).toHaveTextContent("Regional estimate")
+    );
+
+    expect(screen.queryByTestId("prices-checked")).toBeNull();
+    expect(screen.queryByText(/PPAC/)).toBeNull();
   });
 });

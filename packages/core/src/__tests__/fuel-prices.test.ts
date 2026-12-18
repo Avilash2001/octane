@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FuelVariantId } from "../types.ts";
-import { resolveLocalFuelPriceQuote } from "../fuel-prices.ts";
+import { pricesFromRateSheet, resolveLocalFuelPriceQuote } from "../fuel-prices.ts";
 import { BUNDLED_RATE_SHEET, matchBenchmarkCity, type RateSheet } from "../rate-sheet.ts";
 
 const sheet = BUNDLED_RATE_SHEET;
@@ -172,6 +172,33 @@ describe("Non-India baselines", () => {
     const uk = quote("petrol_normal", null, { countryCode: "GB", communityAveragePerLiter: -1 });
     assert.equal(uk.pricePerLiter, 1.41);
     assert.equal(uk.source, "regional-index");
+  });
+});
+
+describe("pricesFromRateSheet", () => {
+  it("is true for India, a missing country and any country without a baseline", () => {
+    assert.equal(pricesFromRateSheet("IN"), true);
+    assert.equal(pricesFromRateSheet("in"), true);
+    assert.equal(pricesFromRateSheet(null), true);
+    assert.equal(pricesFromRateSheet("NP"), true);
+  });
+
+  it("is false for the static baselines", () => {
+    for (const code of ["US", "AE", "SG", "GB", "gb"]) {
+      assert.equal(pricesFromRateSheet(code), false, code);
+    }
+  });
+
+  it("agrees with the quote's source", () => {
+    for (const code of ["IN", "NP", "US", "GB"]) {
+      const quote = resolveLocalFuelPriceQuote({
+        variant: "petrol_normal",
+        rateSheet: BUNDLED_RATE_SHEET,
+        countryCode: code,
+        volumeUnit: "L",
+      });
+      assert.equal(quote.source === "rate-sheet", pricesFromRateSheet(code), code);
+    }
   });
 });
 
