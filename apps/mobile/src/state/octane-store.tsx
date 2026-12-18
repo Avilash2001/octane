@@ -462,6 +462,31 @@ export function OctaneStoreProvider({
     [locationPort]
   );
 
+  // The Benchmark City the current quotes were priced for; null until the
+  // first lookup lands. A new Rate Sheet re-quotes it without a new lookup.
+  const pricedLocationRef = useRef<DetectedLocation | null>(null);
+
+  /** Quotes every Fuel Variant for `loc` from the Rate Sheet in use. */
+  const quoteLocation = useCallback(
+    (
+      loc: DetectedLocation,
+      targetVehicles: Vehicle[],
+      targetFillUps: FillUp[],
+      focusedVehicle: Vehicle | null
+    ) => {
+      const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
+      return quoteAllVariants({
+        location: loc,
+        rateSheet: rateSheetRef.current,
+        volumeUnit: focusedVehicle?.volumeUnit ?? "L",
+        currency: focusedVehicle?.currency ?? "INR",
+        fillUps: targetFillUps,
+        volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
+      });
+    },
+    []
+  );
+
   const refreshPricesInternal = useCallback(
     async (
       interactivePrompt: boolean,
@@ -475,23 +500,14 @@ export function OctaneStoreProvider({
       try {
         const loc = await resolveBenchmarkCity(interactivePrompt);
         if (!isLatest()) return;
+        pricedLocationRef.current = loc;
         setLocation(loc);
-        const unitMap = new Map(targetVehicles.map((v) => [v.id, v.volumeUnit]));
-        const quotes = quoteAllVariants({
-          location: loc,
-          rateSheet: rateSheetRef.current,
-          volumeUnit: focusedVehicle?.volumeUnit ?? "L",
-          currency: focusedVehicle?.currency ?? "INR",
-          fillUps: targetFillUps,
-          volumeUnitResolver: (vid) => unitMap.get(vid) ?? "L",
-        });
-        if (!isLatest()) return;
-        setLocalQuotes(quotes);
+        setLocalQuotes(quoteLocation(loc, targetVehicles, targetFillUps, focusedVehicle));
       } finally {
         if (isLatest()) setIsRefreshingPrices(false);
       }
     },
-    [resolveBenchmarkCity]
+    [quoteLocation, resolveBenchmarkCity]
   );
 
   // Initial local hydration (instant, zero auth required)
@@ -521,13 +537,17 @@ export function OctaneStoreProvider({
 
       if (!mounted) return;
       // Before any network call: the newer of the stored sheet and the bundle,
-      // so a store build or OTA update with a newer bundle wins. A download
-      // that already landed (a refresh during hydration) is newer still.
+      // so a store build or OTA update with a newer bundle wins.
+      const fromStorage = chooseRateSheet(
+        parseStoredRateSheet(savedRateSheet),
+        BUNDLED_RATE_SHEET
+      );
       if (rateSheetDownloadedAtRef.current === undefined) {
-        applyRateSheet(
-          chooseRateSheet(parseStoredRateSheet(savedRateSheet), BUNDLED_RATE_SHEET)
-        );
+        applyRateSheet(fromStorage);
         rateSheetDownloadedAtRef.current = parseSavedTime(savedRateSheetDownloadedAt);
+      } else {
+        // A refresh's download landed first: it wins unless storage is newer.
+        applyRateSheet(chooseRateSheet(fromStorage, rateSheetRef.current));
       }
       if (benchmarkCityRef.current === undefined) {
         benchmarkCityRef.current = knownBenchmarkCity(
@@ -637,6 +657,19 @@ export function OctaneStoreProvider({
     [refreshPricesInternal]
   );
 
+  /**
+   * Re-quotes the Benchmark City already priced, from the Rate Sheet in use:
+   * no lookup, no spinner, and a lookup in flight still lands. With none
+   * landed yet, the first one prices from the new sheet anyway.
+   */
+  const requoteLocal = useCallback(() => {
+    const loc = pricedLocationRef.current;
+    if (!loc) return;
+    setLocalQuotes(
+      quoteLocation(loc, vehiclesRef.current, fillUpsRef.current, activeVehicleRef.current)
+    );
+  }, [quoteLocation]);
+
   // One Rate Sheet download at a time; a trigger while one runs joins it.
   const rateSheetDownloadRef = useRef<Promise<void> | null>(null);
   const mountedRef = useRef(true);
@@ -666,29 +699,34 @@ export function OctaneStoreProvider({
       }
       const downloadedAt = Date.now();
       rateSheetDownloadedAtRef.current = downloadedAt;
+      // A copy older than the sheet in use (a stale CDN copy) is a successful
+      // download but replaces nothing. Ties go to the download: a price
+      // corrected by hand may keep its checked time.
+      const next = chooseRateSheet(rateSheetRef.current, downloaded);
       // A failed save costs the cache, not the prices: they still apply now.
       await Promise.all([
-        storage.setMetaValue(RATE_SHEET_META_KEY, JSON.stringify(downloaded)),
+        next === downloaded
+          ? storage.setMetaValue(RATE_SHEET_META_KEY, JSON.stringify(downloaded))
+          : null,
         storage.setMetaValue(RATE_SHEET_DOWNLOADED_AT_META_KEY, String(downloadedAt)),
       ]).catch(() => {});
-      if (!mountedRef.current) return;
-      // Ties go to the download: a price corrected by hand may keep its checked time.
-      const current = rateSheetRef.current;
-      if (Date.parse(downloaded.checkedAt) < Date.parse(current.checkedAt)) return;
+      if (!mountedRef.current || next !== downloaded) return;
       applyRateSheet(downloaded);
-      await repriceLocal(false).catch(() => {});
+      requoteLocal();
     })().finally(() => {
       rateSheetDownloadRef.current = null;
     });
     rateSheetDownloadRef.current = run;
     return run;
-  }, [rateSheetPort, repriceLocal, storage, applyRateSheet]);
+  }, [rateSheetPort, requoteLocal, storage, applyRateSheet]);
 
   /** Downloads the Rate Sheet if the last successful download is over 6 hours old. */
   const downloadStaleRateSheet = useCallback(() => {
     const last = rateSheetDownloadedAtRef.current;
     if (last === undefined) return; // Not hydrated yet: hydration downloads.
-    if (last !== null && Date.now() - last <= RATE_SHEET_MAX_AGE_MS) return;
+    // A last download in the future means the clock went back: treat it as stale.
+    const age = last === null ? Infinity : Date.now() - last;
+    if (age >= 0 && age <= RATE_SHEET_MAX_AGE_MS) return;
     void downloadRateSheet();
   }, [downloadRateSheet]);
 

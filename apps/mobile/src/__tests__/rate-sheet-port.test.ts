@@ -3,12 +3,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   createFetchRateSheetPort,
+  RATE_SHEET_TIMEOUT_MS,
   RATE_SHEET_URL,
+  type FetchLike,
 } from "../services/rate-sheet-port.ts";
 
-type Init = { signal: AbortSignal; credentials: "omit"; cache: "no-store" };
+type Init = Parameters<FetchLike>[1];
 
-function recordingFetch(answer: (init: Init) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>) {
+function recordingFetch(answer: (init: Init) => ReturnType<FetchLike>) {
   const calls: { url: string; init: Init }[] = [];
   return {
     calls,
@@ -82,8 +84,7 @@ describe("fetch Rate Sheet port", () => {
     );
   });
 
-  it("defaults to a 5 second timeout", async () => {
-    const { RATE_SHEET_TIMEOUT_MS } = await import("../services/rate-sheet-port.ts");
+  it("defaults to a 5 second timeout", () => {
     assert.equal(RATE_SHEET_TIMEOUT_MS, 5_000);
   });
 });

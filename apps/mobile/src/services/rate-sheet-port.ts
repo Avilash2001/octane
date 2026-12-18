@@ -20,7 +20,8 @@ export interface RateSheetPort {
   download: () => Promise<unknown>;
 }
 
-type FetchLike = (
+/** The slice of `fetch` the port uses. */
+export type FetchLike = (
   url: string,
   init: { signal: AbortSignal; credentials: "omit"; cache: "no-store" }
 ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
@@ -31,10 +32,8 @@ type FetchLike = (
  */
 export function createFetchRateSheetPort(options: {
   fetch: FetchLike;
-  url?: string;
   timeoutMs?: number;
 }): RateSheetPort {
-  const url = options.url ?? RATE_SHEET_URL;
   const timeoutMs = options.timeoutMs ?? RATE_SHEET_TIMEOUT_MS;
   return {
     async download() {
@@ -47,7 +46,7 @@ export function createFetchRateSheetPort(options: {
         }, timeoutMs);
       });
       const fetched = (async () => {
-        const response = await options.fetch(url, {
+        const response = await options.fetch(RATE_SHEET_URL, {
           signal: controller.signal,
           credentials: "omit",
           cache: "no-store",

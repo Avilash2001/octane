@@ -3,7 +3,7 @@ import { BUNDLED_RATE_SHEET, type RateSheet, type Vehicle } from "@octane/core";
 import { act, render, screen, waitFor } from "@testing-library/react-native";
 import React, { useEffect } from "react";
 import { AppState, Text, type AppStateStatus } from "react-native";
-import { createFixedLocationPort } from "../services/location-port";
+import { createFixedLocationPort, type LocationPort } from "../services/location-port";
 import type { RateSheetPort } from "../services/rate-sheet-port";
 import {
   createMemoryStorageAdapter,
@@ -83,13 +83,17 @@ function Probe() {
 
 let foreground: ((state: AppStateStatus) => void) | undefined;
 
-async function launch(storage: OctaneStorageAdapter, port: RateSheetPort) {
+async function launch(
+  storage: OctaneStorageAdapter,
+  port: RateSheetPort,
+  locationPort: LocationPort = createFixedLocationPort({ location: BENGALURU })
+) {
   const view = await render(
     <OctaneStoreProvider
       storage={storage}
       supabaseClient={null}
       supabaseConfigured={false}
-      locationPort={createFixedLocationPort({ location: BENGALURU })}
+      locationPort={locationPort}
       rateSheetPort={port}
     >
       <Probe />
@@ -254,6 +258,53 @@ describe("Rate Sheet download", () => {
 
     expect(port.downloads).toBe(2);
     expectBenchmark(cityPetrol(NEWER));
+  });
+
+  it("keeps a newer stored sheet when a later download serves an older copy", async () => {
+    const storage = createMemoryStorageAdapter();
+    const port = fakePort(NEWEST, NEWER);
+    const first = await launch(storage, port);
+    await waitFor(() => expectBenchmark(cityPetrol(NEWEST)));
+
+    await act(async () => latest.store!.refreshLocalPrices());
+    await waitFor(() => expect(port.downloads).toBe(2));
+    await settle();
+    expectBenchmark(cityPetrol(NEWEST));
+    await first.unmount();
+
+    now = LAUNCH + HOUR;
+    await launch(storage, fakePort(OFFLINE));
+    await settle();
+    expectBenchmark(cityPetrol(NEWEST));
+  });
+
+  it("downloads on launch when the last download looks to be in the future (the clock went back)", async () => {
+    const storage = createMemoryStorageAdapter();
+    const first = await launch(storage, fakePort(NEWER));
+    await waitFor(() => expectBenchmark(cityPetrol(NEWER)));
+    await first.unmount();
+
+    now = LAUNCH - 24 * HOUR;
+    const port = fakePort(NEWEST);
+    await launch(storage, port);
+
+    await waitFor(() => expectBenchmark(cityPetrol(NEWEST)));
+    expect(port.downloads).toBe(1);
+  });
+
+  it("re-prices from a download without looking up the Benchmark City again", async () => {
+    const fixed = createFixedLocationPort({ location: BENGALURU });
+    const locationPort: LocationPort = { ...fixed, detect: jest.fn(fixed.detect) };
+    const port = fakePort(NEWER, NEWEST);
+    await launch(createMemoryStorageAdapter(), port, locationPort);
+    await waitFor(() => expectBenchmark(cityPetrol(NEWER)));
+    const lookups = jest.mocked(locationPort.detect).mock.calls.length;
+
+    now = LAUNCH + 7 * HOUR;
+    await act(async () => foreground?.("active"));
+    await waitFor(() => expectBenchmark(cityPetrol(NEWEST)));
+
+    expect(jest.mocked(locationPort.detect).mock.calls.length).toBe(lookups);
   });
 
   it("never lets a download that hangs block the UI or logging a Fill-Up", async () => {
