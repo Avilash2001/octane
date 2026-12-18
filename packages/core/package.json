@@ -9,7 +9,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "node --test src/__tests__/*.test.ts",
+    "test": "node --test src/__tests__/*.test.ts scripts/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
