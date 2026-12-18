@@ -53,14 +53,14 @@
   <main>
     <span class="badge">OCTANE FUEL TELEMETRY</span>
     <h1>Privacy Policy</h1>
-    <p><strong>Effective Date:</strong> December 14, 2026</p>
+    <p><strong>Effective Date:</strong> December 19, 2026</p>
     <p><strong>Octane — Fuel &amp; Mileage Tracker</strong>, published by <strong>Avilash2001</strong>, is a local-first fuel and mileage tracker for Android, iOS, and Web.</p>
 
     <h2>1. Local-First Data (No Account Required)</h2>
     <p>Octane works completely locally with zero sign-up required. Your Vehicles, Fill-Ups (fuel added, cost, odometer, fuel variant, timestamps, and optional station name and notes), and analytics stay on your device.</p>
 
     <h2>2. Optional Location Access</h2>
-    <p>If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices; you can pick your city by hand instead. When you log a Fill-Up, its city and approximate coordinates are saved with it. We never track background location or sell location data.</p>
+    <p>If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices; you can pick your city by hand instead. When you log a Fill-Up, its city and approximate coordinates are saved with it. Your city and location are never sent anywhere to look up fuel prices: Octane prices them on your phone from a public price file (see below). We never track background location or sell location data.</p>
 
     <h2>3. Optional Cloud Sync (Supabase)</h2>
     <p>If you create a Sync Profile or sign in (Settings &rarr; Sync Profile) to sync across your own phones, your email, Vehicles, and Fill-Ups are encrypted in transit and stored in Supabase under Row-Level Security, so only your Sync Profile can access your records.</p>
@@ -77,6 +77,7 @@
 
     <h2>5. No Ads or Tracking SDKs</h2>
     <p>Octane contains no third-party advertising SDKs or cross-app trackers. Supabase provides authentication and the optional sync storage, only when you sign in.</p>
+    <p><strong>GitHub Pages (fuel prices):</strong> Octane downloads a public price file from GitHub Pages (<code>avilash2001.github.io</code>) every few hours and when you refresh prices. The download sends no personal data: no city, location, account, or Sync Profile. Like any website, GitHub sees the IP address the request comes from.</p>
 
     <h2>6. Contact</h2>
     <p>For privacy questions, email <a href="mailto:avilashghosh2001@gmail.com">avilashghosh2001@gmail.com</a> or open an issue at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a>.</p>

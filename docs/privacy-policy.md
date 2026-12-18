@@ -1,6 +1,6 @@
 # Octane Privacy Policy
 
-**Effective Date:** December 14, 2026
+**Effective Date:** December 19, 2026
 
 Octane — Fuel & Mileage Tracker ("Octane", "we", "our", or "the app"), published by Avilash2001, is a local-first fuel and mileage tracker for Android, iOS, and Web.
 
@@ -11,6 +11,7 @@ Octane — Fuel & Mileage Tracker ("Octane", "we", "our", or "the app"), publish
 ## 2. Approximate Location (Optional)
 - If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices. You can pick your city by hand instead.
 - When you log a Fill-Up, its city and approximate coordinates are saved with it.
+- Your city and location are never sent anywhere to look up fuel prices: Octane prices them on your phone from a public price file (see Third-Party Services).
 - We do not track background location or sell location history.
 
 ## 3. Optional Cloud Sync (Supabase)
@@ -27,6 +28,7 @@ Full details: https://avilash2001.github.io/octane/delete-account.html
 
 ## 5. Third-Party Services
 - **Supabase** (authentication and optional Postgres sync storage, only when you sign in).
+- **GitHub Pages** (fuel prices): Octane downloads a public price file from GitHub Pages (`avilash2001.github.io`) every few hours and when you refresh prices. The download sends no personal data: no city, location, account, or Sync Profile. Like any website, GitHub sees the IP address the request comes from.
 - No third-party ad networks or behavioral tracking SDKs are included.
 
 ## 6. Contact

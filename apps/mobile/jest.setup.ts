@@ -145,3 +145,9 @@ jest.mock("expo-router", () => {
     ),
   };
 });
+
+// Tests are offline: the device Rate Sheet port's download fails at once.
+// Tests of the download pass a fake `rateSheetPort` instead.
+globalThis.fetch = jest.fn(() =>
+  Promise.reject(new Error("Network request failed"))
+) as unknown as typeof fetch;
