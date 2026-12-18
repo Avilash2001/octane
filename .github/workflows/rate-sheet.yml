@@ -36,6 +36,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+          # v5 caches the package.json packageManager (pnpm) by default; the
+          # runner has no pnpm and the job installs nothing, so skip it.
+          package-manager-cache: false
 
       - name: Install poppler-utils
         run: |
