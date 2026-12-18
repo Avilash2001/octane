@@ -79,6 +79,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Production `.aab` 0.2.1 (`versionCode: 6`, from `e7c93e8`): redesign plus coarse-only location. `ACCESS_FINE_LOCATION` is listed in `android.blockedPermissions` because the expo-location plugin adds it otherwise.
   - Production `.aab` 0.3.0 (`versionCode: 7`): cancelled, superseded by 8.
   - Production `.aab` 0.3.0 (`versionCode: 8`, build `96b6c44c`): splash handoff, Location Primer, Erase Data, Account Deletion, OTA and Play in-app updates (spec #7).
+  - OTA to 0.3.0 on `production` (2026-12-19, from `468f83f`): update group `9d1caf48-73c9-4d82-89cf-b922ad3bb520`, runtime `0279cc2a…`. Live benchmark prices from the daily PPAC Rate Sheet (spec #22).
 - **Manual upload:** no Play service-account key is configured, so `.aab` files are downloaded from EAS and uploaded in Play Console by hand.
 
 ### EAS Update (over-the-air, from 0.3.0)
