@@ -5,6 +5,8 @@ import {
   convertFillUpUnits,
   convertVolume,
   BUNDLED_RATE_SHEET,
+  checkRateSheet,
+  chooseRateSheet,
   matchBenchmarkCity,
   unitsDiffer,
   type FillUp,
@@ -34,6 +36,7 @@ import React, {
   useRef,
   useState,
 } from "react";
+import { AppState } from "react-native";
 import {
   deviceLocationPort,
   quoteAllVariants,
@@ -43,6 +46,7 @@ import {
   type DetectedLocation,
   type LocationPort,
 } from "@/services/location-port";
+import { deviceRateSheetPort, type RateSheetPort } from "@/services/rate-sheet-port";
 import {
   buildSampleGarage,
   createUuid,
@@ -157,7 +161,11 @@ interface OctaneContextValue {
   fleetAnalytics: FleetAnalytics;
   location: DetectedLocation;
   localQuotes: Partial<Record<FuelVariantId, LocalFuelPriceQuote>>;
-  /** The Rate Sheet Indian benchmarks are priced from. */
+  /**
+   * The Rate Sheet Indian benchmarks are priced from: the newer, by
+   * `checkedAt`, of the last good download and the Bundled Rate Sheet.
+   * `rateSheet.checkedAt` is when the prices in use were checked.
+   */
   rateSheet: RateSheet;
   isRefreshingPrices: boolean;
   syncState: SyncAccountState;
@@ -192,7 +200,12 @@ interface OctaneContextValue {
    * if the cloud can't be reached it rejects with nothing erased anywhere.
    */
   eraseData: () => Promise<void>;
-  /** Re-prices the Benchmark City; with no city picked by hand, re-detects it (prompting when asked to). */
+  /**
+   * Re-prices the Benchmark City; with no city picked by hand, re-detects it
+   * (prompting when asked to). Also downloads the Rate Sheet in the
+   * background, whatever the age of the last download; benchmarks re-price
+   * when it lands.
+   */
   refreshLocalPrices: (interactiveLocationPrompt?: boolean) => Promise<void>;
   /** Picks the Benchmark City by hand and remembers it: it wins over detected location. */
   setBenchmarkCity: (city: string) => Promise<void>;
@@ -242,6 +255,12 @@ function syncMetaKeys(userId: string) {
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
 // Set once the Location Primer has been answered, whatever the answer.
 const LOCATION_PRIMER_META_KEY = "location_primer_answered";
+// The last downloaded Rate Sheet that passed the check (its JSON), and when
+// the last successful download happened (epoch ms).
+const RATE_SHEET_META_KEY = "rate_sheet";
+const RATE_SHEET_DOWNLOADED_AT_META_KEY = "rate_sheet_downloaded_at";
+// Launch and foreground download the Rate Sheet only when the last download is older.
+const RATE_SHEET_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
 const CLOUD_ERASE_FAILED_MESSAGE = "Couldn't reach the cloud. Nothing was erased.";
 
@@ -272,6 +291,23 @@ function erasedElsewhereNotice(erasePoint: string): string {
     year: "numeric",
   });
   return `Your data was erased from another device on ${date}.`;
+}
+
+/** A stored Rate Sheet, if it still parses and passes the check. */
+function parseStoredRateSheet(saved: string | null): RateSheet | null {
+  if (!saved) return null;
+  try {
+    const checked = checkRateSheet(JSON.parse(saved));
+    return checked.ok ? checked.sheet : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A saved epoch-ms time, or null. */
+function parseSavedTime(saved: string | null): number | null {
+  const time = saved ? Number(saved) : NaN;
+  return Number.isFinite(time) ? time : null;
 }
 
 /** A saved city name, if it is still one of the Rate Sheet's Benchmark Cities. */
@@ -313,6 +349,8 @@ export interface OctaneStoreProviderProps {
   children: React.ReactNode;
   storage?: OctaneStorageAdapter;
   locationPort?: LocationPort;
+  /** Downloads the published Rate Sheet. */
+  rateSheetPort?: RateSheetPort;
   supabaseClient?: ReturnType<typeof createOctaneSupabaseClient>;
   supabaseConfigured?: boolean;
   syncRunner?: typeof syncWithSupabase;
@@ -323,6 +361,7 @@ export function OctaneStoreProvider({
   children,
   storage = defaultStorageAdapter,
   locationPort = deviceLocationPort,
+  rateSheetPort = deviceRateSheetPort,
   supabaseClient: supabaseClientOverride,
   supabaseConfigured,
   syncRunner = syncWithSupabase,
@@ -338,13 +377,19 @@ export function OctaneStoreProvider({
   const [localQuotes, setLocalQuotes] = useState<
     Partial<Record<FuelVariantId, LocalFuelPriceQuote>>
   >({});
-  // The Rate Sheet benchmarks are priced from: the Bundled Rate Sheet for now.
-  const [rateSheet] = useState<RateSheet>(BUNDLED_RATE_SHEET);
-  // Read by pricing callbacks, so a new sheet doesn't rebuild them.
+  // The Rate Sheet benchmarks are priced from: the Bundled Rate Sheet until
+  // hydration reads a newer stored one or a download lands.
+  const [rateSheet, setRateSheet] = useState<RateSheet>(BUNDLED_RATE_SHEET);
+  // Read by pricing callbacks, so a new sheet doesn't rebuild them. Moved
+  // together with the state, so a re-price right after sees the new sheet.
   const rateSheetRef = useRef(rateSheet);
-  useEffect(() => {
-    rateSheetRef.current = rateSheet;
-  }, [rateSheet]);
+  const applyRateSheet = useCallback((sheet: RateSheet) => {
+    rateSheetRef.current = sheet;
+    setRateSheet(sheet);
+  }, []);
+  // When the last successful Rate Sheet download happened (epoch ms); null:
+  // never, or not read yet. Undefined until hydration reads it.
+  const rateSheetDownloadedAtRef = useRef<number | null | undefined>(undefined);
   const [isRefreshingPrices, setIsRefreshingPrices] = useState(false);
   const [isLocationPrimerPending, setIsLocationPrimerPending] = useState(false);
   // Set by any answer, so a hydration still in flight can't raise the primer after it.
@@ -459,6 +504,8 @@ export function OctaneStoreProvider({
         savedActiveId,
         savedBenchmarkCity,
         savedPrimerAnswer,
+        savedRateSheet,
+        savedRateSheetDownloadedAt,
         permissionStatus,
       ] = await Promise.all([
         storage.loadAllVehicles(),
@@ -466,10 +513,22 @@ export function OctaneStoreProvider({
         storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
         storage.getMetaValue(BENCHMARK_CITY_META_KEY),
         storage.getMetaValue(LOCATION_PRIMER_META_KEY),
+        // An unreadable cache only costs the downloaded prices until the next download.
+        storage.getMetaValue(RATE_SHEET_META_KEY).catch(() => null),
+        storage.getMetaValue(RATE_SHEET_DOWNLOADED_AT_META_KEY).catch(() => null),
         locationPort.getPermissionStatus(),
       ]);
 
       if (!mounted) return;
+      // Before any network call: the newer of the stored sheet and the bundle,
+      // so a store build or OTA update with a newer bundle wins. A download
+      // that already landed (a refresh during hydration) is newer still.
+      if (rateSheetDownloadedAtRef.current === undefined) {
+        applyRateSheet(
+          chooseRateSheet(parseStoredRateSheet(savedRateSheet), BUNDLED_RATE_SHEET)
+        );
+        rateSheetDownloadedAtRef.current = parseSavedTime(savedRateSheetDownloadedAt);
+      }
       if (benchmarkCityRef.current === undefined) {
         benchmarkCityRef.current = knownBenchmarkCity(
           rateSheetRef.current,
@@ -495,7 +554,7 @@ export function OctaneStoreProvider({
     return () => {
       mounted = false;
     };
-  }, [locationPort, refreshPricesInternal, storage]);
+  }, [locationPort, refreshPricesInternal, storage, applyRateSheet]);
 
   const lastSyncedAt =
     userId && savedLastSync?.userId === userId ? savedLastSync.at : null;
@@ -558,21 +617,101 @@ export function OctaneStoreProvider({
   // Latest-value refs for async callbacks; synced after commit, never during render.
   const vehiclesRef = useRef(vehicles);
   const fillUpsRef = useRef(fillUps);
+  const activeVehicleRef = useRef(activeVehicle);
   useLayoutEffect(() => {
     vehiclesRef.current = vehicles;
     fillUpsRef.current = fillUps;
-  }, [vehicles, fillUps]);
+    activeVehicleRef.current = activeVehicle;
+  }, [vehicles, fillUps, activeVehicle]);
 
-  const refreshLocalPrices = useCallback(
+  /** Re-prices the Benchmark City from the latest Vehicles, Fill-Ups and Rate Sheet. */
+  const repriceLocal = useCallback(
     async (interactiveLocationPrompt = false) => {
       await refreshPricesInternal(
         interactiveLocationPrompt,
         vehiclesRef.current,
         fillUpsRef.current,
-        activeVehicle
+        activeVehicleRef.current
       );
     },
-    [activeVehicle, refreshPricesInternal]
+    [refreshPricesInternal]
+  );
+
+  // One Rate Sheet download at a time; a trigger while one runs joins it.
+  const rateSheetDownloadRef = useRef<Promise<void> | null>(null);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  /**
+   * Downloads the Rate Sheet once, never retrying. A download that fails the
+   * check (or has an unknown schema version) is discarded and the sheet in
+   * use stays. A good one is stored, and benchmarks re-price from it unless
+   * the sheet in use was checked later. Never rejects.
+   */
+  const downloadRateSheet = useCallback((): Promise<void> => {
+    if (rateSheetDownloadRef.current) return rateSheetDownloadRef.current;
+    const run = (async () => {
+      let downloaded: RateSheet;
+      try {
+        const checked = checkRateSheet(await rateSheetPort.download());
+        if (!checked.ok) return;
+        downloaded = checked.sheet;
+      } catch {
+        return;
+      }
+      const downloadedAt = Date.now();
+      rateSheetDownloadedAtRef.current = downloadedAt;
+      // A failed save costs the cache, not the prices: they still apply now.
+      await Promise.all([
+        storage.setMetaValue(RATE_SHEET_META_KEY, JSON.stringify(downloaded)),
+        storage.setMetaValue(RATE_SHEET_DOWNLOADED_AT_META_KEY, String(downloadedAt)),
+      ]).catch(() => {});
+      if (!mountedRef.current) return;
+      // Ties go to the download: a price corrected by hand may keep its checked time.
+      const current = rateSheetRef.current;
+      if (Date.parse(downloaded.checkedAt) < Date.parse(current.checkedAt)) return;
+      applyRateSheet(downloaded);
+      await repriceLocal(false).catch(() => {});
+    })().finally(() => {
+      rateSheetDownloadRef.current = null;
+    });
+    rateSheetDownloadRef.current = run;
+    return run;
+  }, [rateSheetPort, repriceLocal, storage, applyRateSheet]);
+
+  /** Downloads the Rate Sheet if the last successful download is over 6 hours old. */
+  const downloadStaleRateSheet = useCallback(() => {
+    const last = rateSheetDownloadedAtRef.current;
+    if (last === undefined) return; // Not hydrated yet: hydration downloads.
+    if (last !== null && Date.now() - last <= RATE_SHEET_MAX_AGE_MS) return;
+    void downloadRateSheet();
+  }, [downloadRateSheet]);
+
+  // On launch (once hydrated and priced from what's stored), in the background.
+  useEffect(() => {
+    if (isHydrated) downloadStaleRateSheet();
+  }, [downloadStaleRateSheet, isHydrated]);
+
+  // On returning to the foreground.
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") downloadStaleRateSheet();
+    });
+    return () => subscription.remove();
+  }, [downloadStaleRateSheet]);
+
+  const refreshLocalPrices = useCallback(
+    async (interactiveLocationPrompt = false) => {
+      // Not awaited: a slow download never holds up the refresh.
+      void downloadRateSheet();
+      await repriceLocal(interactiveLocationPrompt);
+    },
+    [downloadRateSheet, repriceLocal]
   );
 
   /** Any answer, or a Benchmark City chosen some other way, retires the primer for good. */
@@ -596,10 +735,10 @@ export function OctaneStoreProvider({
       await Promise.all([
         storage.setMetaValue(BENCHMARK_CITY_META_KEY, known),
         markLocationPrimerAnswered(),
-        refreshLocalPrices(false),
+        repriceLocal(false),
       ]);
     },
-    [markLocationPrimerAnswered, refreshLocalPrices, storage]
+    [markLocationPrimerAnswered, repriceLocal, storage]
   );
 
   const clearBenchmarkCity = useCallback(async () => {
@@ -607,9 +746,9 @@ export function OctaneStoreProvider({
     await Promise.all([
       storage.setMetaValue(BENCHMARK_CITY_META_KEY, ""),
       markLocationPrimerAnswered(),
-      refreshLocalPrices(true),
+      repriceLocal(true),
     ]);
-  }, [markLocationPrimerAnswered, refreshLocalPrices, storage]);
+  }, [markLocationPrimerAnswered, repriceLocal, storage]);
 
   const answerLocationPrimer = useCallback(
     async (answer: LocationPrimerAnswer) => {
@@ -625,9 +764,9 @@ export function OctaneStoreProvider({
         await markLocationPrimerAnswered();
       }
       // No city is picked while the primer shows, so this detects (if granted).
-      await refreshLocalPrices(false);
+      await repriceLocal(false);
     },
-    [locationPort, markLocationPrimerAnswered, refreshLocalPrices]
+    [locationPort, markLocationPrimerAnswered, repriceLocal]
   );
 
   const selectVehicle = useCallback(
