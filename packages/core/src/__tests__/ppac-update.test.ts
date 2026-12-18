@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { readPpacMetroTopRow, updateRateSheet, type RateSheetUpdate } from "../ppac-update.ts";
+import {
+  overdueManualRates,
+  readPpacMetroTopRow,
+  updateRateSheet,
+  type RateSheetUpdate,
+} from "../ppac-update.ts";
 import { BUNDLED_RATE_SHEET, checkRateSheet, type RateSheet } from "../rate-sheet.ts";
 
 /**
@@ -235,6 +240,19 @@ describe("updateRateSheet", () => {
       const update = updateRateSheet(BUNDLED_RATE_SHEET, "", new Date("2027-02-10T07:30:00Z"));
       assertFailClosed(update, "no-top-row");
       assert.equal(update.manualRateOverdue, true);
+    });
+
+    it("names exactly the overdue Manual Rates", () => {
+      const previous = sheetWith((s) => {
+        cityOf(s, "Pune").cng.setOn = "2026-11-01";
+        cityOf(s, "Bengaluru").petrol.setOn = "2026-11-01";
+        cityOf(s, "Delhi").petrol.setOn = "2026-11-01"; // Published: never overdue
+      });
+      const overdue = overdueManualRates(previous, new Date("2027-01-01T07:30:00Z"));
+      assert.deepEqual(
+        overdue.map((o) => `${o.city} ${o.fuel} ${o.rate.setOn}`),
+        ["Bengaluru petrol 2026-11-01", "Pune cng 2026-11-01"]
+      );
     });
   });
 

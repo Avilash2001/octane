@@ -1,4 +1,10 @@
-import { checkRateSheet, type RateSheet, type RateSheetRate } from "./rate-sheet.ts";
+import {
+  checkRateSheet,
+  RATE_SHEET_FUELS,
+  type RateSheet,
+  type RateSheetFuel,
+  type RateSheetRate,
+} from "./rate-sheet.ts";
 
 /**
  * The daily Rate Sheet update (ADR 0003): PPAC's "RSP of Petrol and Diesel in
@@ -146,16 +152,29 @@ function addRupees(a: number, b: number): number {
   return (Math.round(a * 100) + Math.round(b * 100)) / 100;
 }
 
-/** Whether any Manual Rate's setOn is more than 60 whole days before now's (UTC) date. */
-function isManualRateOverdue(sheet: RateSheet, now: Date): boolean {
+/** A Manual Rate that is due a hand check. */
+export interface OverdueManualRate {
+  city: string;
+  fuel: RateSheetFuel;
+  rate: RateSheetRate;
+}
+
+/** Every Manual Rate whose setOn is more than 60 whole days before now's (UTC) date, in sheet order. */
+export function overdueManualRates(sheet: RateSheet, now: Date): OverdueManualRate[] {
   const today = Date.parse(`${now.toISOString().slice(0, 10)}T00:00:00Z`);
-  return sheet.cities.some((c) =>
-    [c.petrol, c.diesel, c.cng].some(
-      (r) =>
-        r.kind === "manual" &&
-        (today - Date.parse(`${r.setOn}T00:00:00Z`)) / DAY_MS > MANUAL_RATE_MAX_AGE_DAYS
-    )
+  return sheet.cities.flatMap((c) =>
+    RATE_SHEET_FUELS.flatMap((fuel) => {
+      const rate = c[fuel];
+      const overdue =
+        rate.kind === "manual" &&
+        (today - Date.parse(`${rate.setOn}T00:00:00Z`)) / DAY_MS > MANUAL_RATE_MAX_AGE_DAYS;
+      return overdue ? [{ city: c.city, fuel, rate }] : [];
+    })
   );
+}
+
+function isManualRateOverdue(sheet: RateSheet, now: Date): boolean {
+  return overdueManualRates(sheet, now).length > 0;
 }
 
 /** A rate that took `value` and `kind`; its setOn moves only if one of them changed. */
