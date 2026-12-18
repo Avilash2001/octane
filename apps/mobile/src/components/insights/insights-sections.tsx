@@ -1,3 +1,4 @@
+import { TriangleAlert } from "lucide-react-native";
 import React from "react";
 import { Text, View } from "react-native";
 import { HairlineDivider } from "@/components/hairline";
@@ -6,6 +7,7 @@ import { fonts, obsidian, typography } from "@/theme";
 import type {
   BenchmarkQuoteRowModel,
   FuelVariantRowModel,
+  PricesCheckedModel,
   PumpVsBenchmarkModel,
   SummaryCellModel,
 } from "@/view-models/insights-view-model";
@@ -162,7 +164,7 @@ export function BenchmarkQuoteList({
           <View
             testID={`${testID}-${row.variant}`}
             accessible
-            accessibilityLabel={`${row.label} Local Benchmark Price ${row.priceLabel}, ${row.sourceLabel}`}
+            accessibilityLabel={`${row.label} Local Benchmark Price ${row.priceLabel}, ${row.sourceAccessibilityLabel}`}
             style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 52 }}
           >
             <Text
@@ -178,7 +180,12 @@ export function BenchmarkQuoteList({
             </Text>
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={[typography.subhead, { color: obsidian.ivory }]}>{row.label}</Text>
-              <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{row.sourceLabel}</Text>
+              <Text
+                testID={`${testID}-${row.variant}-source`}
+                style={[typography.caption, { color: obsidian.ivorySubtle }]}
+              >
+                {row.sourceLabel}
+              </Text>
             </View>
             <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
               {row.priceLabel}
@@ -186,6 +193,46 @@ export function BenchmarkQuoteList({
           </View>
         </View>
       ))}
+    </View>
+  );
+}
+
+/**
+ * "Prices checked 11 Dec · Source: PPAC" under the benchmark, or a champagne
+ * warning once the Rate Sheet in use is over a week old.
+ */
+export function PricesCheckedLine({
+  model,
+  testID = "prices-checked",
+}: {
+  model: PricesCheckedModel;
+  testID?: string;
+}) {
+  const stale = model.tone === "stale";
+  return (
+    <View
+      testID={testID}
+      accessible
+      accessibilityRole={stale ? "alert" : "text"}
+      accessibilityLabel={model.accessibilityLabel}
+      style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingTop: 10 }}
+    >
+      {stale ? (
+        <TriangleAlert
+          testID={`${testID}-warning`}
+          size={12}
+          color={obsidian.champagne}
+          strokeWidth={2.2}
+        />
+      ) : null}
+      <Text
+        style={[
+          typography.caption,
+          { color: stale ? obsidian.champagne : obsidian.ivorySubtle, flexShrink: 1 },
+        ]}
+      >
+        {model.text}
+      </Text>
     </View>
   );
 }

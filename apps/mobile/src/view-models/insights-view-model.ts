@@ -10,6 +10,7 @@ import {
   formatElapsed,
   getFuelVariantMeta,
   matchBenchmarkCity,
+  pricesFromRateSheet,
   type FuelVariantId,
   type IntervalMetric,
   type LocalFuelPriceQuote,
@@ -82,7 +83,20 @@ export interface BenchmarkQuoteRowModel {
   gradeTag: string;
   color: string;
   priceLabel: string;
+  /** Where the price came from, e.g. "PPAC", "Estimated" or "Checked by hand". */
   sourceLabel: string;
+  /** The source as a screen reader should say it. */
+  sourceAccessibilityLabel: string;
+}
+
+/**
+ * The "Prices checked" line under the benchmark: the Rate Sheet's checked date
+ * and source credit, or a warning once the sheet is over a week old.
+ */
+export interface PricesCheckedModel {
+  tone: "fresh" | "stale";
+  text: string;
+  accessibilityLabel: string;
 }
 
 export interface BenchmarkCityOptionModel {
@@ -255,11 +269,33 @@ export function buildPumpVsBenchmark(
   };
 }
 
-const SOURCE_LABELS: Record<LocalFuelPriceQuote["source"], string> = {
-  "community-cache": "Local Fill-Ups",
-  "rate-sheet": "Regional estimate",
-  "regional-index": "Regional estimate",
+interface SourceLabel {
+  label: string;
+  accessibilityLabel: string;
+}
+
+/** Rate Sheet quotes are labelled by the kind of rate they price from. */
+const RATE_KIND_LABELS: Record<LocalFuelPriceQuote["rateKind"], SourceLabel> = {
+  published: { label: "PPAC", accessibilityLabel: "published by PPAC" },
+  derived: { label: "Estimated", accessibilityLabel: "estimated" },
+  estimated: { label: "Estimated", accessibilityLabel: "estimated" },
+  manual: { label: "Checked by hand", accessibilityLabel: "checked by hand" },
 };
+
+/** Outside India the static baselines and own-Fill-Up averages keep their names. */
+const NON_RATE_SHEET_LABELS: Record<
+  Exclude<LocalFuelPriceQuote["source"], "rate-sheet">,
+  SourceLabel
+> = {
+  "community-cache": { label: "Local Fill-Ups", accessibilityLabel: "from your recent Fill-Ups" },
+  "regional-index": { label: "Regional estimate", accessibilityLabel: "regional estimate" },
+};
+
+function sourceLabelFor(quote: LocalFuelPriceQuote): SourceLabel {
+  return quote.source === "rate-sheet"
+    ? RATE_KIND_LABELS[quote.rateKind]
+    : NON_RATE_SHEET_LABELS[quote.source];
+}
 
 /**
  * Local Benchmark Price per Fuel Variant, priced in the given volume unit (the
@@ -273,6 +309,7 @@ export function buildBenchmarkQuoteRows(
   return FUEL_VARIANTS.flatMap((meta) => {
     const quote = quotes[meta.id];
     if (!quote) return [];
+    const source = sourceLabelFor(quote);
     return [
       {
         variant: meta.id,
@@ -284,7 +321,8 @@ export function buildBenchmarkQuoteRows(
           quote.currency,
           volumeUnit
         ),
-        sourceLabel: SOURCE_LABELS[quote.source],
+        sourceLabel: source.label,
+        sourceAccessibilityLabel: source.accessibilityLabel,
       },
     ];
   });
@@ -304,4 +342,52 @@ export function buildBenchmarkCityOptions(
     state: c.state,
     isActive: c.city === active,
   }));
+}
+
+/** A Rate Sheet checked more than this long ago carries a warning. */
+export const RATE_SHEET_STALE_AFTER_MS = 7 * 86_400_000;
+
+/** India Standard Time, UTC+5:30: the Rate Sheet's prices are Indian pump prices. */
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** "11 Dec", or "11 Dec 2025" outside `now`'s year, as the day falls in India. */
+function formatIndianDay(iso: string, now: Date): string {
+  const d = new Date(Date.parse(iso) + IST_OFFSET_MS);
+  const today = new Date(now.getTime() + IST_OFFSET_MS);
+  const day = `${d.getUTCDate()} ${MONTH_NAMES[d.getUTCMonth()]}`;
+  return d.getUTCFullYear() === today.getUTCFullYear() ? day : `${day} ${d.getUTCFullYear()}`;
+}
+
+/** "PPAC" from a credit like "PPAC (Petroleum Planning & Analysis Cell, ...)". */
+function shortSource(source: string): string {
+  return source.split(" (")[0]!.trim() || source;
+}
+
+/**
+ * When the Rate Sheet in use was last checked, credited to its source. Only
+ * where benchmarks price from the Rate Sheet: the static baselines outside
+ * India get no PPAC credit, so they get no line. A sheet checked more than
+ * 7 days before `now` turns the line into a warning; it still prices the
+ * benchmark.
+ */
+export function buildPricesCheckedLine(
+  rateSheet: RateSheet,
+  countryCode: string | null | undefined,
+  now: Date
+): PricesCheckedModel | null {
+  if (!pricesFromRateSheet(countryCode)) return null;
+  const date = formatIndianDay(rateSheet.checkedAt, now);
+  const source = shortSource(rateSheet.source);
+  const stale = now.getTime() - Date.parse(rateSheet.checkedAt) > RATE_SHEET_STALE_AFTER_MS;
+  return stale
+    ? {
+        tone: "stale",
+        text: `Prices last checked ${date}, may be out of date · Source: ${source}`,
+        accessibilityLabel: `Warning: fuel prices last checked ${date}, may be out of date. Source: ${rateSheet.source}`,
+      }
+    : {
+        tone: "fresh",
+        text: `Prices checked ${date} · Source: ${source}`,
+        accessibilityLabel: `Fuel prices checked ${date}. Source: ${rateSheet.source}`,
+      };
 }

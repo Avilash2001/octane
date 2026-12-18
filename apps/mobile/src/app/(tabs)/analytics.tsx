@@ -7,6 +7,7 @@ import {
   CadenceSummary,
   FuelVariantBreakdown,
   InsightsSectionLabel,
+  PricesCheckedLine,
   PumpVsBenchmark,
 } from "@/components/insights/insights-sections";
 import { ScrubberChart } from "@/components/insights/scrubber-chart";
@@ -20,6 +21,7 @@ import {
   buildCadenceSummary,
   buildEconomySeries,
   buildFuelVariantBreakdown,
+  buildPricesCheckedLine,
   buildPumpVsBenchmark,
   buildSpendSeries,
 } from "@/view-models/insights-view-model";
@@ -35,6 +37,7 @@ export default function InsightsScreen() {
     activeVehicleAnalytics: analytics,
     location,
     localQuotes,
+    rateSheet,
     syncState,
     selectVehicle,
   } = useOctaneStore();
@@ -55,6 +58,9 @@ export default function InsightsScreen() {
     () => buildBenchmarkQuoteRows(volumeUnit, localQuotes),
     [volumeUnit, localQuotes]
   );
+
+  // Read against the clock on every render, so a sheet ages into the warning.
+  const pricesChecked = buildPricesCheckedLine(rateSheet, location.countryCode, new Date());
 
   const vehicleOptions = React.useMemo(
     () => vehicles.map((v) => ({ id: v.id, label: v.name })),
@@ -174,6 +180,7 @@ export default function InsightsScreen() {
             }
           />
           <BenchmarkQuoteList rows={quoteRows} />
+          {pricesChecked ? <PricesCheckedLine model={pricesChecked} /> : null}
         </View>
       </ScrollView>
     </View>

@@ -162,6 +162,15 @@ const REGIONAL_BASELINES: Record<string, RegionalBaseline> = {
 
 const INDIA_AVERAGE_LABEL = "India (Avg)";
 
+/**
+ * Whether a country's Local Benchmark Prices come from the Rate Sheet: India,
+ * and any country without its own static baseline. The UI credits the Rate
+ * Sheet's source only for these.
+ */
+export function pricesFromRateSheet(countryCode: string | null | undefined): boolean {
+  return !REGIONAL_BASELINES[(countryCode ?? "IN").toUpperCase()];
+}
+
 /** Premium diesel is priced from normal diesel by this fixed factor. */
 const PREMIUM_DIESEL_FACTOR = 1.038;
 
