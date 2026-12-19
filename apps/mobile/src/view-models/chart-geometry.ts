@@ -272,10 +272,9 @@ export function layoutBandSteps(
   rangePadding = 0,
   minHeight = 2
 ): (BandStep | null)[] {
-  const present = spans.filter(
-    (s): s is { low: number; high: number } =>
-      s !== null && Number.isFinite(s.low) && Number.isFinite(s.high)
-  );
+  const drawable = (s: { low: number; high: number } | null): s is { low: number; high: number } =>
+    s !== null && Number.isFinite(s.low) && Number.isFinite(s.high);
+  const present = spans.filter(drawable);
   if (present.length === 0) return spans.map(() => null);
   const w = plotWidth(frame);
   const h = plotHeight(frame);
@@ -289,7 +288,7 @@ export function layoutBandSteps(
   const slot = spans.length > 0 ? w / spans.length : 0;
 
   return spans.map((s, i) => {
-    if (!s || !Number.isFinite(s.low) || !Number.isFinite(s.high)) return null;
+    if (!drawable(s)) return null;
     let yTop = toY(s.high);
     let yBottom = toY(s.low);
     if (yBottom - yTop < minHeight) {

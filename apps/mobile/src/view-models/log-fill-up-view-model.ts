@@ -325,10 +325,7 @@ export function buildPeakEndVerdict({
   };
 }
 
-/** An estimate's range, or null at stage none. */
-function rangeOf(estimate: FuelEstimate | null) {
-  return estimate && estimate.stage !== "none" ? estimate.economyRange : null;
-}
+const MOVE_VERBS = { narrowed: "Narrowed", widened: "Widened", moved: "Moved" } as const;
 
 function describeRangeMove(
   vehicle: Vehicle,
@@ -349,8 +346,9 @@ function describeRangeMove(
   const withFullFill = (...sentences: string[]) =>
     [...sentences, ...(fullFillKnown ? ["The tank is now known to be full."] : [])].join(" ");
 
-  const was = rangeOf(before);
-  const now = rangeOf(after);
+  // Core leaves the range null exactly at stage none.
+  const was = before?.economyRange ?? null;
+  const now = after?.economyRange ?? null;
   if (!now || !after) {
     const lost = was !== null && before !== null;
     return {
@@ -378,7 +376,7 @@ function describeRangeMove(
       movement: "first",
       ...shown,
       headline: `First Economy Range: ${nowPhrase}`,
-      caption: withFullFill("It narrows as Full Fills and gauge readings add up."),
+      caption: withFullFill("It narrows as Full Fills and Gauge Readings add up."),
     };
   }
   const wasPhrase = phrase(before);
@@ -392,13 +390,12 @@ function describeRangeMove(
   }
   const nowWidth = now.high - now.low;
   const wasWidth = was.high - was.low;
-  const movement: RangeMovement =
+  const movement: keyof typeof MOVE_VERBS =
     nowWidth < wasWidth ? "narrowed" : nowWidth > wasWidth ? "widened" : "moved";
-  const verb = { narrowed: "Narrowed", widened: "Widened", moved: "Moved" }[movement as "narrowed"];
   return {
     movement,
     ...shown,
-    headline: `${verb} to ${nowPhrase}`,
+    headline: `${MOVE_VERBS[movement]} to ${nowPhrase}`,
     caption: withFullFill(`Was ${wasPhrase} before this Fill-Up.`),
   };
 }

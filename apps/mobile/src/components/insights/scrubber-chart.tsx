@@ -34,7 +34,7 @@ import {
   projectScrubIndex,
   type PlotFrame,
 } from "@/view-models/chart-geometry";
-import type { ChartSeries, EconomyBandSpan } from "@/view-models/insights-view-model";
+import type { ChartSeries, EconomyBandSeries } from "@/view-models/insights-view-model";
 
 const CHART_HEIGHT = 156;
 /** Keeps the curve's lowest and highest Intervals off the axis floor and top. */
@@ -50,11 +50,9 @@ const SETTLE_SPRING = { damping: 22, stiffness: 320, reduceMotion: ReduceMotion.
 const FADE = { duration: 140, reduceMotion: ReduceMotion.Never };
 
 export interface ScrubberChartProps {
-  /** "band": one range step per readout, from `bands`. */
+  /** "band": one range step per readout, from the series' `bands`. */
   kind: "curve" | "bars" | "band";
-  series: ChartSeries;
-  /** For "band": each readout's range (null: none at that step). */
-  bands?: readonly (EconomyBandSpan | null)[];
+  series: ChartSeries | EconomyBandSeries;
   accent: string;
   testID: string;
   /** Accessibility name of the chart, e.g. "Fuel Economy". */
@@ -73,7 +71,6 @@ export interface ScrubberChartProps {
 export function ScrubberChart({
   kind,
   series,
-  bands: bandSpans,
   accent,
   testID,
   title,
@@ -86,6 +83,7 @@ export function ScrubberChart({
   const width = measuredWidth ?? Math.max(0, windowWidth - 40);
 
   const { readouts, axisLabels } = series;
+  const bandSpans = "bands" in series ? series.bands : undefined;
   const count = readouts.length;
   const lastIndex = count - 1;
   const [selected, setSelected] = React.useState(lastIndex);

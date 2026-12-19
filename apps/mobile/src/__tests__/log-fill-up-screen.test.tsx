@@ -286,7 +286,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
       );
       expect(
         verdict.getByText(
-          "It narrows as Full Fills and gauge readings add up. The tank is now known to be full."
+          "It narrows as Full Fills and Gauge Readings add up. The tank is now known to be full."
         )
       ).toBeTruthy();
     });

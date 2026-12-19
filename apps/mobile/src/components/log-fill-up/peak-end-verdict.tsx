@@ -122,7 +122,10 @@ export function PeakEndVerdict({
                 {
                   fontSize: 64,
                   lineHeight: 70,
-                  color: range.value === "--" ? obsidian.ivoryMuted : obsidian.champagne,
+                  color:
+                    range.movement === "none" || range.movement === "lost"
+                      ? obsidian.ivoryMuted
+                      : obsidian.champagne,
                 },
               ]}
             >

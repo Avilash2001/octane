@@ -122,7 +122,6 @@ export default function InsightsScreen() {
                 testID="economy-chart"
                 title="Economy Range over time"
                 series={model.economyBand}
-                bands={model.economyBand.bands}
                 accent={obsidian.emerald}
                 emptyMessage="The Economy Range appears once your Fill-Ups pin it down. Switch on Tank full when the pump stops on its own."
               />

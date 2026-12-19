@@ -358,7 +358,7 @@ describe("buildPeakEndVerdict", () => {
       unit: "km/L",
       spread: null,
       headline: "First Economy Range: 30–50 km/L",
-      caption: "It narrows as Full Fills and gauge readings add up.",
+      caption: "It narrows as Full Fills and Gauge Readings add up.",
     });
   });
 

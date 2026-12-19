@@ -217,7 +217,7 @@ export function buildEconomyBandSeries(
 
   const readouts = steps.map(({ fillUpId, loggedAt, estimate }): ChartReadout => {
     const dateLabel = formatDayMonth(loggedAt);
-    const range = estimate.stage === "none" ? null : estimate.economyRange;
+    const range = estimate.economyRange;
     if (!range) {
       return {
         id: fillUpId,
@@ -230,7 +230,7 @@ export function buildEconomyBandSeries(
       };
     }
     const label = economyRangeLabel(estimate, null);
-    const anchor = estimate.fullFills.some((f) => f.fillUpId === fillUpId && f.used);
+    const usedFullFill = estimate.fullFills.some((f) => f.fillUpId === fillUpId && f.used);
     const reading = label.spread ?? label.note ?? "";
     const spokenRange = label.spread
       ? `${label.value} ${unit} ${label.spread}`
@@ -241,17 +241,15 @@ export function buildEconomyBandSeries(
       valueLabel: label.value,
       unitLabel: unit,
       dateLabel,
-      detailLabel: anchor ? `${reading} · Full Fill` : reading,
-      accessibilityLabel: `After the Fill-Up on ${dateLabel}${anchor ? ", a Full Fill" : ""}: Economy Range ${spokenRange}`,
+      detailLabel: usedFullFill ? `${reading} · Full Fill` : reading,
+      accessibilityLabel: `After the Fill-Up on ${dateLabel}${usedFullFill ? ", a Full Fill" : ""}: Economy Range ${spokenRange}`,
     };
   });
   return {
     readouts,
     axisLabels: readouts.map((r) => r.dateLabel),
-    bands: steps.map(({ estimate }) =>
-      estimate.stage !== "none" && estimate.economyRange
-        ? { low: estimate.economyRange.low, high: estimate.economyRange.high }
-        : null
+    bands: steps.map(({ estimate: { economyRange: range } }) =>
+      range ? { low: range.low, high: range.high } : null
     ),
   };
 }
