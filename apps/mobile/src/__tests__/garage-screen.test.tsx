@@ -325,12 +325,23 @@ describe("Garage — Tank Capacity nudge", () => {
   it("asks a Vehicle saved before Octane asked for its capacity and gauge", async () => {
     await renderPopulated(UNCAPPED);
     expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
+    expect(nudge().getByText(/Tank Capacity and fuel gauge/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("capacity-nudge-add"));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/edit-vehicle",
       params: { vehicleId: "veh-1" },
     });
+  });
+
+  it("asks only for the Tank Capacity once the Vehicle has a gauge", async () => {
+    // Named on a Dashboard Photo, which answers only the nudge's gauge question.
+    await renderPopulated(
+      UNCAPPED.map((v) => (v.id === "veh-1" ? { ...v, gauge: { type: "needle" } } : v))
+    );
+    expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
+    expect(nudge().getByText(/Tank Capacity/)).toBeTruthy();
+    expect(nudge().queryByText(/gauge/i)).toBeNull();
   });
 
   it("never returns for a Vehicle once dismissed", async () => {

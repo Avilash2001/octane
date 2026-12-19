@@ -19,6 +19,8 @@ const MAX_FRAMES = 15;
 export interface ScanCapture {
   photoUri: string;
   reading: ScanReading;
+  /** The frames it was read from, to read the same photo again (e.g. once its gauge is known). */
+  frames: readonly ScanFrame[];
 }
 
 /**
@@ -54,7 +56,8 @@ export function ScanCamera({
     try {
       const { uri } = await viewfinder.current.capture();
       void Haptics.selectionAsync();
-      onCaptured({ photoUri: uri, reading: readScan(frames.current, context) });
+      const read = frames.current;
+      onCaptured({ photoUri: uri, reading: readScan(read, context), frames: read });
     } catch {
       // The capture failed: stay live so the rider can try again.
       snapping.current = false;

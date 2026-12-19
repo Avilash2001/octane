@@ -8,6 +8,8 @@ import { obsidian, radius, typography } from "@/theme";
 /**
  * The one-time nudge for a Vehicle saved before Octane asked for its Tank
  * Capacity and gauge. Answering (saving its details) or "Not now" retires it.
+ * Its gauge question is answered once the Vehicle has a gauge (say, named on
+ * a Dashboard Photo), and then it asks for the Tank Capacity alone.
  */
 export function CapacityNudge({
   vehicle,
@@ -18,6 +20,7 @@ export function CapacityNudge({
   onAdd: () => void;
   onDismiss: () => void;
 }) {
+  const asking = vehicle.gauge ? "Tank Capacity" : "Tank Capacity and fuel gauge";
   return (
     <View
       testID="capacity-nudge"
@@ -38,8 +41,7 @@ export function CapacityNudge({
             {`How big is ${vehicle.name}'s tank?`}
           </Text>
           <Text style={[typography.footnote, { color: obsidian.ivoryMuted }]}>
-            Add its Tank Capacity and fuel gauge, and Octane can work out its fuel
-            economy even when you don&rsquo;t fill to full.
+            {`Add its ${asking}, and Octane can work out its fuel economy even when you don\u2019t fill to full.`}
           </Text>
         </View>
       </View>

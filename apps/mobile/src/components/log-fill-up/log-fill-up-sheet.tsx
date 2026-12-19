@@ -4,6 +4,7 @@ import {
   getFuelVariantMeta,
   type FillUp,
   type FuelEstimate,
+  type Gauge,
 } from "@octane/core";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -22,6 +23,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FillUpDetails } from "@/components/log-fill-up/fill-up-details";
 import { FillUpDraftBar } from "@/components/log-fill-up/fill-up-draft-bar";
+import { GaugeQuestion } from "@/components/log-fill-up/gauge-question";
 import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
@@ -31,6 +33,8 @@ import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
+import { readGauge } from "@/scan/gauge";
+import type { ScanFrame } from "@/scan/scan-reader";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
@@ -179,6 +183,7 @@ function FillUpForm({
     localQuotes,
     addFillUp,
     updateFillUp,
+    updateVehicle,
     scanPort,
     fillUpDraft: storedDraft,
     saveFillUpDraft,
@@ -225,6 +230,13 @@ function FillUpForm({
   const [scanCount, setScanCount] = useState(0);
   // Set when a Dashboard Photo's odometer picked another Vehicle.
   const [switchedTo, setSwitchedTo] = useState<string | null>(null);
+  // The Dashboard Photo's frames, to read its gauge once the rider names it.
+  const dashboardFramesRef = useRef<{ photoUri: string; frames: readonly ScanFrame[] } | null>(
+    null
+  );
+  const [gaugeSaving, setGaugeSaving] = useState(false);
+  // Skipped, the gauge stays unset and this form asks no more.
+  const [gaugeSkipped, setGaugeSkipped] = useState(false);
 
   // Photos live in the private cache only as long as the Fill-Up Draft
   // (ADR 0005); photos no draft holds go when the form closes.
@@ -322,6 +334,8 @@ function FillUpForm({
   const fullFillGuessed = editing !== undefined && fullFillAnswer === null;
   const copy = editing ? EDIT_COPY : LOG_COPY;
   const gaugeMarks = gaugeRowMarks(vehicle?.gauge);
+  // A Dashboard Photo of a Vehicle with no gauge set asks for it in place of the picker.
+  const gaugeQuestionPhoto = !editing && !gaugeSkipped ? form.photos.dashboard : undefined;
   const validation = validateFillUpInputs(inputs, { submitted, ...validationOptions });
 
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
@@ -345,7 +359,7 @@ function FillUpForm({
     void openCamera(slot);
   }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onCaptured = (tapped: ScanSlot, { photoUri, reading }: ScanCapture) => {
+  const onCaptured = (tapped: ScanSlot, { photoUri, reading, frames }: ScanCapture) => {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
@@ -358,7 +372,10 @@ function FillUpForm({
       ? ({ type: "vehicleSelected", vehicleId: matched.id } as const)
       : null;
     if (switchAction) dispatch(switchAction);
-    if (slot === "dashboard") setSwitchedTo(matched?.name ?? null);
+    if (slot === "dashboard") {
+      setSwitchedTo(matched?.name ?? null);
+      dashboardFramesRef.current = { photoUri, frames };
+    }
     // After the switch, so its reset doesn't clear the gauge read off the matched Vehicle.
     const action = { type: "scanRead", slot, photoUri, fields, gauge } as const;
     dispatch(action);
@@ -375,6 +392,48 @@ function FillUpForm({
           vehicleId: matched?.id ?? vehicle.id,
         },
       });
+    }
+  };
+
+  /**
+   * The inline gauge answer: saved to the Vehicle through the Vehicle update,
+   * then the gauge is read from the same Dashboard Photo.
+   */
+  const answerGauge = async (gauge: Gauge) => {
+    if (!vehicle || gaugeSaving) return;
+    setGaugeSaving(true);
+    try {
+      await updateVehicle(
+        vehicle.id,
+        {
+          name: vehicle.name,
+          makeModel: vehicle.makeModel,
+          year: vehicle.year,
+          distanceUnit: vehicle.distanceUnit,
+          volumeUnit: vehicle.volumeUnit,
+          currency: vehicle.currency,
+          defaultFuelVariant: vehicle.defaultFuelVariant,
+          accentColor: vehicle.accentColor,
+          gauge,
+        },
+        // It answers only the Capacity Nudge's gauge question.
+        { gaugeOnly: true }
+      );
+      const captured = dashboardFramesRef.current;
+      const photoUri = form.photos.dashboard;
+      if (photoUri && captured?.photoUri === photoUri) {
+        dispatch({
+          type: "scanRead",
+          slot: "dashboard",
+          photoUri,
+          fields: {},
+          gauge: readGauge(captured.frames.map((frame) => frame.luma), gauge),
+        });
+      }
+    } catch {
+      // Not saved: the question stays, to answer again.
+    } finally {
+      setGaugeSaving(false);
     }
   };
 
@@ -625,6 +684,13 @@ function FillUpForm({
               onChange={(reading) => dispatch({ type: "gaugeReadingSet", gaugeReading: reading })}
               scanTag={form.scanTags.gauge}
               photoUri={form.photos.dashboard}
+            />
+          ) : gaugeQuestionPhoto ? (
+            <GaugeQuestion
+              photoUri={gaugeQuestionPhoto}
+              saving={gaugeSaving}
+              onAnswer={(gauge) => void answerGauge(gauge)}
+              onSkip={() => setGaugeSkipped(true)}
             />
           ) : null}
         </View>
