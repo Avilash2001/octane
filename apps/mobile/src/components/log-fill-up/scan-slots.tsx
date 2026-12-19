@@ -7,12 +7,9 @@ import { obsidian, radius, typography } from "@/theme";
 import type { ScanSlot } from "@/view-models/log-fill-up-view-model";
 
 const SLOT_COPY: Record<ScanSlot, { title: string; hint: string }> = {
-  dashboard: { title: "1 · Dashboard", hint: "Coming soon" },
+  dashboard: { title: "1 · Dashboard", hint: "Before fuelling" },
   pump: { title: "2 · Pump", hint: "After the pump stops" },
 };
-
-/** Slots that read in this build; the Dashboard Photo comes next. */
-const READING_SLOTS: ReadonlySet<ScanSlot> = new Set(["pump"]);
 
 /**
  * The two Scan photo slots above the Log Fill-Up inputs. A slot opens the
@@ -40,7 +37,6 @@ export function ScanSlots({
             key={slot}
             slot={slot}
             photoUri={photos[slot]}
-            enabled={READING_SLOTS.has(slot)}
             onPress={() => onOpenCamera(slot)}
             onView={setViewing}
           />
@@ -77,13 +73,11 @@ export function ScanSlots({
 function PhotoSlot({
   slot,
   photoUri,
-  enabled,
   onPress,
   onView,
 }: {
   slot: ScanSlot;
   photoUri: string | undefined;
-  enabled: boolean;
   onPress: () => void;
   onView: (uri: string) => void;
 }) {
@@ -93,9 +87,7 @@ function PhotoSlot({
       testID={`scan-slot-${slot}`}
       accessibilityRole="button"
       accessibilityLabel={`${copy.title} photo`}
-      accessibilityHint={enabled ? (photoUri ? "Take it again" : copy.hint) : copy.hint}
-      accessibilityState={{ disabled: !enabled }}
-      disabled={!enabled}
+      accessibilityHint={photoUri ? "Take it again" : copy.hint}
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
@@ -107,7 +99,6 @@ function PhotoSlot({
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: photoUri ? obsidian.champagne : obsidian.hairlineBright,
         backgroundColor: pressed ? obsidian.surfaceRaised : obsidian.surface,
-        opacity: enabled ? 1 : 0.55,
       })}
     >
       <Text style={[typography.micro, { color: obsidian.ivory }]}>{copy.title}</Text>
@@ -127,7 +118,7 @@ function PhotoSlot({
         </Pressable>
       ) : (
         <View style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Camera size={18} color={enabled ? obsidian.champagne : obsidian.ivorySubtle} />
+          <Camera size={18} color={obsidian.champagne} />
           <Text style={[typography.footnote, { flexShrink: 1, color: obsidian.ivorySubtle }]}>
             {copy.hint}
           </Text>

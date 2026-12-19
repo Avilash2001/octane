@@ -43,6 +43,7 @@ import {
   gaugeRowMarks,
   newFillUpForm,
   prefillFullFill,
+  scanPlacement,
   validateFillUpInputs,
   type FillUpField,
   type FillUpInputs,
@@ -260,12 +261,13 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     if (status === "granted") setCamera(slot);
   };
 
-  const onCaptured = (slot: ScanSlot, { photoUri, reading }: ScanCapture) => {
+  const onCaptured = (tapped: ScanSlot, { photoUri, reading }: ScanCapture) => {
+    // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
+    // A photo taken in the wrong slot is used for the one it shows.
+    const { slot, fields } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
-    // The pump's price per unit only checked the amounts: it fills no field.
-    const fields = slot === "pump" ? { fuel: reading.fields.fuel, cost: reading.fields.cost } : {};
     dispatch({ type: "scanRead", slot, photoUri, fields });
     setScanCount((count) => count + 1);
   };
@@ -548,7 +550,10 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         <ScanCamera
           port={scanPort}
           guide={SCAN_GUIDES[camera]}
-          context={{ benchmarkPrice: comparableBenchmarkPrice(vehicle, quote) }}
+          context={{
+            benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
+            lastOdometer: previousFillUp?.odometer ?? null,
+          }}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}
         />

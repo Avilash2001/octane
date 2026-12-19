@@ -53,3 +53,11 @@ export function pumpFrame({
   if (rate !== undefined) rows.push(["RATE", rate]);
   return frameOf(rows);
 }
+
+/**
+ * An instrument cluster: each row a line of the display, e.g.
+ * `[["ODO", "18520", "km"], ["TRIP", "A", "245.3"], ["10:45"]]`.
+ */
+export function dashboardFrame(...rows: readonly (readonly string[])[]): ScanFrame {
+  return frameOf(rows);
+}
