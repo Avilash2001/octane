@@ -20,5 +20,10 @@ describe("privacy policy", () => {
       assert.match(text, /public price file/);
       assert.match(text, /sends no personal data/);
     });
+
+    it(`${name} says Scan photos are read on the phone and deleted, never uploaded`, () => {
+      assert.match(text, /Scan/);
+      assert.match(text, /read on your phone and deleted, never uploaded/);
+    });
   }
 });
