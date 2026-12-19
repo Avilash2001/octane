@@ -1,7 +1,9 @@
+import { claimedEconomyFor, economyRangeLabel } from "./economy-label.ts";
 import { computeFuelEstimate } from "./fuel-estimate.ts";
 import { getFuelVariantMeta } from "./fuel-prices.ts";
 import type {
   FillUp,
+  FuelEstimate,
   FleetAnalytics,
   FuelVariantId,
   FuelVariantSummary,
@@ -22,18 +24,35 @@ import {
   formatElapsed,
 } from "./units.ts";
 
+const NO_ECONOMY = { fuelEconomy: null, lPer100Km: null, kmPerLiter: null, mpg: null };
+
+/** Live Fill-Ups in tank order: odometer, then time, then id (as the fuel estimate orders them). */
 function sortFillUpsAsc(fillUps: FillUp[]): FillUp[] {
   return [...fillUps]
     .filter((f) => !f.deletedAt)
-    .sort((a, b) => {
-      if (a.odometer !== b.odometer) return a.odometer - b.odometer;
-      return Date.parse(a.loggedAt) - Date.parse(b.loggedAt);
-    });
+    .sort(
+      (a, b) =>
+        a.odometer - b.odometer ||
+        Date.parse(a.loggedAt) - Date.parse(b.loggedAt) ||
+        (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+    );
 }
 
+/** Ids of the Fill-Ups the fuel estimate kept as Full Fills. */
+function keptFullFillIds(estimate: FuelEstimate): ReadonlySet<string> {
+  return new Set(estimate.fullFills.filter((f) => f.used).map((f) => f.fillUpId));
+}
+
+/**
+ * A Vehicle's Intervals in tank order. An Interval's own Fuel Economy (and
+ * its cost per distance) is exact, and present, only when both its Fill-Ups
+ * are Full Fills the fuel estimate kept; anywhere else the litres added say
+ * nothing about the litres burned, so it is null.
+ */
 export function computeIntervals(
   vehicle: Vehicle,
-  fillUps: FillUp[]
+  fillUps: FillUp[],
+  fullFillIds: ReadonlySet<string> = keptFullFillIds(computeFuelEstimate(vehicle, fillUps))
 ): IntervalMetric[] {
   const ordered = sortFillUpsAsc(
     fillUps.filter((f) => f.vehicleId === vehicle.id)
@@ -54,15 +73,18 @@ export function computeIntervals(
     const distanceDelta = Math.max(0, curr.odometer - prev.odometer);
     const pricePerUnit = curr.fuelAmount > 0 ? curr.totalCost / curr.fuelAmount : 0;
 
-    const economy = computeEconomyMetrics(
-      distanceDelta,
-      curr.fuelAmount,
-      vehicle.distanceUnit,
-      vehicle.volumeUnit
-    );
+    const exact = fullFillIds.has(prev.id) && fullFillIds.has(curr.id);
+    const economy = exact
+      ? computeEconomyMetrics(
+          distanceDelta,
+          curr.fuelAmount,
+          vehicle.distanceUnit,
+          vehicle.volumeUnit
+        )
+      : NO_ECONOMY;
 
     const costPerDistance =
-      distanceDelta > 0 ? curr.totalCost / distanceDelta : null;
+      exact && distanceDelta > 0 ? curr.totalCost / distanceDelta : null;
     const costPerDay = elapsedDays > 0.01 ? curr.totalCost / elapsedDays : null;
     const fuelPerDay = elapsedDays > 0.01 ? curr.fuelAmount / elapsedDays : null;
 
@@ -131,7 +153,8 @@ export function computeVehicleAnalytics(
   const ordered = sortFillUpsAsc(
     fillUps.filter((f) => f.vehicleId === vehicle.id)
   );
-  const intervals = computeIntervals(vehicle, ordered);
+  const fuelEstimate = computeFuelEstimate(vehicle, ordered);
+  const intervals = computeIntervals(vehicle, ordered, keptFullFillIds(fuelEstimate));
 
   const totalFuelAdded = ordered.reduce((sum, f) => sum + f.fuelAmount, 0);
   const totalSpent = ordered.reduce((sum, f) => sum + f.totalCost, 0);
@@ -153,27 +176,19 @@ export function computeVehicleAnalytics(
     ? Math.max(0, now.getTime() - Date.parse(latestFillUp.loggedAt))
     : null;
 
-  const economyValues = intervals
-    .map((iv) => iv.fuelEconomy)
-    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-
-  const averageFuelEconomy = avg(economyValues);
-  const recentEconomyValues = economyValues.slice(-3);
-  const priorEconomyValues = economyValues.slice(0, -3);
-  const recentFuelEconomy = avg(recentEconomyValues);
-  const priorFuelEconomy = avg(priorEconomyValues);
-  const economyTrendPct =
-    recentFuelEconomy && priorFuelEconomy && priorFuelEconomy > 0
-      ? ((recentFuelEconomy - priorFuelEconomy) / priorFuelEconomy) * 100
-      : null;
-
-  const bestFuelEconomy =
-    economyValues.length > 0 ? Math.max(...economyValues) : null;
-
-  const costPerDistValues = intervals
-    .map((iv) => iv.costPerDistance)
-    .filter((v): v is number => typeof v === "number" && Number.isFinite(v));
-  const averageCostPerDistance = avg(costPerDistValues);
+  // Cost per distance: the window's average price over the Economy Range.
+  const range = fuelEstimate.economyRange;
+  const windowFills = ordered.slice(ordered.length - fuelEstimate.windowFillCount);
+  const windowFuel = windowFills.reduce((sum, f) => sum + f.fuelAmount, 0);
+  const windowPricePerUnit =
+    windowFuel > 0 ? windowFills.reduce((sum, f) => sum + f.totalCost, 0) / windowFuel : null;
+  const pricedRange = range && windowPricePerUnit !== null ? range : null;
+  const averageCostPerDistance = pricedRange
+    ? windowPricePerUnit! / pricedRange.middle
+    : null;
+  const costPerDistanceRange = pricedRange
+    ? { low: windowPricePerUnit! / pricedRange.high, high: windowPricePerUnit! / pricedRange.low }
+    : null;
 
   const totalSpanDays =
     ordered.length >= 2
@@ -229,25 +244,15 @@ export function computeVehicleAnalytics(
     }));
 
   // Variant breakdown
-  const intervalByFillId = new Map<string, IntervalMetric>(
-    intervals.map((iv) => [iv.fillUpId, iv])
-  );
   const variantBuckets = new Map<
     FuelVariantId,
-    { fuel: number; spent: number; count: number; economies: number[] }
+    { fuel: number; spent: number; count: number }
   >();
   for (const f of ordered) {
-    const bucket = variantBuckets.get(f.fuelVariant) ?? {
-      fuel: 0,
-      spent: 0,
-      count: 0,
-      economies: [],
-    };
+    const bucket = variantBuckets.get(f.fuelVariant) ?? { fuel: 0, spent: 0, count: 0 };
     bucket.fuel += f.fuelAmount;
     bucket.spent += f.totalCost;
     bucket.count += 1;
-    const iv = intervalByFillId.get(f.id);
-    if (iv?.fuelEconomy) bucket.economies.push(iv.fuelEconomy);
     variantBuckets.set(f.fuelVariant, bucket);
   }
   const variantBreakdown: FuelVariantSummary[] = [...variantBuckets.entries()]
@@ -258,7 +263,6 @@ export function computeVehicleAnalytics(
       totalFuel: b.fuel,
       totalSpent: b.spent,
       avgPricePerUnit: b.fuel > 0 ? b.spent / b.fuel : 0,
-      avgEconomy: avg(b.economies),
     }))
     .sort((a, b) => b.totalSpent - a.totalSpent);
 
@@ -302,11 +306,8 @@ export function computeVehicleAnalytics(
     totalDistanceTracked,
     averagePricePerUnit,
     latestPricePerUnit,
-    averageFuelEconomy,
-    recentFuelEconomy,
-    economyTrendPct,
-    bestFuelEconomy,
     averageCostPerDistance,
+    costPerDistanceRange,
     averageCostPerDay,
     averageDaysBetweenFills,
     averageSpendPerFill,
@@ -316,8 +317,44 @@ export function computeVehicleAnalytics(
     spendByMonth,
     variantBreakdown,
     localPriceInsight,
-    fuelEstimate: computeFuelEstimate(vehicle, ordered),
+    fuelEstimate,
   };
+}
+
+/**
+ * The focused Vehicle's Economy Range card, worded as the overview words it:
+ * narrow "42 km/L ± 3", wide "30–50 km/L" while learning, or at stage none
+ * the Model Profile's claimed figure. No card when there is nothing to show.
+ */
+function economyRangeCard(vehicle: Vehicle, estimate: FuelEstimate): InsightCard | null {
+  const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
+  const label = economyRangeLabel(estimate, claimedEconomyFor(vehicle));
+  const card = { id: "economy-range", title: "Fuel Economy", category: "efficiency" } as const;
+  switch (estimate.stage) {
+    case "narrow":
+      return {
+        ...card,
+        metric: `${label.value} ${unit} ${label.spread}`,
+        detail: `Typical across your last ${estimate.windowFillCount} fills on ${vehicle.name}.`,
+        tone: "positive",
+      };
+    case "wide":
+      return {
+        ...card,
+        metric: `${label.value} ${unit}`,
+        detail: `Learning · ${estimate.windowFillCount} fills on ${vehicle.name}. A Full Fill or a gauge reading narrows it.`,
+        tone: "neutral",
+      };
+    case "none":
+      return label.note === null
+        ? null
+        : {
+            ...card,
+            metric: `${label.value} ${unit}`,
+            detail: `Claimed for this model. Log Fill-Ups on ${vehicle.name} to learn its own.`,
+            tone: "neutral",
+          };
+  }
 }
 
 export function computeFleetAnalytics(params: {
@@ -369,28 +406,9 @@ export function computeFleetAnalytics(params: {
 
   if (focused) {
     const { vehicle, analytics } = focused;
-    const econUnit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
 
-    if (analytics.economyTrendPct !== null && analytics.recentFuelEconomy) {
-      const rising = analytics.economyTrendPct >= 0;
-      insights.push({
-        id: "economy-trend",
-        title: rising ? "Efficiency Improving" : "Efficiency Dip",
-        metric: `${analytics.recentFuelEconomy.toFixed(1)} ${econUnit}`,
-        detail: `${rising ? "+" : ""}${analytics.economyTrendPct.toFixed(1)}% over your last 3 fill-ups on ${vehicle.name}.`,
-        tone: rising ? "positive" : "warning",
-        category: "efficiency",
-      });
-    } else if (analytics.averageFuelEconomy !== null) {
-      insights.push({
-        id: "economy-baseline",
-        title: "Measured Economy",
-        metric: `${analytics.averageFuelEconomy.toFixed(1)} ${econUnit}`,
-        detail: `Best recorded interval reached ${analytics.bestFuelEconomy?.toFixed(1)} ${econUnit}.`,
-        tone: "positive",
-        category: "efficiency",
-      });
-    }
+    const economyCard = economyRangeCard(vehicle, analytics.fuelEstimate);
+    if (economyCard) insights.push(economyCard);
 
     if (
       analytics.timeSinceLastFillMs !== null &&
@@ -427,23 +445,6 @@ export function computeFleetAnalytics(params: {
         tone: cheaper ? "positive" : "warning",
         category: "pricing",
       });
-    }
-
-    if (analytics.variantBreakdown.length >= 2) {
-      const sortedByEconomy = [...analytics.variantBreakdown]
-        .filter((v) => v.avgEconomy !== null)
-        .sort((a, b) => (b.avgEconomy ?? 0) - (a.avgEconomy ?? 0));
-      const bestVar = sortedByEconomy[0];
-      if (bestVar?.avgEconomy) {
-        insights.push({
-          id: "variant-winner",
-          title: "Top Fuel Variant",
-          metric: bestVar.label,
-          detail: `Delivered ${bestVar.avgEconomy.toFixed(1)} ${econUnit} across ${bestVar.fillCount} fills.`,
-          tone: "positive",
-          category: "efficiency",
-        });
-      }
     }
   }
 
