@@ -558,4 +558,76 @@ describe("Fuel estimate: Conflicts", () => {
     assert.deepEqual(solve([...logged].reverse()), estimate);
     assert.deepEqual(solve([...logged.slice(7), ...logged.slice(0, 7)]), estimate);
   });
+
+  it("an odometer typed more than a tankful too high on the latest Fill-Up is a Conflict, and the range survives", () => {
+    const jupiter: Vehicle = { ...SCOOTER, tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } };
+    const at = (day: number) => `2026-11-${String(day).padStart(2, "0")}T10:00:00.000Z`;
+    const fills = [
+      fill({ id: "f1", odometer: 1000, fuelAmount: 4.73, totalCost: 526.02, fullFill: "full", gaugeReading: "reserve", loggedAt: at(1) }),
+      fill({ id: "f2", odometer: 1150, fuelAmount: 1.8, totalCost: 200, fullFill: "partial", gaugeReading: 2, loggedAt: at(4) }),
+      fill({ id: "f3", odometer: 1290, fuelAmount: 2.7, totalCost: 300, fullFill: "partial", gaugeReading: 1, loggedAt: at(7) }),
+      fill({ id: "f4", odometer: 1440, fuelAmount: 4.31, totalCost: 479.32, fullFill: "full", gaugeReading: 1, loggedAt: at(10) }),
+    ].map((f) => ({ ...f, vehicleId: jupiter.id }));
+    const before = computeVehicleAnalytics(jupiter, fills).fuelEstimate;
+    assertContains(before.economyRange, 50);
+    // 1590 typed as 2440: 1000 km on what a 5.1 L tank and 1.8 L could never cover.
+    const typo = { ...fill({ id: "f5", odometer: 2440, fuelAmount: 1.8, totalCost: 200, fullFill: "partial", loggedAt: at(13) }), vehicleId: jupiter.id };
+
+    const estimate = computeVehicleAnalytics(jupiter, [...fills, typo]).fuelEstimate;
+
+    assert.deepEqual(estimate.conflicts, [
+      { fillUpId: "f5", direction: "burned_more_than_held", likelyCauses: ["odometer_too_high", "fill_not_logged"] },
+    ]);
+    assertContains(estimate.economyRange, 50);
+    assert.ok(estimate.economyRange!.halfWidth <= 0.05 * 50, `±${estimate.economyRange!.halfWidth}`);
+    assert.ok(estimate.fuelLeft, "still knows the Fuel Left");
+  });
+
+  /** True economy between two of the rider's fills. */
+  const trueEconomyBetween = (rider: SimulatedRider, from: number, to: number) => {
+    let burned = rider.levelsAfter[from]! - rider.levelsAfter[to]!;
+    for (let i = from + 1; i <= to; i++) burned += rider.fillUps[i]!.fuelAmount;
+    return (rider.fillUps[to]!.odometer - rider.fillUps[from]!.odometer) / burned;
+  };
+
+  it("an odometer typed with an extra digit on the latest Fill-Up leaves that Interval out, and the rest still holds the truth", () => {
+    const rider = fullFiller(7);
+    const last = rider.fillUps.length - 1;
+    const logged = rider.fillUps.map((f, i) => (i === last ? { ...f, odometer: f.odometer * 10 } : f));
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    assert.deepEqual(estimate.conflicts, [
+      {
+        fillUpId: logged[last]!.id,
+        direction: "burned_more_than_held",
+        likelyCauses: ["odometer_too_high", "fill_not_logged", "wrong_full_fill"],
+      },
+    ]);
+    // Its distance is unknown, so the range is the rest of the window's.
+    assertContains(estimate.economyRange, trueEconomyBetween(rider, last + 1 - estimate.windowFillCount, last - 1));
+    assert.equal(estimate.stage, "narrow");
+  });
+
+  it("an odometer typed with an extra digit on a middle Fill-Up is a Conflict on it, and the range still holds the truth", () => {
+    const rider = fullFiller(7);
+    const typo = 10;
+    const last = rider.fillUps.length - 1;
+    // Out of order now: tank order puts it last, as if it had been ridden on from the latest fill.
+    const logged = rider.fillUps.map((f, i) => (i === typo ? { ...f, odometer: f.odometer * 10 } : f));
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    const onTypo = estimate.conflicts.find((c) => c.fillUpId === logged[typo]!.id);
+    assert.deepEqual(onTypo, {
+      fillUpId: logged[typo]!.id,
+      direction: "burned_more_than_held",
+      likelyCauses: ["odometer_too_high", "fill_not_logged", "wrong_full_fill"],
+    });
+    assert.notEqual(estimate.stage, "none");
+    // The window as the estimate saw it, up to the latest real fill.
+    const windowStart = last - (estimate.windowFillCount - 1);
+    assertContains(estimate.economyRange, trueEconomyBetween(rider, windowStart, last));
+  });
 });
+
