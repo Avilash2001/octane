@@ -4,15 +4,21 @@
  * it runs directly under `node --test`.
  */
 import {
+  computeEconomyRangeHistory,
+  economyRangeLabel,
+  economyShiftLabel,
   FUEL_VARIANTS,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
   matchBenchmarkCity,
+  NO_ECONOMY_LABEL,
   pricesFromRateSheet,
+  RIDING_VARIATION_CAP,
+  RIDING_VARIATION_FLOOR,
+  type FillUp,
   type FuelVariantId,
-  type IntervalMetric,
   type LocalFuelPriceQuote,
   type MonthlySpendPoint,
   type RateSheet,
@@ -22,7 +28,11 @@ import {
 } from "@octane/core";
 import { benchmarkPriceFor, formatUnitPrice } from "./fuel-pricing.ts";
 import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
-import { formatOdometer } from "./overview-view-model.ts";
+import {
+  claimedEconomyFromModelProfile,
+  economyHeadline,
+  type ClaimedEconomyLookup,
+} from "./overview-view-model.ts";
 
 const PLACEHOLDER = "--";
 const MONTH_NAMES = [
@@ -51,11 +61,50 @@ export interface ChartSeries {
   axisLabels: string[];
 }
 
+/** One step of the Economy Range band: the range's low and high economy. */
+export interface EconomyBandSpan {
+  low: number;
+  high: number;
+}
+
+/** The Economy Range band: one readout and one span (null: no range) per Fill-Up. */
+export interface EconomyBandSeries extends ChartSeries {
+  bands: (EconomyBandSpan | null)[];
+}
+
 export interface SummaryCellModel {
   key: "cadence" | "dailyBurn" | "sinceLastFillUp";
   label: string;
   value: string;
   caption: string;
+}
+
+/** The Economy Range headline above the Fuel Economy chart, as the overview words it. */
+export interface EconomyRangeReadoutModel {
+  /** "42" (narrow), "30–50" (wide), "~50" (claimed) or "—" (nothing yet). */
+  value: string;
+  unit: string;
+  /** "± 3" when narrow. */
+  spread: string | null;
+  /** "learning · 3 fills" while wide; "claimed for this model" for a claim. */
+  note: string | null;
+  /** Greyed out: no Economy Range yet. */
+  muted: boolean;
+  accessibilityLabel: string;
+}
+
+/**
+ * Drift, or a quiet note when economy rose: the current Economy Range set
+ * against the window before it. Absent while economy holds steady.
+ */
+export interface DriftNoteModel {
+  tone: "warning" | "positive";
+  /** "Drift" or "Economy Up". */
+  title: string;
+  /** "Down ~12%" or "Up ~8%". */
+  headline: string;
+  /** "Economy down ~12% since October: tyre pressure, chain or air filter worth a look". */
+  text: string;
 }
 
 export interface FuelVariantRowModel {
@@ -65,7 +114,6 @@ export interface FuelVariantRowModel {
   fillCountLabel: string;
   volumeLabel: string;
   avgPumpUnitPriceLabel: string;
-  economyLabel: string | null;
   /** Share of this Vehicle's total fuel volume, 0–1, for the hairline meter. */
   volumeShare: number;
 }
@@ -128,35 +176,213 @@ function formatMonthYear(monthKey: string): string {
 }
 
 /**
- * Fuel economy per Interval, oldest first. Intervals without a measurable
- * economy (e.g. a zero-distance correction) are left out of the curve.
+ * The Vehicle's Economy Range at its stage: the same figure the Vehicle Pass
+ * shows, so the app never shows two economies.
  */
-export function buildEconomySeries(
+export function buildEconomyRangeReadout(
   vehicle: Vehicle,
-  intervals: readonly IntervalMetric[]
-): ChartSeries {
+  analytics: VehicleAnalytics,
+  claimedEconomyFor: ClaimedEconomyLookup = claimedEconomyFromModelProfile
+): EconomyRangeReadoutModel {
   const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
-  const readouts = intervals
-    .filter(
-      (iv): iv is IntervalMetric & { fuelEconomy: number } =>
-        typeof iv.fuelEconomy === "number" && Number.isFinite(iv.fuelEconomy)
-    )
-    .map((iv) => {
-      const valueLabel = iv.fuelEconomy.toFixed(1);
-      const dateLabel = formatDayMonth(iv.loggedAt);
-      const distance = `+${formatOdometer(iv.distanceDelta, vehicle)}`;
-      const elapsed = formatElapsed(iv.elapsedMs);
+  const headline = economyHeadline(analytics.fuelEstimate, claimedEconomyFor(vehicle));
+  if (headline.economyValue === NO_ECONOMY_LABEL) {
+    return {
+      value: "—",
+      unit,
+      spread: null,
+      note: null,
+      muted: true,
+      accessibilityLabel: "No Economy Range yet",
+    };
+  }
+  const spoken = [
+    `Economy Range ${headline.economyValue.replace("–", " to ")} ${unit}`,
+    headline.economySpread,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    value: headline.economyValue,
+    unit,
+    spread: headline.economySpread,
+    note: headline.economyNote,
+    muted: headline.economyMuted,
+    accessibilityLabel: headline.economyNote ? `${spoken}, ${headline.economyNote}` : spoken,
+  };
+}
+
+/** The Drift card where the Efficiency trend used to be, or a rise's quiet note; null when steady. */
+export function buildDriftNote(analytics: VehicleAnalytics): DriftNoteModel | null {
+  const label = economyShiftLabel(analytics.fuelEstimate);
+  if (!label) return null;
+  return { tone: label.tone, title: label.title, headline: label.headline, text: label.sentence };
+}
+
+/** How many of the latest Fill-Ups the Economy Range band steps through. */
+export const ECONOMY_BAND_MAX_STEPS = 24;
+
+/**
+ * The Economy Range after each of the Vehicle's latest Fill-Ups, oldest
+ * first: one band step per Fill-Up, each the engine's answer for the history
+ * up to that fill, so the band visibly narrows as Anchors arrive. Stage none
+ * draws no band: steps before the first range are left out, and a later step
+ * without one is a gap (a null band).
+ */
+export function buildEconomyBandSeries(
+  vehicle: Vehicle,
+  fillUps: readonly FillUp[],
+  maxSteps = ECONOMY_BAND_MAX_STEPS
+): EconomyBandSeries {
+  const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
+  const history = computeEconomyRangeHistory(vehicle, fillUps, { maxSteps });
+  const firstBand = history.findIndex((step) => step.estimate.economyRange !== null);
+  const steps = firstBand < 0 ? [] : history.slice(firstBand);
+
+  const readouts = steps.map(({ fillUpId, loggedAt, estimate }): ChartReadout => {
+    const dateLabel = formatDayMonth(loggedAt);
+    const range = estimate.economyRange;
+    if (!range) {
       return {
-        id: iv.fillUpId,
-        value: iv.fuelEconomy,
-        valueLabel,
+        id: fillUpId,
+        value: Number.NaN,
+        valueLabel: NO_ECONOMY_LABEL,
         unitLabel: unit,
         dateLabel,
-        detailLabel: `${distance} · ${elapsed}`,
-        accessibilityLabel: `Interval ending ${dateLabel}: ${valueLabel} ${unit} over ${distance.slice(1)} in ${elapsed}`,
+        detailLabel: "No Economy Range",
+        accessibilityLabel: `After the Fill-Up on ${dateLabel}: no Economy Range`,
       };
-    });
-  return { readouts, axisLabels: readouts.map((r) => r.dateLabel) };
+    }
+    const label = economyRangeLabel(estimate, null);
+    const usedFullFill = estimate.fullFills.some((f) => f.fillUpId === fillUpId && f.used);
+    const reading = label.spread ?? label.note ?? "";
+    const spokenRange = label.spread
+      ? `${label.value} ${unit} ${label.spread}`
+      : `${label.value.replace("–", " to ")} ${unit}, ${label.note}`;
+    return {
+      id: fillUpId,
+      value: range.middle,
+      valueLabel: label.value,
+      unitLabel: unit,
+      dateLabel,
+      detailLabel: usedFullFill ? `${reading} · Full Fill` : reading,
+      accessibilityLabel: `After the Fill-Up on ${dateLabel}${usedFullFill ? ", a Full Fill" : ""}: Economy Range ${spokenRange}`,
+    };
+  });
+  return {
+    readouts,
+    axisLabels: readouts.map((r) => r.dateLabel),
+    bands: steps.map(({ estimate: { economyRange: range } }) =>
+      range ? { low: range.low, high: range.high } : null
+    ),
+  };
+}
+
+/** One line of the Gauge Curve: a mark, or Reserve, and the fuel it stands for. */
+export interface GaugeCurveRowModel {
+  /** "mark-5" for the fifth mark, or "reserve". */
+  key: `mark-${number}` | "reserve";
+  /** "Top bar", "Middle bar", "Bar 4", "Eighth 3", or "Reserve leaves". */
+  label: string;
+  /** "≈ 0.7 L". */
+  volumeLabel: string;
+}
+
+/**
+ * The Gauge Curve in plain words: the fuel each mark stands for, top mark
+ * first as the gauge drains, and the fuel left when Reserve comes on.
+ */
+export interface GaugeCurveModel {
+  /** "Fuel each bar stands for, learned from your Gauge Readings". */
+  caption: string;
+  rows: GaugeCurveRowModel[];
+  /** Null until a Reserve reading has been logged: until then it is only the prior guess. */
+  reserve: GaugeCurveRowModel | null;
+  accessibilityLabel: string;
+}
+
+/** "Your riding varies about ±12%": how far one Interval strays from the typical economy. */
+export interface RidingVariationModel {
+  text: string;
+  caption: string;
+  accessibilityLabel: string;
+}
+
+/** "Top bar", "Middle bar", "Bar 2"; on a needle gauge, "Top eighth", "Eighth 3". */
+function markLabel(mark: number, markCount: number, noun: "bar" | "eighth"): string {
+  if (mark === markCount) return `Top ${noun}`;
+  if (mark === 1) return `Bottom ${noun}`;
+  if (markCount % 2 === 1 && mark === (markCount + 1) / 2) return `Middle ${noun}`;
+  return `${noun[0]!.toUpperCase()}${noun.slice(1)} ${mark}`;
+}
+
+/**
+ * The Gauge Curve learned from the Vehicle's Gauge Readings, in its volume
+ * unit; null until readings that fit the history have taught one. Each
+ * figure is the middle of what the history allows, so it is shown as "≈".
+ * Reserve is shown only once the Vehicle has a Reserve reading among
+ * `fillUps`: without one its threshold is just the prior (within a bar of
+ * empty), not something learned.
+ */
+export function buildGaugeCurve(
+  vehicle: Vehicle,
+  analytics: VehicleAnalytics,
+  fillUps: readonly FillUp[]
+): GaugeCurveModel | null {
+  const curve = analytics.fuelEstimate.gaugeCurve;
+  if (!curve) return null;
+  const noun = vehicle.gauge?.type === "needle" ? "eighth" : "bar";
+  const volume = (v: number) => `${v.toFixed(1)} ${vehicle.volumeUnit}`;
+  const marks = curve.fuelPerMark
+    .map((fuel, index) => ({
+      key: `mark-${index + 1}` as const,
+      label: markLabel(index + 1, curve.markCount, noun),
+      fuel,
+    }))
+    .reverse();
+  const readReserve = fillUps.some(
+    (f) => f.vehicleId === vehicle.id && !f.deletedAt && f.gaugeReading === "reserve"
+  );
+  const reserveFuel = readReserve ? (curve.reserveBelow.low + curve.reserveBelow.high) / 2 : null;
+  const spoken = marks.map((m) => `${m.label.toLowerCase()} about ${volume(m.fuel)}`).join(", ");
+  return {
+    caption: `Fuel each ${noun} stands for, learned from your Gauge Readings`,
+    rows: marks.map(({ key, label, fuel }) => ({ key, label, volumeLabel: `≈ ${volume(fuel)}` })),
+    reserve:
+      reserveFuel === null
+        ? null
+        : { key: "reserve", label: "Reserve leaves", volumeLabel: `≈ ${volume(reserveFuel)}` },
+    accessibilityLabel:
+      reserveFuel === null
+        ? `Gauge Curve: ${spoken}.`
+        : `Gauge Curve: ${spoken}. Reserve leaves about ${volume(reserveFuel)}.`,
+  };
+}
+
+/**
+ * Riding Variation once there is an Economy Range: the smallest spread that
+ * makes the history fit. At the 5% floor the history only shows it is that
+ * small or smaller; at the 30% cap, that it is that large or larger (the
+ * rest is a Conflict).
+ */
+export function buildRidingVariation(analytics: VehicleAnalytics): RidingVariationModel | null {
+  const { stage, ridingVariation } = analytics.fuelEstimate;
+  if (stage === "none" || ridingVariation === null) return null;
+  const percent = Math.round(ridingVariation * 100);
+  // Core returns the floor and the cap exactly when the history sits at them.
+  const bound =
+    ridingVariation <= RIDING_VARIATION_FLOOR
+      ? " or less"
+      : ridingVariation >= RIDING_VARIATION_CAP
+        ? " or more"
+        : null;
+  return {
+    text: bound ? `Your riding varies ±${percent}%${bound}` : `Your riding varies about ±${percent}%`,
+    caption: "How far one Interval's economy strays from your typical one: city against highway",
+    accessibilityLabel: bound
+      ? `Riding Variation: your riding varies plus or minus ${percent} percent${bound}`
+      : `Riding Variation: your riding varies about plus or minus ${percent} percent`,
+  };
 }
 
 /** Monthly spend for the most recent `maxMonths` months, oldest first. */
@@ -226,7 +452,6 @@ export function buildFuelVariantBreakdown(
   vehicle: Vehicle,
   analytics: VehicleAnalytics
 ): FuelVariantRowModel[] {
-  const economyUnit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
   const totalVolume = analytics.variantBreakdown.reduce((s, v) => s + v.totalFuel, 0);
   return analytics.variantBreakdown.map((summary) => {
     const meta = getFuelVariantMeta(summary.variant);
@@ -240,10 +465,6 @@ export function buildFuelVariantBreakdown(
         summary.totalFuel > 0
           ? formatUnitPrice(summary.avgPricePerUnit, vehicle.currency, vehicle.volumeUnit)
           : PLACEHOLDER,
-      economyLabel:
-        summary.avgEconomy !== null
-          ? `${summary.avgEconomy.toFixed(1)} ${economyUnit}`
-          : null,
       volumeShare: totalVolume > 0 ? summary.totalFuel / totalVolume : 0,
     };
   });

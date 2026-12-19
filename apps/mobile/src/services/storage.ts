@@ -1,11 +1,21 @@
-import type { FillUp, Vehicle } from "@octane/core";
+import {
+  gaugeFromColumns,
+  gaugeReadingFromColumn,
+  gaugeReadingToColumn,
+  gaugeToColumns,
+  type FillUp,
+  type FullFill,
+  type GaugeColumns,
+  type Vehicle,
+} from "@octane/core";
 import * as SQLite from "expo-sqlite";
 
 import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
-interface VehicleRow {
+/** `gauge_type` and `gauge_bar_count` from migration 2 on. */
+interface VehicleRow extends GaugeColumns {
   id: string;
   name: string;
   make_model: string | null;
@@ -38,6 +48,9 @@ interface FillUpRow {
   longitude: number | null;
   local_benchmark_price: number | null;
   notes: string | null;
+  /** From migration 2 on, like `gauge_reading`. */
+  full_fill: FullFill | null;
+  gauge_reading: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -123,6 +136,13 @@ const MIGRATIONS: ((db: SQLite.SQLiteDatabase) => Promise<void>)[] = [
     await addColumnIfMissing(db, "vehicles", "local_changed_at", "TEXT");
     await addColumnIfMissing(db, "fill_ups", "local_changed_at", "TEXT");
   },
+  // #33: the fuel-estimate facts (ADR 0004). Rows stored before them are unknown.
+  async (db) => {
+    await addColumnIfMissing(db, "vehicles", "gauge_type", "TEXT");
+    await addColumnIfMissing(db, "vehicles", "gauge_bar_count", "INTEGER");
+    await addColumnIfMissing(db, "fill_ups", "full_fill", "TEXT");
+    await addColumnIfMissing(db, "fill_ups", "gauge_reading", "TEXT");
+  },
 ];
 
 async function migrate(db: SQLite.SQLiteDatabase): Promise<void> {
@@ -151,6 +171,7 @@ function mapVehicleRow(r: VehicleRow): Vehicle {
     currency: r.currency,
     defaultFuelVariant: r.default_fuel_variant,
     tankCapacity: r.tank_capacity ?? undefined,
+    gauge: gaugeFromColumns(r),
     accentColor: r.accent_color,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -175,6 +196,8 @@ function mapFillUpRow(r: FillUpRow): FillUp {
     longitude: r.longitude ?? undefined,
     localBenchmarkPrice: r.local_benchmark_price ?? undefined,
     notes: r.notes ?? undefined,
+    fullFill: r.full_fill ?? null,
+    gaugeReading: gaugeReadingFromColumn(r.gauge_reading),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
@@ -195,12 +218,13 @@ export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
 }
 
 async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promise<void> {
+  const gauge = gaugeToColumns(vehicle.gauge);
   await db.runAsync(
     `INSERT INTO vehicles (
       id, name, make_model, year, license_plate, distance_unit, volume_unit,
-      currency, default_fuel_variant, tank_capacity, accent_color,
-      created_at, updated_at, deleted_at, local_changed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      currency, default_fuel_variant, tank_capacity, gauge_type, gauge_bar_count,
+      accent_color, created_at, updated_at, deleted_at, local_changed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       make_model = excluded.make_model,
@@ -211,6 +235,8 @@ async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promis
       currency = excluded.currency,
       default_fuel_variant = excluded.default_fuel_variant,
       tank_capacity = excluded.tank_capacity,
+      gauge_type = excluded.gauge_type,
+      gauge_bar_count = excluded.gauge_bar_count,
       accent_color = excluded.accent_color,
       updated_at = excluded.updated_at,
       deleted_at = excluded.deleted_at,
@@ -226,6 +252,8 @@ async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promis
       vehicle.currency,
       vehicle.defaultFuelVariant,
       vehicle.tankCapacity ?? null,
+      gauge.gauge_type,
+      gauge.gauge_bar_count,
       vehicle.accentColor,
       vehicle.createdAt,
       vehicle.updatedAt,
@@ -252,9 +280,9 @@ async function writeFillUp(db: SQLite.SQLiteDatabase, fillUp: FillUp): Promise<v
     `INSERT INTO fill_ups (
       id, vehicle_id, fuel_amount, total_cost, odometer, fuel_variant,
       logged_at, station_name, location_label, country_code, latitude,
-      longitude, local_benchmark_price, notes, created_at, updated_at, deleted_at,
-      local_changed_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      longitude, local_benchmark_price, notes, full_fill, gauge_reading,
+      created_at, updated_at, deleted_at, local_changed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       vehicle_id = excluded.vehicle_id,
       fuel_amount = excluded.fuel_amount,
@@ -269,6 +297,8 @@ async function writeFillUp(db: SQLite.SQLiteDatabase, fillUp: FillUp): Promise<v
       longitude = excluded.longitude,
       local_benchmark_price = excluded.local_benchmark_price,
       notes = excluded.notes,
+      full_fill = excluded.full_fill,
+      gauge_reading = excluded.gauge_reading,
       updated_at = excluded.updated_at,
       deleted_at = excluded.deleted_at,
       local_changed_at = COALESCE(excluded.local_changed_at, fill_ups.local_changed_at)`,
@@ -287,6 +317,8 @@ async function writeFillUp(db: SQLite.SQLiteDatabase, fillUp: FillUp): Promise<v
       fillUp.longitude ?? null,
       fillUp.localBenchmarkPrice ?? null,
       fillUp.notes ?? null,
+      fillUp.fullFill ?? null,
+      gaugeReadingToColumn(fillUp.gaugeReading),
       fillUp.createdAt,
       fillUp.updatedAt,
       fillUp.deletedAt ?? null,

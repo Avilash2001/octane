@@ -29,6 +29,7 @@ const VEHICLES: Vehicle[] = [
     volumeUnit: "L",
     currency: "INR",
     defaultFuelVariant: "petrol_normal",
+    tankCapacity: 50,
     accentColor: "#F59E0B",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -83,6 +84,13 @@ const FILL_UPS: FillUp[] = [
     updatedAt: "2026-01-22T10:00:00.000Z",
   },
 ];
+
+const SCOOTER: Vehicle = { ...VEHICLES[0]!, id: "veh-scooter", name: "Scooter", tankCapacity: 5 };
+const scooterFill = (fill: Partial<FillUp> & Pick<FillUp, "id">): FillUp => ({
+  ...FILL_UPS[0]!,
+  vehicleId: SCOOTER.id,
+  ...fill,
+});
 
 const SAFE_AREA_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -195,14 +203,20 @@ describe("Overview — Vault Deck", () => {
   });
 
   describe("Vehicle Pass carousel", () => {
-    it("shows each Vehicle Pass with Fuel Variant, economy and latest odometer", async () => {
+    it("shows each Vehicle Pass with Fuel Variant, Economy Range and latest odometer", async () => {
       await renderPopulated();
 
       const creta = within(screen.getByTestId("vehicle-pass-veh-1"));
       expect(creta.getByText("Daily Creta")).toBeTruthy();
       expect(creta.getByText("Petrol")).toBeTruthy();
-      expect(creta.getByText("13.0")).toBeTruthy();
+      // Two ₹ top-ups into a 50 L tank, 520 km apart: 25–50 L burned.
+      expect(creta.getByText("10–21")).toBeTruthy();
       expect(creta.getByText("km/L")).toBeTruthy();
+      expect(creta.getByText("learning · 2 fills")).toBeTruthy();
+
+      // No Tank Capacity and a single Fill-Up: nothing honest to show yet.
+      const himalayan = within(screen.getByTestId("vehicle-pass-veh-2"));
+      expect(himalayan.getByText("—")).toBeTruthy();
       expect(creta.getByText("18,520 km")).toBeTruthy();
       expect(creta.getByText(/ ago$/)).toBeTruthy();
     });
@@ -210,9 +224,11 @@ describe("Overview — Vault Deck", () => {
     it("tapping a pass selects that Vehicle with a selection haptic and updates the strip and ledger", async () => {
       await renderPopulated();
       expect(ledgerRowIds()).toEqual(["fill-2", "fill-1"]);
+      // The range covers the ₹4,000 for 40 L (₹100/L), 520 km on 25–50 L burned
+      // (10.4–20.8 km/L): a span per km.
       expect(
         within(screen.getByTestId("telemetry-costPerDistance")).getByText(
-          "₹7.69"
+          "₹4.81–₹9.62"
         )
       ).toBeTruthy();
 
@@ -311,8 +327,36 @@ describe("Overview — Vault Deck", () => {
     });
   });
 
+  describe("Fuel Left", () => {
+    it("words Fuel Left from the last fill, in the Vehicle's units", async () => {
+      await renderOverview({
+        vehicles: [SCOOTER],
+        fillUps: [
+          scooterFill({ id: "w1", fuelAmount: 4.2, totalCost: 432.26, fullFill: "full", odometer: 1000 }),
+          scooterFill({ id: "w2", fuelAmount: 3, totalCost: 308.76, fullFill: "partial", odometer: 1150, loggedAt: "2026-01-13T10:00:00.000Z" }),
+        ],
+      });
+
+      const note = await screen.findByTestId("overview-fuel-left");
+      expect(within(note).getByText("After your last fill")).toBeTruthy();
+      expect(
+        within(note).getByText(/^3\.0–5\.0 L, good for about 90–260 km, until 1,240–1,410 on the odometer, around /)
+      ).toBeTruthy();
+      expect(note.props.accessibilityLabel).toMatch(/^After your last fill: 3\.0–5\.0 L, /);
+    });
+
+    it("shows no Fuel Left for a Vehicle without a Tank Capacity", async () => {
+      await renderOverview({ vehicles: [VEHICLES[1]!], fillUps: FILL_UPS });
+      await waitFor(() => {
+        expect(screen.getByTestId("vehicle-pass-veh-2")).toBeTruthy();
+      });
+
+      expect(screen.queryByTestId("overview-fuel-left")).toBeNull();
+    });
+  });
+
   describe("Fill-Up ledger", () => {
-    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and Interval economy", async () => {
+    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and distance since the last fill", async () => {
       await renderPopulated();
 
       const latest = within(screen.getByTestId("fill-up-row-fill-2"));
@@ -321,13 +365,58 @@ describe("Overview — Vault Deck", () => {
       expect(latest.getByText("PETROL")).toBeTruthy();
       expect(latest.getByText("18,520 km • ₹100.00/L")).toBeTruthy();
       expect(latest.getByText("₹4,000")).toBeTruthy();
-      expect(latest.getByText("13.0 km/L")).toBeTruthy();
+      // Two ₹ top-ups, neither a Full Fill: the distance, never a per-fill economy.
+      expect(latest.getByText("+520 km")).toBeTruthy();
+      expect(latest.queryByText(/km\/L/)).toBeNull();
 
       // Every row carries its date stamp; the first Fill-Up has no Interval yet.
       const first = within(screen.getByTestId("fill-up-row-fill-1"));
       expect(first.getByText("10")).toBeTruthy();
       expect(first.getByText("Jan")).toBeTruthy();
       expect(first.getByText("First Fill-Up")).toBeTruthy();
+    });
+
+    it("labels a Fill-Up the Economy Range can't fit with a quiet hint, and no pop-up", async () => {
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      // Back at the last odometer with 3.4 L more: more added than there was room for.
+      await renderOverview({
+        vehicles: [SCOOTER],
+        fillUps: [
+          scooterFill({ id: "s1", odometer: 1000, fuelAmount: 4.2, totalCost: 420, fullFill: "full", loggedAt: "2026-01-01T10:00:00.000Z" }),
+          scooterFill({ id: "s2", odometer: 1150, fuelAmount: 3, totalCost: 300, fullFill: "partial", loggedAt: "2026-01-04T10:00:00.000Z" }),
+          scooterFill({ id: "s3", odometer: 1150, fuelAmount: 3.4, totalCost: 340, fullFill: "full", loggedAt: "2026-01-08T10:00:00.000Z" }),
+        ],
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("fill-up-row-s3")).toBeTruthy();
+      });
+
+      expect(screen.getByTestId("fill-up-conflict-s3").props.children).toBe(
+        "The odometer looks too low, or Tank Capacity may be too small"
+      );
+      expect(screen.queryByTestId("fill-up-conflict-s2")).toBeNull();
+      expect(
+        within(screen.getByTestId("fill-up-row-s3")).getByRole("button", {
+          name: /^Edit Fill-Up: .*, Conflict: The odometer looks too low, or Tank Capacity may be too small$/,
+        })
+      ).toBeTruthy();
+      expect(alertSpy).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
+    });
+
+    it("opens a Fill-Up for editing when its row is tapped", async () => {
+      await renderPopulated();
+
+      await fireEvent.press(
+        within(screen.getByTestId("fill-up-row-fill-2")).getByRole("button", {
+          name: /^Edit Fill-Up: /,
+        })
+      );
+
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: "/edit-fillup",
+        params: { fillUpId: "fill-2" },
+      });
     });
 
     it("asks for native confirmation before deleting a Fill-Up", async () => {

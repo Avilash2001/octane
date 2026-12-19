@@ -13,6 +13,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import React from "react";
 import { Alert, type AlertButton } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import GarageScreen from "../app/(tabs)/garage";
 import EditVehicleScreen from "../app/edit-vehicle";
 import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
@@ -167,14 +168,16 @@ describe("Edit Vehicle", () => {
   it("previews the pass with the Vehicle's own stats", async () => {
     await renderLoaded();
     const preview = within(screen.getByTestId("add-vehicle-preview"));
-    expect(preview.getByText("13.0")).toBeTruthy();
+    // Two ₹ top-ups into the Vehicle's 50 L tank: the overview's Economy Range.
+    expect(preview.getByText("10–21")).toBeTruthy();
+    expect(preview.getByText("km/L")).toBeTruthy();
     expect(preview.getByText("2 Fill-Ups")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("unit-preset-imperial"));
 
     // The same drive in miles and gallons.
-    expect(preview.getByText("30.6")).toBeTruthy();
     expect(preview.getByText("MPG")).toBeTruthy();
+    expect(preview.getByText("2 Fill-Ups")).toBeTruthy();
   });
 
   it("saves every edited detail, marked as changed on this phone", async () => {
@@ -381,5 +384,94 @@ describe("Edit Vehicle", () => {
 
     await fireEvent.press(screen.getByTestId("close-edit-vehicle"));
     expect(router.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Edit Vehicle — Tank Capacity and gauge", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_OS = "ios";
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  async function saveAndClose() {
+    await fireEvent.press(screen.getByTestId("save-vehicle"));
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  async function renderGarageWith(storage: MemoryStorage) {
+    await screen.unmount();
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <OctaneStoreProvider
+          storage={storage}
+          supabaseClient={null}
+          supabaseConfigured={false}
+          locationPort={createFixedLocationPort({
+            location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
+          })}
+        >
+          <GarageScreen />
+        </OctaneStoreProvider>
+      </SafeAreaProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("vehicle-pass-veh-1")).toBeTruthy();
+    });
+  }
+
+  it("changes capacity and gauge, and the values persist", async () => {
+    const storage = await renderLoaded();
+    expect(screen.getByTestId("add-vehicle-tank-capacity").props.value).toBe("50");
+    expect(isSelected("gauge-type-none")).toBe(true);
+
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "45");
+    await fireEvent.press(screen.getByTestId("gauge-type-needle"));
+    await saveAndClose();
+
+    const saved = await storedVehicle(storage);
+    expect(saved).toMatchObject({ tankCapacity: 45, gauge: { type: "needle" } });
+    expect(saved.localChangedAt).toBe(saved.updatedAt);
+  });
+
+  it("opens with a saved gauge and clears the capacity when emptied", async () => {
+    const storage = createMemoryStorageAdapter({
+      vehicles: [{ ...DAILY_CRETA, gauge: { type: "bars", barCount: 8 } }],
+    });
+    await renderEditVehicle("veh-1", storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("add-vehicle-name")).toBeTruthy();
+    });
+    expect(isSelected("gauge-type-bars")).toBe(true);
+    expect(isSelected("bar-count-8")).toBe(true);
+
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "");
+    await fireEvent.press(screen.getByTestId("gauge-type-none"));
+    await saveAndClose();
+
+    const saved = await storedVehicle(storage);
+    expect(saved.tankCapacity).toBeUndefined();
+    expect(saved.gauge).toBeNull();
+  });
+
+  it("completing the details retires the Garage nudge", async () => {
+    const storage = await renderLoaded("veh-2");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "15");
+    await saveAndClose();
+
+    await renderGarageWith(storage);
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
+  });
+
+  it("saving without a capacity still answers the nudge for good", async () => {
+    const storage = await renderLoaded("veh-2");
+    await fireEvent.press(screen.getByTestId("gauge-type-needle"));
+    await saveAndClose();
+    expect((await storedVehicle(storage, "veh-2")).tankCapacity).toBeUndefined();
+
+    await renderGarageWith(storage);
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
   });
 });

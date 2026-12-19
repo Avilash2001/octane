@@ -206,6 +206,49 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
     });
   });
 
+  describe("fuel-estimate fields", () => {
+    it("stores Full Fill, Gauge Reading and the gauge, and clears them", async () => {
+      await storage.upsertVehicle(
+        vehicle("veh-1", { tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } })
+      );
+      await storage.upsertFillUp(
+        fillUp("fill-1", "veh-1", { fullFill: "full", gaugeReading: 2 })
+      );
+      await storage.upsertFillUp(
+        fillUp("fill-2", "veh-1", { fullFill: "partial", gaugeReading: "reserve" })
+      );
+
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(v).toMatchObject({ tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } });
+      const fills = await storage.loadAllFillUps();
+      expect(fills.find((f) => f.id === "fill-1")).toMatchObject({
+        fullFill: "full",
+        gaugeReading: 2,
+      });
+      expect(fills.find((f) => f.id === "fill-2")).toMatchObject({
+        fullFill: "partial",
+        gaugeReading: "reserve",
+      });
+
+      await storage.upsertVehicle(vehicle("veh-1", { gauge: { type: "needle" } }));
+      await storage.upsertFillUp(fillUp("fill-1", "veh-1", { fullFill: null, gaugeReading: 0 }));
+
+      const edited = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(edited?.gauge).toEqual({ type: "needle" });
+      const editedFill = (await storage.loadAllFillUps()).find((f) => f.id === "fill-1");
+      expect(editedFill?.fullFill ?? null).toBeNull();
+      expect(editedFill?.gaugeReading).toBe(0);
+    });
+
+    it("leaves them unknown on records that never had them", async () => {
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(v?.gauge ?? null).toBeNull();
+      const f = (await storage.loadAllFillUps()).find((x) => x.id === "fill-1");
+      expect(f?.fullFill ?? null).toBeNull();
+      expect(f?.gaugeReading ?? null).toBeNull();
+    });
+  });
+
   describe("upsertVehicleWithFillUps", () => {
     const EDITED_AT = "2026-05-01T00:00:00.000Z";
 
@@ -366,9 +409,47 @@ describe("SQLite storage made by an earlier version", () => {
     UPDATE fill_ups SET local_changed_at = '2026-12-14T10:00:00.000Z';
   `;
 
+  // The fuel-estimate upgrade has already run, or its columns exist without the version bump.
+  const WITH_FUEL_ESTIMATE_COLUMNS = `${WITH_MARKER_COLUMN}
+    ALTER TABLE vehicles ADD COLUMN gauge_type TEXT;
+    ALTER TABLE vehicles ADD COLUMN gauge_bar_count INTEGER;
+    ALTER TABLE fill_ups ADD COLUMN full_fill TEXT;
+    ALTER TABLE fill_ups ADD COLUMN gauge_reading TEXT;
+    UPDATE fill_ups SET full_fill = 'full', gauge_reading = 'reserve';
+  `;
+
+  it("stores the fuel-estimate fields on its records after the upgrade", async () => {
+    mockExistingSql = V0_3_0_SCHEMA;
+    const storage = freshModuleAdapter("../services/storage");
+
+    expect((await storage.loadAllFillUps())[0]?.fullFill ?? null).toBeNull();
+    await storage.upsertVehicle(vehicle("veh-old", { gauge: { type: "bars", barCount: 6 } }));
+    await storage.upsertFillUp(
+      fillUp("fill-old", "veh-old", { fullFill: "partial", gaugeReading: 3 })
+    );
+
+    expect((await storage.loadAllVehicles())[0]?.gauge).toEqual({ type: "bars", barCount: 6 });
+    expect((await storage.loadAllFillUps())[0]).toMatchObject({
+      fullFill: "partial",
+      gaugeReading: 3,
+    });
+  });
+
+  it("keeps the fuel-estimate fields of a database that already has them", async () => {
+    mockExistingSql = `${WITH_FUEL_ESTIMATE_COLUMNS} PRAGMA user_version = 1;`;
+    const storage = freshModuleAdapter("../services/storage");
+
+    expect((await storage.loadAllFillUps())[0]).toMatchObject({
+      fullFill: "full",
+      gaugeReading: "reserve",
+    });
+  });
+
   it.each([
-    ["already upgraded", `${WITH_MARKER_COLUMN} PRAGMA user_version = 1;`],
+    ["upgraded for the marker", `${WITH_MARKER_COLUMN} PRAGMA user_version = 1;`],
     ["holding the column at version 0", WITH_MARKER_COLUMN],
+    ["already fully upgraded", `${WITH_FUEL_ESTIMATE_COLUMNS} PRAGMA user_version = 2;`],
+    ["holding every column at version 1", `${WITH_FUEL_ESTIMATE_COLUMNS} PRAGMA user_version = 1;`],
   ])("opens a database %s and keeps its markers", async (_label, existingSql) => {
     mockExistingSql = existingSql;
     const storage = freshModuleAdapter("../services/storage");

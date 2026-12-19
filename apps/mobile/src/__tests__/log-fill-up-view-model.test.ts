@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  computeFuelEstimate,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
@@ -11,6 +12,9 @@ import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture.ts";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
+  fillUpBefore,
+  gaugeRowMarks,
+  prefillFullFill,
   validateFillUpInputs,
 } from "../view-models/log-fill-up-view-model.ts";
 
@@ -282,16 +286,152 @@ describe("buildPeakEndVerdict", () => {
     localBenchmarkPrice: 100,
   };
 
-  it("leads with the Interval economy and the money saved against the benchmark", () => {
+  // A 5 L scooter: filled full, 150 km, then 3 L (the worked example, 30–50 km/L).
+  const SCOOTER: Vehicle = { ...CRETA, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
+  const scooterFill = (
+    id: string,
+    day: number,
+    odometer: number,
+    fuelAmount: number,
+    fullFill: "full" | "partial"
+  ): FillUp => ({
+    ...PREVIOUS,
+    id,
+    vehicleId: SCOOTER.id,
+    odometer,
+    fuelAmount,
+    totalCost: fuelAmount * 100,
+    fullFill,
+    loggedAt: `2026-01-${String(day).padStart(2, "0")}T10:00:00.000Z`,
+  });
+  const s1 = scooterFill("s1", 1, 1000, 4.2, "full");
+  const s2 = scooterFill("s2", 4, 1150, 3, "partial");
+  const s3 = scooterFill("s3", 8, 1300, 3.4, "full");
+  const estimate = (fills: FillUp[]) => computeFuelEstimate(SCOOTER, fills);
+  const verdictFor = (fillUp: FillUp, history: FillUp[], previousFillUp: FillUp | null = history.at(-1) ?? null) =>
+    buildPeakEndVerdict({
+      vehicle: SCOOTER,
+      fillUp,
+      previousFillUp,
+      before: estimate(history),
+      after: estimate([...history, fillUp]),
+    });
+
+  it("says the range narrowed, and that a Full Fill leaves the tank known to be full", () => {
+    const verdict = verdictFor(s3, [s1, s2]);
+    assert.deepEqual(verdict.range, {
+      movement: "narrowed",
+      value: "47",
+      unit: "km/L",
+      spread: "± 0.2",
+      headline: "Narrowed to 47 km/L ± 0.2",
+      caption: "Was 30–50 km/L before this Fill-Up. The tank is now known to be full.",
+    });
+  });
+
+  it("says plainly when a partial fill widened the range", () => {
+    const verdict = verdictFor(scooterFill("s4", 10, 1400, 2, "partial"), [s1, s2, s3]);
+    assert.equal(verdict.range.movement, "widened");
+    assert.equal(verdict.range.headline, "Widened to 45 km/L ± 3");
+    assert.equal(verdict.range.caption, "Was 47 km/L ± 0.2 before this Fill-Up.");
+  });
+
+  it("says plainly when nothing changed", () => {
+    const same = estimate([s1, s2, s3]);
+    const verdict = buildPeakEndVerdict({
+      vehicle: SCOOTER,
+      fillUp: scooterFill("s4", 10, 1400, 2, "partial"),
+      previousFillUp: s3,
+      before: same,
+      after: same,
+    });
+    assert.equal(verdict.range.movement, "unchanged");
+    assert.equal(verdict.range.headline, "No change: still 47 km/L ± 0.2");
+    assert.equal(verdict.range.caption, "This Fill-Up fits the range as it was.");
+  });
+
+  it("announces the first Economy Range", () => {
+    const verdict = verdictFor(s2, [s1]);
+    assert.deepEqual(verdict.range, {
+      movement: "first",
+      value: "30–50",
+      unit: "km/L",
+      spread: null,
+      headline: "First Economy Range: 30–50 km/L",
+      caption: "It narrows as Full Fills and Gauge Readings add up.",
+    });
+  });
+
+  it("follows the stage rule: no range shows no figure, never a per-fill economy", () => {
+    // ₹3,800 for 40 L reads as an asked-for amount; with no Tank Capacity
+    // and no two Full Fills there is no range (stage none).
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: sealed,
       previousFillUp: PREVIOUS,
+      before: computeFuelEstimate(CRETA, [PREVIOUS]),
+      after: computeFuelEstimate(CRETA, [PREVIOUS, sealed]),
     });
-    assert.deepEqual(verdict.economy, {
-      value: "13.0",
+    assert.deepEqual(verdict.range, {
+      movement: "none",
+      value: "--",
       unit: "km/L",
-      caption: "across a 520 km Interval",
+      spread: null,
+      headline: "No Economy Range yet",
+      caption: "Still learning from your Fill-Ups.",
+    });
+  });
+
+  it("sets a baseline on the first Fill-Up, noting a Full Fill", () => {
+    const verdict = verdictFor(s1, [], null);
+    assert.equal(verdict.range.headline, "No Economy Range yet");
+    assert.equal(
+      verdict.range.caption,
+      "Baseline set. The Economy Range starts learning from your next Fill-Up. The tank is now known to be full."
+    );
+  });
+
+  it("says so when this Fill-Up leaves no range where there was one", () => {
+    // No Tank Capacity: two guessed Full Fills give a range; 39.83 L 10 km on
+    // can't follow a full tank, so a guess goes, and with one Full Fill no range.
+    const guessed = (id: string, odometer: number, loggedAt: string, fuelAmount: number, totalCost: number): FillUp => ({
+      ...PREVIOUS, id, odometer, loggedAt, fuelAmount, totalCost, fullFill: undefined,
+    });
+    const history = [
+      guessed("g1", 18000, "2026-01-10T10:00:00.000Z", 40.37, 4123.17),
+      guessed("g2", 18500, "2026-01-20T10:00:00.000Z", 38.61, 3943.29),
+    ];
+    const fillUp: FillUp = { ...PREVIOUS, id: "g3", odometer: 18510, fuelAmount: 39.83, totalCost: 3983, fullFill: "partial", loggedAt: "2026-01-21T10:00:00.000Z" };
+    const verdict = buildPeakEndVerdict({
+      vehicle: CRETA,
+      fillUp,
+      previousFillUp: history[1]!,
+      before: computeFuelEstimate(CRETA, history),
+      after: computeFuelEstimate(CRETA, [...history, fillUp]),
+    });
+    assert.equal(verdict.range.movement, "lost");
+    assert.equal(verdict.range.value, "--");
+    assert.equal(verdict.range.headline, "No Economy Range for now");
+    assert.equal(verdict.range.caption, "Was 13 km/L ± 0.1 before this Fill-Up.");
+  });
+
+  it("says what likely went wrong when this Fill-Up conflicts, and claims no full tank", () => {
+    // Back at the last odometer with 3.4 L more: more added than there was room for.
+    const verdict = verdictFor(scooterFill("s3", 8, 1150, 3.4, "full"), [s1, s2]);
+    assert.equal(verdict.range.headline, "Narrowed to 23 km/L ± 0.1");
+    assert.equal(
+      verdict.range.caption,
+      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: the odometer looks too low, or Tank Capacity may be too small."
+    );
+  });
+
+  it("leads with the money saved against the benchmark", () => {
+    const verdict = buildPeakEndVerdict({
+      vehicle: CRETA,
+      fillUp: sealed,
+      previousFillUp: PREVIOUS,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "savings",
@@ -306,6 +446,8 @@ describe("buildPeakEndVerdict", () => {
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4100 },
       previousFillUp: PREVIOUS,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "premium",
@@ -319,6 +461,8 @@ describe("buildPeakEndVerdict", () => {
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4000 },
       previousFillUp: PREVIOUS,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "par",
@@ -327,17 +471,102 @@ describe("buildPeakEndVerdict", () => {
     });
   });
 
-  it("sets a baseline for the first Fill-Up and skips a missing benchmark", () => {
+  it("skips a missing benchmark", () => {
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: { ...sealed, localBenchmarkPrice: undefined },
       previousFillUp: null,
-    });
-    assert.deepEqual(verdict.economy, {
-      value: "--",
-      unit: "km/L",
-      caption: "Baseline set. Interval economy unlocks at your next Fill-Up",
+      before: null,
+      after: null,
     });
     assert.equal(verdict.benchmark, null);
+  });
+});
+
+describe("prefillFullFill", () => {
+  it("reads a prepaid round cost as partial", () => {
+    assert.equal(prefillFullFill({ fuel: "1.79", cost: "200" }), "partial");
+  });
+
+  it("reads an odd pump auto-stop amount as full", () => {
+    assert.equal(prefillFullFill({ fuel: "4.73", cost: "487.23" }), "full");
+  });
+
+  it("reads round litres as partial", () => {
+    assert.equal(prefillFullFill({ fuel: "2", cost: "205.68" }), "partial");
+  });
+
+  it("accepts a comma as the decimal separator", () => {
+    assert.equal(prefillFullFill({ fuel: "4,73", cost: "487,23" }), "full");
+  });
+
+  it("stays partial until both amounts are typed", () => {
+    assert.equal(prefillFullFill({ fuel: "", cost: "" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "4.73", cost: "" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "", cost: "487.23" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "abc", cost: "487.23" }), "partial");
+  });
+});
+
+describe("gaugeRowMarks", () => {
+  it("shows one mark per bar of a bar gauge", () => {
+    const marks = gaugeRowMarks({ type: "bars", barCount: 5 });
+    assert.deepEqual(
+      marks?.map((m) => m.reading),
+      [1, 2, 3, 4, 5]
+    );
+    assert.equal(marks?.[2]?.accessibilityLabel, "3 of 5 bars");
+  });
+
+  it("shows eighths for a needle gauge", () => {
+    const marks = gaugeRowMarks({ type: "needle" });
+    assert.deepEqual(
+      marks?.map((m) => m.reading),
+      [1, 2, 3, 4, 5, 6, 7, 8]
+    );
+    assert.equal(marks?.[3]?.accessibilityLabel, "4/8 tank");
+  });
+
+  it("has no row when the Vehicle has no gauge", () => {
+    assert.equal(gaugeRowMarks(null), null);
+    assert.equal(gaugeRowMarks(undefined), null);
+  });
+});
+
+describe("fillUpBefore", () => {
+  const at = (id: string, odometer: number, loggedAt: string, extra: Partial<FillUp> = {}) => ({
+    ...PREVIOUS,
+    id,
+    odometer,
+    loggedAt,
+    ...extra,
+  });
+
+  it("finds the Vehicle's Fill-Up just below on the odometer, skipping deleted ones", () => {
+    const edited = at("c", 18600, "2026-01-30T00:00:00.000Z");
+    const fillUps = [
+      at("a", 18000, "2026-01-10T00:00:00.000Z"),
+      at("b", 18300, "2026-01-20T00:00:00.000Z"),
+      at("gone", 18500, "2026-01-25T00:00:00.000Z", { deletedAt: "2026-01-26T00:00:00.000Z" }),
+      at("other", 18550, "2026-01-25T00:00:00.000Z", { vehicleId: "veh-2" }),
+      edited,
+      at("d", 18900, "2026-02-05T00:00:00.000Z"),
+    ];
+    assert.equal(fillUpBefore(edited, fillUps)?.id, "b");
+  });
+
+  it("breaks an odometer tie by when each was logged", () => {
+    const edited = at("c", 18300, "2026-01-20T00:00:00.000Z");
+    const fillUps = [
+      at("earlier", 18300, "2026-01-19T00:00:00.000Z"),
+      edited,
+      at("later", 18300, "2026-01-21T00:00:00.000Z"),
+    ];
+    assert.equal(fillUpBefore(edited, fillUps)?.id, "earlier");
+  });
+
+  it("has none for a Vehicle's first Fill-Up", () => {
+    const edited = at("a", 18000, "2026-01-10T00:00:00.000Z");
+    assert.equal(fillUpBefore(edited, [edited]), null);
   });
 });

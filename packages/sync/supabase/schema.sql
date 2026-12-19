@@ -13,6 +13,9 @@ create table if not exists public.vehicles (
   currency text not null default 'INR',
   default_fuel_variant text not null,
   tank_capacity numeric,
+  -- Added by migrations/20261219000000_fuel_estimate_fields.sql.
+  gauge_type text check (gauge_type in ('bars', 'needle')),
+  gauge_bar_count smallint check (gauge_bar_count > 0),
   accent_color text not null default '#F59E0B',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -65,6 +68,9 @@ create table if not exists public.fill_ups (
   longitude double precision,
   local_benchmark_price numeric,
   notes text,
+  -- Added by migrations/20261219000000_fuel_estimate_fields.sql.
+  full_fill text check (full_fill in ('full', 'partial')),
+  gauge_reading text check (gauge_reading = 'reserve' or gauge_reading ~ '^[0-9]+$'),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz

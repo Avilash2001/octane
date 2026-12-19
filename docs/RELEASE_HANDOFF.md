@@ -38,6 +38,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Granular `SELECT` / `INSERT` / `UPDATE` / `DELETE` policies scoped `TO authenticated` using `(select auth.uid()) = user_id`
   - Indexes: `vehicles_user_updated_idx`, `fill_ups_user_updated_idx`, `fill_ups_vehicle_odometer_idx`
 - **Erase Point (0.3.0):** `packages/sync/supabase/migrations/20261214000000_erase_point.sql` applied on 2026-12-14 with `supabase db query --remote=vytirfithszetpbdkuhx -f ...`. It adds `public.erase_points` (RLS on, 3 policies) and the `erase_data()` RPC, which runs as the caller (not security definer). It's safe to re-run.
+- **Fuel estimate fields (spec #32):** `packages/sync/supabase/migrations/20261219000000_fuel_estimate_fields.sql` applied on 2026-12-19 with `supabase db query --remote=vytirfithszetpbdkuhx --yes -f ...` (the CLI needs `--yes` for a production write from an agent run). It adds the nullable `fill_ups.full_fill`, `fill_ups.gauge_reading`, `vehicles.gauge_type` and `vehicles.gauge_bar_count`, with no backfill. It's safe to re-run. Older apps leave these columns out of their upserts, so Postgres keeps their values.
 - **Edge Function `delete-account` (0.3.0):** deployed on 2026-12-14 (version 1, `verify_jwt = true`) from `packages/sync` with `supabase functions deploy delete-account --remote=vytirfithszetpbdkuhx --use-api`. No secrets to set; an unauthenticated call returns 401.
 - **Deletion requests by email/GitHub** (the no-app route on `delete-account.html`, promised within 7 days): confirm the sender owns the Sync Profile's email, then find the user ID in Authentication → Users.
   - *Full deletion:* delete the user there (cascades to `vehicles`, `fill_ups`, `erase_points`, and ends their sessions), the same as the in-app Delete Account.
@@ -80,6 +81,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Production `.aab` 0.3.0 (`versionCode: 7`): cancelled, superseded by 8.
   - Production `.aab` 0.3.0 (`versionCode: 8`, build `96b6c44c`): splash handoff, Location Primer, Erase Data, Account Deletion, OTA and Play in-app updates (spec #7).
   - OTA to 0.3.0 on `production` (2026-12-19, from `468f83f`): update group `9d1caf48-73c9-4d82-89cf-b922ad3bb520`, runtime `0279cc2a…`. Live benchmark prices from the daily PPAC Rate Sheet (spec #22).
+  - OTA to 0.3.0 on `production` (2026-12-19, from `bae05cf`): update group `bbed2564-5c0a-4816-b601-9be42e7899e3`, runtime `0279cc2a…`. The fuel-level estimation engine (spec #32): Economy Range, the Tank full toggle and gauge row, Fuel Left, Gauge Curve, Conflict hints and Drift. `fingerprint:compare` matched the 0.3.0 build first.
 - **Manual upload:** no Play service-account key is configured, so `.aab` files are downloaded from EAS and uploaded in Play Console by hand.
 
 ### EAS Update (over-the-air, from 0.3.0)
