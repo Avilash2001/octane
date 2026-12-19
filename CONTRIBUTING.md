@@ -2,7 +2,7 @@
 
 Octane is open source under the [MIT licence](LICENSE), and pull requests are welcome.
 
-It is a fuel log for Android. You log a Fill-Up in three numbers, and Octane works out what your vehicle really returns and what you really spend. Everything stays on your phone unless you choose to sync.
+It is a fuel log for Android. You log a Fill-Up in three numbers, and Octane works out what each Vehicle really returns and what you really spend. Your Vehicles and Fill-Ups stay on your phone unless you choose to sync.
 
 This guide covers:
 - getting the code running
@@ -16,13 +16,13 @@ If something here is wrong or unclear, that is worth an issue too.
 
 - **Good first issues.** Small, self-contained tasks carry the [`good first issue`](https://github.com/Avilash2001/octane/labels/good%20first%20issue) label. Each one says what to change, where, and how you know it is done.
 - **Say you're on it.** Comment on the issue before you start, so two people don't do the same work.
-- **Bigger ideas start as an issue.** Open a [feature idea](https://github.com/Avilash2001/octane/issues/new?template=feature_request.yml) and describe the problem first. A pull request is not a feature request: one with no agreed issue behind it may be closed.
-- **Found a bug?** Use the [bug report](https://github.com/Avilash2001/octane/issues/new?template=bug_report.yml) form.
+- **Bigger ideas start as an issue.** Open a feature idea and describe the problem first. A pull request is not a feature request: one with no agreed issue behind it may be closed.
+- **Found a bug?** Use the bug report form. Both forms are under [Issues and labels](#issues-and-labels).
 
 ## What you need
 
-- **Git**, and **Node.js 22.18 or later**. CI uses Node 24. The tests run TypeScript files directly with `node --test`, which needs Node's built-in type stripping.
-- **pnpm 10.** The repo pins `pnpm@10.23.0` in `package.json`, and `corepack enable` gets you that version.
+- **Git**, and **Node.js 22.18 or later**; Node 24 LTS is the safe choice. The tests run TypeScript files directly with `node --test`, which needs Node's built-in type stripping.
+- **pnpm 10.** The repo pins `pnpm@10.23.0` in `package.json`, and `corepack enable` gets you that version. Node 25 and later no longer include Corepack, so there run `npm install -g corepack` first.
 - **To run the app on Android:** Android Studio with an emulator, or an Android phone (8.0 or later) with USB debugging on. Follow Expo's [environment setup](https://docs.expo.dev/get-started/set-up-your-environment/) for Android, a development build, built locally.
 
 You don't need a Supabase project, an Expo account or any keys. Octane runs entirely on the phone without them.
@@ -45,9 +45,9 @@ pnpm may warn `Ignored build scripts: @parcel/watcher`. You can ignore it.
 | --- | --- |
 | `apps/mobile` | The Octane app: Expo, React Native and Expo Router. Screens are in `src/app`, UI pieces in `src/components`, screen logic in `src/view-models`, Scan's photo reading in `src/scan`, and device access in `src/services`. |
 | `apps/web` | The landing site at [octane.avilash.org](https://octane.avilash.org): an Astro site with static output, hosted on Vercel. |
-| `packages/core` | Pure TypeScript with no React Native and no I/O: the domain types, the fuel estimation engine (Economy Range, Fuel Left, Conflicts, Drift), unit conversions and the Rate Sheet. The app and the site both use it. |
-| `packages/sync` | Optional cloud sync: the Supabase client, the sync engine, and the SQL schema and migrations. |
-| `docs/` | Decision records (`docs/adr/`), research, release notes, and the files GitHub Pages serves, including the Rate Sheet. |
+| `packages/core` | Pure TypeScript with no React Native and no I/O: the domain types, the fuel estimation engine (Economy Range, Fuel Left, Conflicts, Drift), unit conversions and the Rate Sheet. |
+| `packages/sync` | Optional cloud sync: the Supabase client, the sync engine, the SQL schema and migrations, and the Account Deletion function. |
+| `docs/` | Decision records (`docs/adr/`), research, the release and Play Store docs, and the files GitHub Pages serves, including the Rate Sheet. |
 | `GLOSSARY.md` | The names of things. Read it first. |
 
 ## Run the tests
@@ -58,15 +58,15 @@ pnpm typecheck   # TypeScript, every package
 pnpm lint        # ESLint
 ```
 
-Run all three before you open a pull request. They pass on `main`.
+Run all three before you open a pull request. They pass on `main`, and no CI runs them on pull requests yet, so your run is the check.
 
 To test one package, filter it: `pnpm --filter @octane/core test`. The packages are `@octane/core`, `@octane/sync`, `@octane/mobile` and `@octane/web`. To test one file, run it from the repo root: `node --test packages/core/src/__tests__/units.test.ts`.
 
 There are three kinds of test:
 
 - **Pure logic** (`*.test.ts`) runs under `node --test`. That covers the core engine, sync, and the app's view-models and Scan readers. These need no emulator and run in seconds.
-- **Screens** (`apps/mobile/src/__tests__/*.test.tsx`) run under Jest with React Native Testing Library. They render a screen and check what a person would see and tap.
-- **The landing site's tests** build the site and check the pages it generates: every page is there, every outside link is allowed, and no page sets cookies or loads third-party scripts. They run under `node --test` as part of `pnpm test`.
+- **Screens and device adapters** (`apps/mobile/src/__tests__/*.test.tsx`) run under Jest with React Native Testing Library. A screen test renders a screen and checks what a person would see and tap. An adapter test drives storage, location or updates against a fake device.
+- **The landing site's tests** build the site and check the pages it generates: every page is there, every outside link is allowed, and nothing tracks visitors. They run under `node --test` as part of `pnpm test`.
 
 If the app's tests end with `No tests found`, Jest skipped the screen tests. That happens when your clone sits inside a folder whose name starts with a dot, such as `.claude/worktrees/`. Clone somewhere else.
 
@@ -82,7 +82,7 @@ pnpm --filter @octane/mobile exec expo run:android
 
 The first build takes a while. It installs a debug build of Octane and starts Metro. After that, `pnpm mobile` starts Metro on its own, and the installed build connects to it.
 
-`expo run:android` generates the native project in `apps/mobile/android/` from `app.json` and the config plugins in `apps/mobile/plugins/`. It is build output, so never commit it. To change a native setting, change `app.json` or a config plugin instead.
+`expo run:android` generates the native project in `apps/mobile/android/` from `app.json` and the config plugins in `apps/mobile/plugins/`. It is build output, so never commit it. No `.gitignore` covers it, so add the line `apps/mobile/android/` to `.git/info/exclude` in your clone. Don't add it to `apps/mobile/.gitignore` (see [Commits and pull requests](#commits-and-pull-requests)). To change a native setting, change `app.json` or a config plugin instead.
 
 **In a browser**, for quick work on layout and copy:
 
@@ -96,6 +96,7 @@ On the web, Scan's photo slots are hidden and data stays in the browser's local 
 1. Create your own Supabase project.
 2. In its SQL Editor, run `packages/sync/supabase/schema.sql`, then each file in `packages/sync/supabase/migrations/` in order.
 3. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and fill in its two values.
+4. To work on Account Deletion, also deploy the `delete-account` function to your project. Its README in `packages/sync/supabase/functions/delete-account/` gives the command; use your own project ref.
 
 **Native changes need a release-build check.** Say so in your pull request if it:
 - adds or upgrades a native dependency
@@ -113,12 +114,7 @@ pnpm --filter @octane/web dev     # serves it at http://localhost:4321
 pnpm --filter @octane/web build   # writes the static site to apps/web/dist
 ```
 
-The site's design authority is `apps/web/DESIGN.md`, and `apps/web/PRODUCT.md` sets its voice. Its rules:
-- **No fuel maths of its own.** Every number it shows comes from `@octane/core`, the same engine the app uses.
-- **Nothing tracked.** It sets no cookies and runs no analytics.
-- **One outside request.** The only third-party request it makes is the Rate Sheet download.
-
-The tests check the last two.
+The site's design authority is `apps/web/DESIGN.md`, and `apps/web/PRODUCT.md` sets its voice. It keeps the same promises as the app (see [Conventions](#conventions)). Its one outside request is the Rate Sheet download.
 
 ## Conventions
 
@@ -141,7 +137,7 @@ If you need a term that isn't there, raise it on the issue rather than inventing
 
 - **0001:** local-first storage on the phone, with optional Supabase sync.
 - **0002:** the Erase Point, so erased data never comes back from another phone.
-- **0003:** fuel prices come from the PPAC Rate Sheet on GitHub Pages, from official sources only, never scraped.
+- **0003:** Local Benchmark Prices come from Octane's own Rate Sheet, which a daily workflow builds from PPAC and GitHub Pages serves. Other sources are official channels checked by hand, and nothing is ever scraped.
 - **0004:** Fuel Economy is solved over a Vehicle's whole history, never read off one Interval.
 - **0005:** Scan reads photos on the phone and keeps none.
 - **0006:** the landing site owns the pages people read, and GitHub Pages keeps the Rate Sheet.
@@ -152,7 +148,7 @@ If your change goes against one, say so in the pull request and why. Don't quiet
 
 These hold everywhere, in the app and on the site:
 
-- **Local first.** Everything works offline with no sign-up. Nothing leaves the phone unless the person turns on sync. Word privacy claims that precisely: "stays on your phone unless you choose to sync", not "never leaves your phone".
+- **Local first.** Everything works offline with no sign-up. A person's Vehicles and Fill-Ups stay on the phone unless they turn on sync. Word privacy claims that precisely: "stays on your phone unless you choose to sync", not "never leaves your phone".
 - **Approximate location only.** The app never asks for precise location; `app.json` blocks it.
 - **Scan keeps no photos.** They are read on the phone and deleted, never uploaded.
 - **Honest numbers.**
@@ -161,14 +157,14 @@ These hold everywhere, in the app and on the site:
   - Flag Conflicts; never hide them.
   - Never rewrite what the person entered.
 - **No tracking.** No analytics, no ads, no third-party trackers, and no cookies on the site.
-- **No payment or tip links in the app**, under Google Play's Payments policy. Buy Me a Coffee appears only on the site and in the README.
+- **No payment or tip links in the app**, under Google Play's Payments policy. Buy Me a Coffee belongs outside the app, on the site or in the README.
 - **Nothing extra.** Logging a Fill-Up stays at three numbers. A new feature has to earn its place.
 
 ### Put code where it belongs
 
 - **Maths and domain rules** go in `packages/core` as pure functions. The app and the site call it; neither does fuel maths of its own.
 - **A screen's logic** goes in a pure view-model in `apps/mobile/src/view-models`, tested under `node --test`. The screen component stays thin.
-- **Device and network access** sits behind a port (`apps/mobile/src/services/*-port.ts`), so tests can swap in a fake.
+- **Device and network access** sits behind a port in `apps/mobile/src/services`, such as `location-port.ts`, `rate-sheet-port.ts` or `scan-port.tsx`, so tests can swap in a fake.
 - **A web-only version** of a module is a `*.web.ts` file next to it.
 - **Colours, type and spacing** come from `apps/mobile/src/theme`. Don't hard-code new ones.
 
@@ -217,14 +213,14 @@ Blank issues are off. Issues are public, so keep personal details out of them.
 2. The maintainer reads it and gives it one of these:
    - **`needs-info`**: waiting on the person who opened it.
    - **`ready-for-agent`**: fully specified. The maintainer often builds these with coding agents, so ask on the issue before you pick one up.
-   - **`ready-for-human`**: needs a person, often the owner: store consoles, photos, accounts.
+   - **`ready-for-human`**: needs a person rather than an agent. Many are tasks only the owner can do, such as Play Console settings or photos, and those say so.
    - **`wontfix`**: won't be done, with the reason in a comment.
 3. **Big features begin as a spec.** That is an issue titled "Spec: …" with the problem, user stories, decisions, testing and what's out of scope. It is split into tickets, which are GitHub sub-issues of the spec. A ticket that depends on another lists it under "Blocked by", and it is ready to start once every blocker is closed.
 4. **An issue is closed** once its work is merged into `main` and checked.
 
 ### Other labels
 
-- **`good first issue`:** small and self-contained, with pointers to the files involved. [See the list](https://github.com/Avilash2001/octane/labels/good%20first%20issue).
+- **`good first issue`:** small and self-contained, with pointers to the files involved. The list is linked under [Where to start](#where-to-start).
 - **`bug`, `enhancement`, `documentation`, `accessibility`:** the kind of work.
 - **`price-feed-broken` and `prices-moved`:** opened by the daily Rate Sheet workflow. The maintainer handles them.
 
