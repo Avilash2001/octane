@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   BUNDLED_RATE_SHEET,
-  computeVehicleAnalytics,
+  computeFuelEstimate,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
@@ -286,22 +286,127 @@ describe("buildPeakEndVerdict", () => {
     localBenchmarkPrice: 100,
   };
 
-  /** The Vehicle's analytics once `fillUp` is saved after `previous`. */
-  const after = (fillUp: FillUp, previous: FillUp = PREVIOUS) =>
-    computeVehicleAnalytics(CRETA, [previous, fillUp]);
+  // A 5 L scooter: filled full, 150 km, then 3 L (the worked example, 30–50 km/L).
+  const SCOOTER: Vehicle = { ...CRETA, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
+  const scooterFill = (
+    id: string,
+    day: number,
+    odometer: number,
+    fuelAmount: number,
+    fullFill: "full" | "partial"
+  ): FillUp => ({
+    ...PREVIOUS,
+    id,
+    vehicleId: SCOOTER.id,
+    odometer,
+    fuelAmount,
+    totalCost: fuelAmount * 100,
+    fullFill,
+    loggedAt: `2026-01-${String(day).padStart(2, "0")}T10:00:00.000Z`,
+  });
+  const s1 = scooterFill("s1", 1, 1000, 4.2, "full");
+  const s2 = scooterFill("s2", 4, 1150, 3, "partial");
+  const s3 = scooterFill("s3", 8, 1300, 3.4, "full");
+  const estimate = (fills: FillUp[]) => computeFuelEstimate(SCOOTER, fills);
+  const verdictFor = (fillUp: FillUp, history: FillUp[], previousFillUp: FillUp | null = history.at(-1) ?? null) =>
+    buildPeakEndVerdict({
+      vehicle: SCOOTER,
+      fillUp,
+      previousFillUp,
+      before: estimate(history),
+      after: estimate([...history, fillUp]),
+    });
 
-  it("leads with the distance and the money saved, never a per-fill economy after a partial", () => {
-    // ₹3,800 for 40 L reads as an asked-for amount: not a Full Fill.
+  it("says the range narrowed, and that a Full Fill leaves the tank known to be full", () => {
+    const verdict = verdictFor(s3, [s1, s2]);
+    assert.deepEqual(verdict.range, {
+      movement: "narrowed",
+      value: "47",
+      unit: "km/L",
+      spread: "± 0.2",
+      headline: "Narrowed to 47 km/L ± 0.2",
+      caption: "Was 30–50 km/L before this Fill-Up. The tank is now known to be full.",
+    });
+  });
+
+  it("says plainly when a partial fill widened the range", () => {
+    const verdict = verdictFor(scooterFill("s4", 10, 1400, 2, "partial"), [s1, s2, s3]);
+    assert.equal(verdict.range.movement, "widened");
+    assert.equal(verdict.range.headline, "Widened to 45 km/L ± 3");
+    assert.equal(verdict.range.caption, "Was 47 km/L ± 0.2 before this Fill-Up.");
+  });
+
+  it("says plainly when nothing changed", () => {
+    const same = estimate([s1, s2, s3]);
+    const verdict = buildPeakEndVerdict({
+      vehicle: SCOOTER,
+      fillUp: scooterFill("s4", 10, 1400, 2, "partial"),
+      previousFillUp: s3,
+      before: same,
+      after: same,
+    });
+    assert.equal(verdict.range.movement, "unchanged");
+    assert.equal(verdict.range.headline, "No change: still 47 km/L ± 0.2");
+    assert.equal(verdict.range.caption, "This Fill-Up fits the range as it was.");
+  });
+
+  it("announces the first Economy Range", () => {
+    const verdict = verdictFor(s2, [s1]);
+    assert.deepEqual(verdict.range, {
+      movement: "first",
+      value: "30–50",
+      unit: "km/L",
+      spread: null,
+      headline: "First Economy Range: 30–50 km/L",
+      caption: "It narrows as Full Fills and gauge readings add up.",
+    });
+  });
+
+  it("follows the stage rule: no range shows no figure, never a per-fill economy", () => {
+    // ₹3,800 for 40 L reads as an asked-for amount; with no Tank Capacity
+    // and no two Full Fills there is no range (stage none).
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: sealed,
       previousFillUp: PREVIOUS,
-      analytics: after(sealed),
+      before: computeFuelEstimate(CRETA, [PREVIOUS]),
+      after: computeFuelEstimate(CRETA, [PREVIOUS, sealed]),
     });
-    assert.deepEqual(verdict.economy, {
+    assert.deepEqual(verdict.range, {
+      movement: "none",
       value: "--",
       unit: "km/L",
-      caption: "520 km since the last Fill-Up. Exact only between two Full Fills",
+      spread: null,
+      headline: "No Economy Range yet",
+      caption: "Still learning from your Fill-Ups.",
+    });
+  });
+
+  it("sets a baseline on the first Fill-Up, noting a Full Fill", () => {
+    const verdict = verdictFor(s1, [], null);
+    assert.equal(verdict.range.headline, "No Economy Range yet");
+    assert.equal(
+      verdict.range.caption,
+      "Baseline set. The Economy Range starts learning from your next Fill-Up. The tank is now known to be full."
+    );
+  });
+
+  it("says so when this Fill-Up leaves no range where there was one", () => {
+    // Back at the last odometer with a Full Fill that can't fit the tank.
+    const verdict = verdictFor(scooterFill("s3", 8, 1150, 3.4, "full"), [s1, s2]);
+    assert.equal(verdict.range.movement, "lost");
+    assert.equal(verdict.range.value, "--");
+    assert.equal(verdict.range.headline, "No Economy Range for now");
+    assert.equal(verdict.range.caption, "Was 30–50 km/L before this Fill-Up.");
+  });
+
+  it("leads with the money saved against the benchmark", () => {
+    const verdict = buildPeakEndVerdict({
+      vehicle: CRETA,
+      fillUp: sealed,
+      previousFillUp: PREVIOUS,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "savings",
@@ -311,28 +416,13 @@ describe("buildPeakEndVerdict", () => {
     assert.equal(verdict.summary, "40.0 L • ₹3,800.00 • ₹95.00/L");
   });
 
-  it("shows the Interval's exact economy between two Full Fills", () => {
-    const full = { ...sealed, fullFill: "full" as const };
-    const previous = { ...PREVIOUS, fullFill: "full" as const };
-    const verdict = buildPeakEndVerdict({
-      vehicle: CRETA,
-      fillUp: full,
-      previousFillUp: previous,
-      analytics: after(full, previous),
-    });
-    assert.deepEqual(verdict.economy, {
-      value: "13.0",
-      unit: "km/L",
-      caption: "between two Full Fills, across a 520 km Interval",
-    });
-  });
-
   it("calls out the premium paid above the benchmark", () => {
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4100 },
       previousFillUp: PREVIOUS,
-      analytics: null,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "premium",
@@ -346,7 +436,8 @@ describe("buildPeakEndVerdict", () => {
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4000 },
       previousFillUp: PREVIOUS,
-      analytics: null,
+      before: null,
+      after: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "par",
@@ -355,17 +446,13 @@ describe("buildPeakEndVerdict", () => {
     });
   });
 
-  it("sets a baseline for the first Fill-Up and skips a missing benchmark", () => {
+  it("skips a missing benchmark", () => {
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: { ...sealed, localBenchmarkPrice: undefined },
       previousFillUp: null,
-      analytics: null,
-    });
-    assert.deepEqual(verdict.economy, {
-      value: "--",
-      unit: "km/L",
-      caption: "Baseline set. Interval economy unlocks at your next Fill-Up",
+      before: null,
+      after: null,
     });
     assert.equal(verdict.benchmark, null);
   });

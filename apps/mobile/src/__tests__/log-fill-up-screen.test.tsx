@@ -251,16 +251,44 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
       const verdict = within(screen.getByTestId("peak-end-verdict"));
       expect(verdict.getByText("Fill-Up Sealed")).toBeTruthy();
-      // ₹3,800 is a round, asked-for amount: no per-fill economy, just the distance.
+      // ₹3,800 is a round, asked-for amount and the Creta has no Tank
+      // Capacity: still no Economy Range, and never a per-fill economy.
       expect(verdict.queryByText("13.0")).toBeNull();
-      expect(
-        verdict.getByText("520 km since the last Fill-Up. Exact only between two Full Fills")
-      ).toBeTruthy();
+      expect(verdict.getByTestId("peak-end-range-headline")).toHaveTextContent(
+        "No Economy Range yet"
+      );
+      expect(verdict.getByText("Still learning from your Fill-Ups.")).toBeTruthy();
       expect(verdict.getByTestId("peak-end-benchmark")).toBeTruthy();
       expect(router.back).not.toHaveBeenCalled();
 
       await fireEvent.press(screen.getByTestId("peak-end-done"));
       expect(router.back).toHaveBeenCalledTimes(1);
+    });
+
+    it("says how this Fill-Up moved the Economy Range, against the range before the save", async () => {
+      // A Tank Capacity and a Full Fill before: no range yet with one Fill-Up.
+      await renderLogFillUp({
+        vehicles: [{ ...CRETA, tankCapacity: 50 }],
+        fillUps: [{ ...PREVIOUS, fullFill: "full" }],
+      });
+      await fillValidInputs();
+      // ₹3,800 reads as an asked-for amount; the rider says the tank is full.
+      await fireEvent.press(screen.getByTestId("fill-up-tank-full"));
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+      const verdict = within(screen.getByTestId("peak-end-verdict"));
+      // 520 km on the 40 L that refilled the tank: 13 km/L.
+      expect(verdict.getByTestId("peak-end-range-headline")).toHaveTextContent(
+        /^First Economy Range: 13 km\/L ± /
+      );
+      expect(
+        verdict.getByText(
+          "It narrows as Full Fills and gauge readings add up. The tank is now known to be full."
+        )
+      ).toBeTruthy();
     });
 
     it("stores the Rate Sheet benchmark in India, not the average of recent Fill-Ups", async () => {

@@ -24,7 +24,9 @@ import {
   barCenterX,
   buildSmoothAreaPath,
   buildSmoothLinePath,
+  buildStepBandPaths,
   clamp,
+  layoutBandSteps,
   layoutBars,
   layoutLinePoints,
   pointX,
@@ -32,11 +34,13 @@ import {
   projectScrubIndex,
   type PlotFrame,
 } from "@/view-models/chart-geometry";
-import type { ChartSeries } from "@/view-models/insights-view-model";
+import type { ChartSeries, EconomyBandSpan } from "@/view-models/insights-view-model";
 
 const CHART_HEIGHT = 156;
 /** Keeps the curve's lowest and highest Intervals off the axis floor and top. */
 const CURVE_RANGE_PADDING = 0.18;
+/** Keeps the band's widest range off the axis floor and top. */
+const BAND_RANGE_PADDING = 0.08;
 /** Points are evenly spaced, so each gets its date while they fit legibly. */
 const MAX_LABELLED_POINTS = 6;
 const READOUT_BAND = 58;
@@ -46,8 +50,11 @@ const SETTLE_SPRING = { damping: 22, stiffness: 320, reduceMotion: ReduceMotion.
 const FADE = { duration: 140, reduceMotion: ReduceMotion.Never };
 
 export interface ScrubberChartProps {
-  kind: "curve" | "bars";
+  /** "band": one range step per readout, from `bands`. */
+  kind: "curve" | "bars" | "band";
   series: ChartSeries;
+  /** For "band": each readout's range (null: none at that step). */
+  bands?: readonly (EconomyBandSpan | null)[];
   accent: string;
   testID: string;
   /** Accessibility name of the chart, e.g. "Fuel Economy". */
@@ -66,6 +73,7 @@ export interface ScrubberChartProps {
 export function ScrubberChart({
   kind,
   series,
+  bands: bandSpans,
   accent,
   testID,
   title,
@@ -87,7 +95,9 @@ export function ScrubberChart({
     () =>
       kind === "curve"
         ? { width, height: CHART_HEIGHT, padLeft: 10, padRight: 10, padTop: 14, padBottom: 14 }
-        : { width, height: CHART_HEIGHT, padLeft: 0, padRight: 0, padTop: 10, padBottom: 0 },
+        : kind === "band"
+          ? { width, height: CHART_HEIGHT, padLeft: 0, padRight: 0, padTop: 14, padBottom: 14 }
+          : { width, height: CHART_HEIGHT, padLeft: 0, padRight: 0, padTop: 10, padBottom: 0 },
     [kind, width]
   );
   const plotLeft = frame.padLeft;
@@ -104,6 +114,13 @@ export function ScrubberChart({
     [kind, values, frame]
   );
 
+  const bandSteps = React.useMemo(
+    () => (kind === "band" ? layoutBandSteps(bandSpans ?? [], frame, BAND_RANGE_PADDING) : []),
+    [kind, bandSpans, frame]
+  );
+  const bandPaths = React.useMemo(() => buildStepBandPaths(bandSteps), [bandSteps]);
+
+  // A band steps through slots like the bars do.
   const project = kind === "curve" ? projectScrubIndex : projectBarIndex;
   const snapX = kind === "curve" ? pointX : barCenterX;
   const restX = snapX(selectedIndex, count, plotLeft, plotWidth);
@@ -321,6 +338,33 @@ export function ScrubberChart({
                   />
                 ) : null}
               </>
+            ) : kind === "band" ? (
+              <>
+                {bandPaths.map((d, i) => (
+                  <Path
+                    key={`band-${i}`}
+                    testID={`${testID}-band-${i}`}
+                    d={d}
+                    fill={accent}
+                    fillOpacity={0.2}
+                    stroke={accent}
+                    strokeOpacity={0.7}
+                    strokeWidth={1.25}
+                    strokeLinejoin="round"
+                  />
+                ))}
+                {bandSteps[selectedIndex] ? (
+                  <Rect
+                    testID={`${testID}-selected-step`}
+                    x={bandSteps[selectedIndex].x0}
+                    y={bandSteps[selectedIndex].yTop}
+                    width={bandSteps[selectedIndex].x1 - bandSteps[selectedIndex].x0}
+                    height={bandSteps[selectedIndex].yBottom - bandSteps[selectedIndex].yTop}
+                    fill={accent}
+                    fillOpacity={0.45}
+                  />
+                ) : null}
+              </>
             ) : (
               bars.map((bar, i) => {
                 const isSelected = i === selectedIndex;
@@ -376,9 +420,12 @@ export function ScrubberChart({
       <View style={{ height: 22, marginTop: 6 }}>
         {(kind === "bars"
           ? axisLabels.map((label, i) => ({ label, x: bars[i]?.centerX ?? 0, i }))
-          : curveAxisIndices(points.length, selectedIndex).map((i) => ({
+          : curveAxisIndices(count, selectedIndex).map((i) => ({
               label: axisLabels[i] ?? "",
-              x: points[i]?.x ?? 0,
+              x:
+                kind === "band"
+                  ? barCenterX(i, count, plotLeft, plotWidth)
+                  : points[i]?.x ?? 0,
               i,
             }))
         ).map(({ label, x, i }) => (

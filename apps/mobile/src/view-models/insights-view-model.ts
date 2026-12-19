@@ -4,6 +4,8 @@
  * it runs directly under `node --test`.
  */
 import {
+  computeEconomyRangeHistory,
+  economyRangeLabel,
   FUEL_VARIANTS,
   formatCurrency,
   formatEconomyUnit,
@@ -12,8 +14,8 @@ import {
   matchBenchmarkCity,
   NO_ECONOMY_LABEL,
   pricesFromRateSheet,
+  type FillUp,
   type FuelVariantId,
-  type IntervalMetric,
   type LocalFuelPriceQuote,
   type MonthlySpendPoint,
   type RateSheet,
@@ -26,7 +28,6 @@ import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
 import {
   claimedEconomyFromModelProfile,
   economyHeadline,
-  formatOdometer,
   type ClaimedEconomyLookup,
 } from "./overview-view-model.ts";
 
@@ -55,6 +56,17 @@ export interface ChartSeries {
   readouts: ChartReadout[];
   /** Short axis label per point, e.g. "20 Jan" or "Jan". */
   axisLabels: string[];
+}
+
+/** One step of the Economy Range band: the range's low and high economy. */
+export interface EconomyBandSpan {
+  low: number;
+  high: number;
+}
+
+/** The Economy Range band: one readout and one span (null: no range) per Fill-Up. */
+export interface EconomyBandSeries extends ChartSeries {
+  bands: (EconomyBandSpan | null)[];
 }
 
 export interface SummaryCellModel {
@@ -183,36 +195,65 @@ export function buildEconomyRangeReadout(
   };
 }
 
+/** How many of the latest Fill-Ups the Economy Range band steps through. */
+export const ECONOMY_BAND_MAX_STEPS = 24;
+
 /**
- * Fuel economy per Interval, oldest first. Only Intervals between two Full
- * Fills have an exact economy; the rest are left out of the curve.
+ * The Economy Range after each of the Vehicle's latest Fill-Ups, oldest
+ * first: one band step per Fill-Up, each the engine's answer for the history
+ * up to that fill, so the band visibly narrows as Anchors arrive. Stage none
+ * draws no band: steps before the first range are left out, and a later step
+ * without one is a gap (a null band).
  */
-export function buildEconomySeries(
+export function buildEconomyBandSeries(
   vehicle: Vehicle,
-  intervals: readonly IntervalMetric[]
-): ChartSeries {
+  fillUps: readonly FillUp[],
+  maxSteps = ECONOMY_BAND_MAX_STEPS
+): EconomyBandSeries {
   const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
-  const readouts = intervals
-    .filter(
-      (iv): iv is IntervalMetric & { fuelEconomy: number } =>
-        typeof iv.fuelEconomy === "number" && Number.isFinite(iv.fuelEconomy)
-    )
-    .map((iv) => {
-      const valueLabel = iv.fuelEconomy.toFixed(1);
-      const dateLabel = formatDayMonth(iv.loggedAt);
-      const distance = `+${formatOdometer(iv.distanceDelta, vehicle)}`;
-      const elapsed = formatElapsed(iv.elapsedMs);
+  const history = computeEconomyRangeHistory(vehicle, fillUps, { maxSteps });
+  const firstBand = history.findIndex((step) => step.estimate.economyRange !== null);
+  const steps = firstBand < 0 ? [] : history.slice(firstBand);
+
+  const readouts = steps.map(({ fillUpId, loggedAt, estimate }): ChartReadout => {
+    const dateLabel = formatDayMonth(loggedAt);
+    const range = estimate.stage === "none" ? null : estimate.economyRange;
+    if (!range) {
       return {
-        id: iv.fillUpId,
-        value: iv.fuelEconomy,
-        valueLabel,
+        id: fillUpId,
+        value: Number.NaN,
+        valueLabel: NO_ECONOMY_LABEL,
         unitLabel: unit,
         dateLabel,
-        detailLabel: `${distance} · ${elapsed}`,
-        accessibilityLabel: `Interval ending ${dateLabel}: ${valueLabel} ${unit} over ${distance.slice(1)} in ${elapsed}`,
+        detailLabel: "No Economy Range",
+        accessibilityLabel: `After the Fill-Up on ${dateLabel}: no Economy Range`,
       };
-    });
-  return { readouts, axisLabels: readouts.map((r) => r.dateLabel) };
+    }
+    const label = economyRangeLabel(estimate, null);
+    const anchor = estimate.fullFills.some((f) => f.fillUpId === fillUpId && f.used);
+    const reading = label.spread ?? label.note ?? "";
+    const spokenRange = label.spread
+      ? `${label.value} ${unit} ${label.spread}`
+      : `${label.value.replace("–", " to ")} ${unit}, ${label.note}`;
+    return {
+      id: fillUpId,
+      value: range.middle,
+      valueLabel: label.value,
+      unitLabel: unit,
+      dateLabel,
+      detailLabel: anchor ? `${reading} · Full Fill` : reading,
+      accessibilityLabel: `After the Fill-Up on ${dateLabel}${anchor ? ", a Full Fill" : ""}: Economy Range ${spokenRange}`,
+    };
+  });
+  return {
+    readouts,
+    axisLabels: readouts.map((r) => r.dateLabel),
+    bands: steps.map(({ estimate }) =>
+      estimate.stage !== "none" && estimate.economyRange
+        ? { low: estimate.economyRange.low, high: estimate.economyRange.high }
+        : null
+    ),
+  };
 }
 
 /** Monthly spend for the most recent `maxMonths` months, oldest first. */

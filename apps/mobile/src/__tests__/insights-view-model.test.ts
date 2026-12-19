@@ -14,7 +14,7 @@ import {
   buildBenchmarkQuoteRows,
   buildCadenceSummary,
   buildEconomyRangeReadout,
-  buildEconomySeries,
+  buildEconomyBandSeries,
   buildFuelVariantBreakdown,
   buildPricesCheckedLine,
   buildPumpVsBenchmark,
@@ -79,41 +79,85 @@ function quote(partial: Partial<LocalFuelPriceQuote> = {}): LocalFuelPriceQuote 
   };
 }
 
-describe("buildEconomySeries", () => {
-  it("emits one readout per measurable Interval, oldest first", () => {
-    const series = buildEconomySeries(CRETA, ANALYTICS.intervals);
+describe("buildEconomyBandSeries", () => {
+  const SCOOTER: Vehicle = { ...CRETA, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
+  const scooterFill = (
+    id: string,
+    day: number,
+    odometer: number,
+    fuelAmount: number,
+    fullFill: "full" | "partial"
+  ) =>
+    fill({
+      id,
+      vehicleId: "veh-s",
+      odometer,
+      fuelAmount,
+      totalCost: fuelAmount * 100,
+      fullFill,
+      loggedAt: `2026-01-${String(day).padStart(2, "0")}T10:00:00.000Z`,
+    });
+  // The worked example (30–50 km/L), then two Full Fills pin it down.
+  const NARROWING = [
+    scooterFill("s1", 1, 1000, 4.2, "full"),
+    scooterFill("s2", 4, 1150, 3, "partial"),
+    scooterFill("s3", 8, 1300, 3.4, "full"),
+    scooterFill("s4", 12, 1480, 4, "full"),
+  ];
+
+  it("steps through the Economy Range after each Fill-Up, narrowing as Anchors arrive", () => {
+    const series = buildEconomyBandSeries(SCOOTER, NARROWING);
+
+    // The first Fill-Up has no range yet (stage none): no band, so no step.
     assert.deepEqual(
-      series.readouts.map((r) => r.id),
-      ["f2", "f3"]
+      series.readouts.map((r) => [r.id, r.valueLabel, r.detailLabel]),
+      [
+        ["s2", "30–50", "learning · 2 fills"],
+        ["s3", "47", "± 0.2 · Full Fill"],
+        ["s4", "46", "± 0.1 · Full Fill"],
+      ]
     );
-    const [first, second] = series.readouts;
-    assert.equal(first!.valueLabel, "12.5");
-    assert.equal(first!.unitLabel, "km/L");
-    assert.equal(first!.detailLabel, "+500 km · 10d");
-    assert.equal(second!.valueLabel, "20.0");
-    assert.match(first!.accessibilityLabel, /12\.5 km\/L over 500 km in 10d/);
-  });
-
-  it("draws only exact points: an Interval touching a partial fill drops out", () => {
-    const fills = FILL_UPS.map((f) => (f.id === "f3" ? { ...f, fullFill: "partial" as const } : f));
-    const series = buildEconomySeries(CRETA, computeVehicleAnalytics(CRETA, fills, NOW).intervals);
-    assert.deepEqual(
-      series.readouts.map((r) => [r.id, r.valueLabel]),
-      [["f2", "12.5"]]
+    const widths = series.bands.map((band) => band!.high - band!.low);
+    assert.ok(widths[0]! > 20 && widths[1]! < 0.5 && widths[2]! < widths[1]!, `${widths}`);
+    assert.ok(Math.abs(series.bands[0]!.low - 30) < 1e-6);
+    assert.deepEqual(series.axisLabels, ["4 Jan", "8 Jan", "12 Jan"]);
+    assert.equal(series.readouts[0]!.unitLabel, "km/L");
+    assert.equal(
+      series.readouts[0]!.accessibilityLabel,
+      "After the Fill-Up on 4 Jan: Economy Range 30 to 50 km/L, learning · 2 fills"
+    );
+    assert.equal(
+      series.readouts[1]!.accessibilityLabel,
+      "After the Fill-Up on 8 Jan, a Full Fill: Economy Range 47 km/L ± 0.2"
     );
   });
 
-  it("skips Intervals without a fuel economy", () => {
-    const [iv] = ANALYTICS.intervals;
-    const series = buildEconomySeries(CRETA, [{ ...iv!, fuelEconomy: null }]);
-    assert.deepEqual(series.readouts, []);
+  it("shows no band at all while the stage is none", () => {
+    const series = buildEconomyBandSeries(SCOOTER, NARROWING.slice(0, 1));
+    assert.deepEqual(series, { readouts: [], axisLabels: [], bands: [] });
   });
 
-  it("uses the Vehicle's own economy unit", () => {
-    const imperial: Vehicle = { ...CRETA, distanceUnit: "mi", volumeUnit: "gal", currency: "USD" };
-    const series = buildEconomySeries(imperial, ANALYTICS.intervals);
+  it("leaves a gap, not a band, where the range is lost after it began", () => {
+    // Odometer back at the start: nothing covers a distance, so no range there.
+    const lost = scooterFill("s3", 8, 1150, 3.4, "full");
+    const series = buildEconomyBandSeries(SCOOTER, [...NARROWING.slice(0, 2), lost]);
+    const gapIndex = series.readouts.findIndex((r) => r.id === "s3");
+    assert.ok(gapIndex > 0, "the gap step is kept after the first band");
+    assert.equal(series.bands[gapIndex], null);
+    assert.equal(series.readouts[gapIndex]!.valueLabel, "--");
+    assert.equal(series.readouts[gapIndex]!.detailLabel, "No Economy Range");
+  });
+
+  it("keeps only the latest steps of a long history", () => {
+    const series = buildEconomyBandSeries(SCOOTER, NARROWING, 2);
+    assert.deepEqual(series.readouts.map((r) => r.id), ["s3", "s4"]);
+  });
+
+  it("ignores another Vehicle's Fill-Ups and uses the Vehicle's own economy unit", () => {
+    const imperial: Vehicle = { ...SCOOTER, distanceUnit: "mi", volumeUnit: "gal", currency: "USD" };
+    const series = buildEconomyBandSeries(imperial, [...NARROWING, ...FILL_UPS]);
+    assert.equal(series.readouts.length, 3);
     assert.equal(series.readouts[0]!.unitLabel, "MPG");
-    assert.match(series.readouts[0]!.detailLabel, /^\+500 mi/);
   });
 });
 
