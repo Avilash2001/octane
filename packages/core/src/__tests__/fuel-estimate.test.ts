@@ -352,3 +352,179 @@ describe("Fuel estimate: simulated riders", () => {
     assertContainsTruthAtEveryFill(imperial);
   });
 });
+
+describe("Fuel estimate: Conflicts", () => {
+  const fullFiller = (seed: number) =>
+    simulateRider({
+      seed,
+      economy: 45,
+      ridingVariation: 0.12,
+      tankCapacity: 5.1,
+      habit: { kind: "full", refillAt: [0.15, 0.35] },
+      days: 90,
+      kmPerDay: 30,
+      fullFillRecord: "set",
+      autoStopShortfall: 0.015,
+    });
+
+  it("a fill not logged is a Conflict on the next Fill-Up: burned more than the tank held", () => {
+    const rider = fullFiller(7);
+    const missed = 12;
+    const logged = rider.fillUps.filter((_, i) => i !== missed);
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    assert.deepEqual(estimate.conflicts, [
+      {
+        fillUpId: rider.fillUps[missed + 1]!.id,
+        direction: "burned_more_than_held",
+        // Every fill here is set "full", so a wrong one is possible too.
+        likelyCauses: ["fill_not_logged", "odometer_too_high", "wrong_full_fill"],
+      },
+    ]);
+    const truth = rider.typicalEconomyAt(rider.fillUps.length - 1)!;
+    const range = estimate.economyRange;
+    assert.ok(range, "still has a range");
+    assert.ok(range.low <= truth && truth <= range.high, `${range.low}–${range.high} misses ${truth}`);
+  });
+
+  it("an odometer typed too low is a Conflict on that Fill-Up: added more than there was room for", () => {
+    const rider = fullFiller(7);
+    const typo = 12;
+    const logged = rider.fillUps.map((f, i) => (i === typo ? { ...f, odometer: f.odometer - 80 } : f));
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    assert.deepEqual(estimate.conflicts, [
+      {
+        fillUpId: rider.fillUps[typo]!.id,
+        direction: "added_more_than_room",
+        likelyCauses: ["odometer_too_low", "wrong_full_fill", "tank_capacity_too_small"],
+      },
+    ]);
+    const truth = rider.typicalEconomyAt(rider.fillUps.length - 1)!;
+    const range = estimate.economyRange;
+    assert.ok(range, "still has a range");
+    assert.ok(range.low <= truth && truth <= range.high, `${range.low}–${range.high} misses ${truth}`);
+  });
+
+  const mixedFiller = (fullFillRecord: "set" | "unknown") =>
+    simulateRider({
+      seed: 8,
+      economy: 45,
+      ridingVariation: 0.12,
+      tankCapacity: 5.1,
+      habit: { kind: "mixed", rupees: [100, 200], everyDays: [3, 4], fullEvery: 4 },
+      days: 60,
+      kmPerDay: 30,
+      fullFillRecord,
+    });
+  /** The first ₹100 top-up after the tenth Fill-Up: the tank is far from full after it. */
+  const aTopUp = (rider: SimulatedRider) =>
+    rider.fillUps.findIndex((f, i) => i > 10 && f.totalCost === 100);
+
+  it("a wrong guessed Full Fill is treated as partial silently, with no Conflict", () => {
+    const rider = mixedFiller("unknown");
+    const wrong = aTopUp(rider);
+    // Paid an odd amount, so it looks like the pump stopped on its own.
+    const logged = rider.fillUps.map((f, i) => (i === wrong ? { ...f, totalCost: 103.37 } : f));
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    assert.deepEqual(estimate.conflicts, []);
+    assert.deepEqual(
+      estimate.fullFills.find((f) => f.fillUpId === logged[wrong]!.id),
+      { fillUpId: logged[wrong]!.id, source: "guess", used: false }
+    );
+    const truth = rider.typicalEconomyAt(rider.fillUps.length - 1)!;
+    const range = estimate.economyRange;
+    assert.ok(range && range.low <= truth && truth <= range.high, `range misses ${truth}`);
+  });
+
+  it("a wrong Full Fill the user set is reported as a Conflict, never overridden", () => {
+    const rider = mixedFiller("set");
+    const wrong = aTopUp(rider);
+    const logged = rider.fillUps.map((f, i) => (i === wrong ? { ...f, fullFill: "full" as const } : f));
+
+    const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+    assert.deepEqual(
+      estimate.fullFills.find((f) => f.fillUpId === logged[wrong]!.id),
+      { fillUpId: logged[wrong]!.id, source: "user", used: true }
+    );
+    assert.ok(estimate.conflicts.length > 0, "reports a Conflict");
+    const near = new Set([wrong, wrong + 1].map((i) => logged[i]!.id));
+    for (const conflict of estimate.conflicts) {
+      assert.ok(near.has(conflict.fillUpId), `${conflict.fillUpId} is next to the wrong "full"`);
+      assert.ok(conflict.likelyCauses.includes("wrong_full_fill"));
+    }
+    assert.notEqual(estimate.stage, "none");
+  });
+
+  it("one bad entry affects the estimate only around it: after the break the range narrows normally", () => {
+    const rider = simulateRider({
+      seed: 7,
+      economy: 45,
+      ridingVariation: 0.12,
+      tankCapacity: 5.1,
+      habit: { kind: "full", refillAt: [0.15, 0.35] },
+      days: 200,
+      kmPerDay: 30,
+      fullFillRecord: "set",
+      autoStopShortfall: 0.015,
+    });
+    const missed = 6;
+    const logged = rider.fillUps.filter((_, i) => i !== missed);
+    const trueIndex = (j: number) => (j < missed ? j : j + 1);
+    // What really happened between two of the rider's fills, missed one included.
+    const trueEconomy = (from: number, to: number) => {
+      let burned = rider.levelsAfter[from]! - rider.levelsAfter[to]!;
+      for (let i = from + 1; i <= to; i++) burned += rider.fillUps[i]!.fuelAmount;
+      return (rider.fillUps[to]!.odometer - rider.fillUps[from]!.odometer) / burned;
+    };
+
+    const afterBreak = logged.slice(missed).map((_, n) => {
+      const j = missed + n;
+      const estimate = computeVehicleAnalytics(rider.vehicle, logged.slice(0, j + 1)).fuelEstimate;
+      const range = estimate.economyRange;
+      assert.ok(range, `fill ${j} has a range`);
+      // The truth over the window this estimate used.
+      const truth = trueEconomy(trueIndex(j + 1 - estimate.windowFillCount), trueIndex(j));
+      assert.ok(range.low <= truth && truth <= range.high, `fill ${j}: ${range.low}–${range.high} misses ${truth}`);
+      assert.equal(estimate.stage, "narrow", `fill ${j}`);
+      return { j, estimate, share: range.halfWidth / range.middle };
+    });
+
+    const reported = afterBreak.filter(({ estimate }) => estimate.conflicts.length > 0);
+    assert.ok(reported.length > 5);
+    for (const { estimate } of reported) {
+      assert.deepEqual(
+        estimate.conflicts.map((c) => [c.fillUpId, c.direction]),
+        [[logged[missed]!.id, "burned_more_than_held"]]
+      );
+    }
+    // Up to a tank nobody logged widens the range, and new fills narrow it again...
+    assert.ok(reported.at(-1)!.share < reported[0]!.share / 2);
+    // ...until the bad entry leaves the window and the estimate is as if it never happened.
+    const latest = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+    assert.deepEqual(latest.conflicts, []);
+    const { fullFills: _, ...withoutFullFills } = latest;
+    const { fullFills: __, ...faultFree } = computeVehicleAnalytics(rider.vehicle, rider.fillUps).fuelEstimate;
+    assert.deepEqual(withoutFullFills, faultFree);
+  });
+
+  it("a history with Conflicts gives the same answer however it is ordered", () => {
+    const rider = fullFiller(7);
+    const logged = rider.fillUps
+      .filter((_, i) => i !== 5)
+      .map((f, i) => (i === 11 ? { ...f, odometer: f.odometer - 80 } : f));
+    const solve = (fills: FillUp[]) => computeVehicleAnalytics(rider.vehicle, fills).fuelEstimate;
+
+    const estimate = solve(logged);
+
+    assert.equal(estimate.conflicts.length, 2);
+    assert.deepEqual(solve([...logged].reverse()), estimate);
+    assert.deepEqual(solve([...logged.slice(7), ...logged.slice(0, 7)]), estimate);
+  });
+});
+

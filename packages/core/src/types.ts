@@ -193,6 +193,34 @@ export interface FullFillUse {
 }
 
 /**
+ * Which way a Conflict failed. burned_more_than_held: the distance needs more
+ * fuel than the tank held and was added. added_more_than_room: more fuel was
+ * added than the tank had room for.
+ */
+export type ConflictDirection = "burned_more_than_held" | "added_more_than_room";
+
+/** What usually causes a Conflict, for hints in the app. */
+export type ConflictCause =
+  | "fill_not_logged"
+  | "odometer_too_high"
+  | "odometer_too_low"
+  | "wrong_full_fill"
+  | "tank_capacity_too_small";
+
+/**
+ * A history that no Riding Variation up to the cap explains (ADR 0004). The
+ * solve breaks the chain at the Interval ending at this Fill-Up (the tank
+ * level after it is unknown again) and carries on.
+ */
+export interface Conflict {
+  /** The Fill-Up that ends the Interval that doesn't fit. */
+  fillUpId: string;
+  direction: ConflictDirection;
+  /** Most likely first. */
+  likelyCauses: ConflictCause[];
+}
+
+/**
  * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
  * from the whole history on every call.
  */
@@ -208,6 +236,8 @@ export interface FuelEstimate {
   effectiveTankCapacity: number | null;
   /** Every Fill-Up treated as a Full Fill, in tank order. */
   fullFills: FullFillUse[];
+  /** Where the chain was broken because the history didn't fit, in tank order. */
+  conflicts: Conflict[];
 }
 
 export interface VehicleAnalytics {
