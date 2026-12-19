@@ -19,6 +19,8 @@ import {
   claimedEconomyFromModelProfile,
   resolvePassIndex,
 } from "../view-models/overview-view-model.ts";
+// Deliberate reach into core's test helper: the Conflict ACs ask for simulated
+// faults, and the simulated rider is the one source of them.
 import { simulateRider } from "../../../../packages/core/src/__tests__/helpers/simulated-rider.ts";
 
 const NOW = new Date("2026-01-23T10:00:00.000Z");
@@ -603,17 +605,21 @@ describe("buildFuelLeft: the overview's Fuel Left wording", () => {
 
 describe("buildFillUpLedger Conflict hints", () => {
   // The core's simulated rider: a known truth, with faults injected by editing its fills.
+  // A Jupiter-sized scooter; only the fill habit and record differ between riders.
+  const SCOOTER_RIDER = {
+    economy: 45,
+    ridingVariation: 0.12,
+    tankCapacity: 5.1,
+    kmPerDay: 30,
+    autoStopShortfall: 0.015,
+  } as const;
   const fullFiller = (seed: number) =>
     simulateRider({
+      ...SCOOTER_RIDER,
       seed,
-      economy: 45,
-      ridingVariation: 0.12,
-      tankCapacity: 5.1,
       habit: { kind: "full", refillAt: [0.15, 0.35] },
       days: 90,
-      kmPerDay: 30,
       fullFillRecord: "set",
-      autoStopShortfall: 0.015,
     });
   const ledgerOf = (vehicle: Vehicle, fills: FillUp[]) =>
     buildFillUpLedger(vehicle, fills, computeVehicleAnalytics(vehicle, fills));
@@ -626,19 +632,35 @@ describe("buildFillUpLedger Conflict hints", () => {
     const logged = rider.fillUps.filter((_, i) => i !== missed);
 
     assert.deepEqual(hinted(ledgerOf(rider.vehicle, logged)), [
-      [rider.fillUps[missed + 1]!.id, "A fill before this looks unlogged"],
+      [rider.fillUps[missed + 1]!.id, "A Fill-Up before this looks unlogged, or the odometer looks too high"],
     ]);
   });
 
-  it("an odometer typed too high or too low shows the odometer hint on that Fill-Up", () => {
+  it("an odometer typed too high or too low leads with the odometer hint on that Fill-Up", () => {
     const rider = fullFiller(7);
     const typo = 12;
     const typed = (delta: number) =>
       rider.fillUps.map((f, i) => (i === typo ? { ...f, odometer: f.odometer + delta } : f));
     const id = rider.fillUps[typo]!.id;
 
-    assert.deepEqual(hinted(ledgerOf(rider.vehicle, typed(100))), [[id, "The odometer looks too high"]]);
-    assert.deepEqual(hinted(ledgerOf(rider.vehicle, typed(-80))), [[id, "The odometer looks too low"]]);
+    assert.deepEqual(hinted(ledgerOf(rider.vehicle, typed(100))), [
+      [id, "The odometer looks too high, or a Fill-Up before this looks unlogged"],
+    ]);
+    // Every fill is set "full", so the one before may not really have been.
+    assert.deepEqual(hinted(ledgerOf(rider.vehicle, typed(-80))), [
+      [id, "The odometer looks too low, or the Fill-Up before this doesn't look like a full tank"],
+    ]);
+  });
+
+  it("an odometer typed too high on the latest Fill-Up still names the odometer", () => {
+    // With no Interval after it, a typo and a missed fill look the same.
+    const rider = fullFiller(7);
+    const last = rider.fillUps.length - 1;
+    const logged = rider.fillUps.map((f, i) => (i === last ? { ...f, odometer: f.odometer + 100 } : f));
+
+    assert.deepEqual(hinted(ledgerOf(rider.vehicle, logged)), [
+      [rider.fillUps[last]!.id, "A Fill-Up before this looks unlogged, or the odometer looks too high"],
+    ]);
   });
 
   it("correcting the entry removes the hint on the next solve", () => {
@@ -655,15 +677,11 @@ describe("buildFillUpLedger Conflict hints", () => {
 
   it("a guessed Full Fill quietly treated as partial never shows a hint", () => {
     const rider = simulateRider({
+      ...SCOOTER_RIDER,
       seed: 8,
-      economy: 45,
-      ridingVariation: 0.12,
-      tankCapacity: 5.1,
       habit: { kind: "mixed", rupees: [100, 200], everyDays: [3, 4], fullEvery: 4 },
       days: 60,
-      kmPerDay: 30,
       fullFillRecord: "unknown",
-      autoStopShortfall: 0.015,
     });
     // A ₹100 top-up paid at an odd amount, so it looks like the pump stopped on its own.
     const wrong = rider.fillUps.findIndex((f, i) => i > 10 && f.totalCost === 100);
@@ -672,7 +690,7 @@ describe("buildFillUpLedger Conflict hints", () => {
     assert.deepEqual(hinted(ledgerOf(rider.vehicle, logged)), []);
   });
 
-  it("words the less likely causes by the Conflict's direction", () => {
+  it("names the two most likely causes, worded by the Conflict's direction", () => {
     const fills = [
       fill({ id: "a", odometer: 18000 }),
       fill({ id: "b", odometer: 18520, loggedAt: "2026-01-20T10:00:00.000Z" }),
@@ -684,18 +702,27 @@ describe("buildFillUpLedger Conflict hints", () => {
         fuelEstimate: { ...analytics.fuelEstimate, conflicts: [{ fillUpId: "b", ...conflict }] },
       })[0]!.conflictHint;
 
+    // Burned more than the tank held: this Fill-Up's own Full Fill is in doubt.
     assert.equal(
-      hintFor({ direction: "burned_more_than_held", likelyCauses: ["wrong_full_fill"] }),
-      "This doesn't look like a full tank"
-    );
-    // Added more than there was room for: the tank wasn't full after the fill before.
-    assert.equal(
-      hintFor({ direction: "added_more_than_room", likelyCauses: ["wrong_full_fill"] }),
-      "The fill before this doesn't look like a full tank"
+      hintFor({ direction: "burned_more_than_held", likelyCauses: ["fill_not_logged", "odometer_too_high", "wrong_full_fill"] }),
+      "A Fill-Up before this looks unlogged, or the odometer looks too high"
     );
     assert.equal(
-      hintFor({ direction: "added_more_than_room", likelyCauses: ["tank_capacity_too_small", "odometer_too_low"] }),
-      "Tank Capacity may be too small"
+      hintFor({ direction: "burned_more_than_held", likelyCauses: ["odometer_too_high", "wrong_full_fill"] }),
+      "The odometer looks too high, or this doesn't look like a full tank"
+    );
+    // Added more than there was room for: the tank wasn't full after the Fill-Up before.
+    assert.equal(
+      hintFor({ direction: "added_more_than_room", likelyCauses: ["odometer_too_low", "wrong_full_fill", "tank_capacity_too_small"] }),
+      "The odometer looks too low, or the Fill-Up before this doesn't look like a full tank"
+    );
+    assert.equal(
+      hintFor({ direction: "added_more_than_room", likelyCauses: ["odometer_too_low", "tank_capacity_too_small"] }),
+      "The odometer looks too low, or Tank Capacity may be too small"
+    );
+    assert.equal(
+      hintFor({ direction: "added_more_than_room", likelyCauses: ["odometer_too_low"] }),
+      "The odometer looks too low"
     );
   });
 });

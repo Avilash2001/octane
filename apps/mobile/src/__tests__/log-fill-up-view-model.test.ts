@@ -421,7 +421,7 @@ describe("buildPeakEndVerdict", () => {
     assert.equal(verdict.range.headline, "Narrowed to 23 km/L ± 0.1");
     assert.equal(
       verdict.range.caption,
-      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: the odometer looks too low."
+      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: the odometer looks too low, or Tank Capacity may be too small."
     );
   });
 

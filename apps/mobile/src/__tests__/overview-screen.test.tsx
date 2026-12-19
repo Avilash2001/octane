@@ -85,6 +85,13 @@ const FILL_UPS: FillUp[] = [
   },
 ];
 
+const SCOOTER: Vehicle = { ...VEHICLES[0]!, id: "veh-scooter", name: "Scooter", tankCapacity: 5 };
+const scooterFill = (fill: Partial<FillUp> & Pick<FillUp, "id">): FillUp => ({
+  ...FILL_UPS[0]!,
+  vehicleId: SCOOTER.id,
+  ...fill,
+});
+
 const SAFE_AREA_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
@@ -321,13 +328,6 @@ describe("Overview — Vault Deck", () => {
   });
 
   describe("Fuel Left", () => {
-    const SCOOTER: Vehicle = { ...VEHICLES[0]!, id: "veh-scooter", name: "Scooter", tankCapacity: 5 };
-    const scooterFill = (fill: Partial<FillUp> & Pick<FillUp, "id">): FillUp => ({
-      ...FILL_UPS[0]!,
-      vehicleId: SCOOTER.id,
-      ...fill,
-    });
-
     it("words Fuel Left from the last fill, in the Vehicle's units", async () => {
       await renderOverview({
         vehicles: [SCOOTER],
@@ -378,35 +378,26 @@ describe("Overview — Vault Deck", () => {
 
     it("labels a Fill-Up the Economy Range can't fit with a quiet hint, and no pop-up", async () => {
       const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
-      const scooter: Vehicle = { ...VEHICLES[0]!, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
-      const scooterFill = (id: string, day: number, odometer: number, fuelAmount: number, fullFill: "full" | "partial"): FillUp => ({
-        ...FILL_UPS[0]!,
-        id,
-        vehicleId: scooter.id,
-        odometer,
-        fuelAmount,
-        totalCost: fuelAmount * 100,
-        fullFill,
-        loggedAt: `2026-01-${String(day).padStart(2, "0")}T10:00:00.000Z`,
-      });
       // Back at the last odometer with 3.4 L more: more added than there was room for.
       await renderOverview({
-        vehicles: [scooter],
+        vehicles: [SCOOTER],
         fillUps: [
-          scooterFill("s1", 1, 1000, 4.2, "full"),
-          scooterFill("s2", 4, 1150, 3, "partial"),
-          scooterFill("s3", 8, 1150, 3.4, "full"),
+          scooterFill({ id: "s1", odometer: 1000, fuelAmount: 4.2, totalCost: 420, fullFill: "full", loggedAt: "2026-01-01T10:00:00.000Z" }),
+          scooterFill({ id: "s2", odometer: 1150, fuelAmount: 3, totalCost: 300, fullFill: "partial", loggedAt: "2026-01-04T10:00:00.000Z" }),
+          scooterFill({ id: "s3", odometer: 1150, fuelAmount: 3.4, totalCost: 340, fullFill: "full", loggedAt: "2026-01-08T10:00:00.000Z" }),
         ],
       });
       await waitFor(() => {
         expect(screen.getByTestId("fill-up-row-s3")).toBeTruthy();
       });
 
-      expect(screen.getByTestId("fill-up-conflict-s3").props.children).toBe("The odometer looks too low");
+      expect(screen.getByTestId("fill-up-conflict-s3").props.children).toBe(
+        "The odometer looks too low, or Tank Capacity may be too small"
+      );
       expect(screen.queryByTestId("fill-up-conflict-s2")).toBeNull();
       expect(
         within(screen.getByTestId("fill-up-row-s3")).getByRole("button", {
-          name: /^Edit Fill-Up: .*, Conflict: The odometer looks too low$/,
+          name: /^Edit Fill-Up: .*, Conflict: The odometer looks too low, or Tank Capacity may be too small$/,
         })
       ).toBeTruthy();
       expect(alertSpy).not.toHaveBeenCalled();
