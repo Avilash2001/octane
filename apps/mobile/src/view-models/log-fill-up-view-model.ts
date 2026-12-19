@@ -16,6 +16,7 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
+import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
   comparableBenchmarkPrice,
@@ -341,16 +342,16 @@ function describeRangeMove(
     return label.spread ? `${label.value} ${unit} ${label.spread}` : `${label.value} ${unit}`;
   };
   // A Conflict on this Fill-Up means something logged is wrong, so its Full
-  // Fill can't be trusted either. Which cause is likely is #43's hint.
-  const conflicted = after?.conflicts.some((c) => c.fillUpId === fillUp.id) ?? false;
+  // Fill can't be trusted either; the caption says which cause is likely.
+  const conflict = conflictOn(after, fillUp.id);
   const fullFillKnown = after
     ? after.fullFills.some((f) => f.fillUpId === fillUp.id && f.used)
     : fillUp.fullFill === "full";
   const withFullFill = (...sentences: string[]) =>
     [
       ...sentences,
-      ...(conflicted
-        ? ["This Fill-Up conflicts with the ones before it: something logged looks wrong."]
+      ...(conflict
+        ? [conflictVerdictSentence(conflict)]
         : fullFillKnown
           ? ["The tank is now known to be full."]
           : []),

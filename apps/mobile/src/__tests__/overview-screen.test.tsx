@@ -376,6 +376,43 @@ describe("Overview — Vault Deck", () => {
       expect(first.getByText("First Fill-Up")).toBeTruthy();
     });
 
+    it("labels a Fill-Up the Economy Range can't fit with a quiet hint, and no pop-up", async () => {
+      const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+      const scooter: Vehicle = { ...VEHICLES[0]!, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
+      const scooterFill = (id: string, day: number, odometer: number, fuelAmount: number, fullFill: "full" | "partial"): FillUp => ({
+        ...FILL_UPS[0]!,
+        id,
+        vehicleId: scooter.id,
+        odometer,
+        fuelAmount,
+        totalCost: fuelAmount * 100,
+        fullFill,
+        loggedAt: `2026-01-${String(day).padStart(2, "0")}T10:00:00.000Z`,
+      });
+      // Back at the last odometer with 3.4 L more: more added than there was room for.
+      await renderOverview({
+        vehicles: [scooter],
+        fillUps: [
+          scooterFill("s1", 1, 1000, 4.2, "full"),
+          scooterFill("s2", 4, 1150, 3, "partial"),
+          scooterFill("s3", 8, 1150, 3.4, "full"),
+        ],
+      });
+      await waitFor(() => {
+        expect(screen.getByTestId("fill-up-row-s3")).toBeTruthy();
+      });
+
+      expect(screen.getByTestId("fill-up-conflict-s3").props.children).toBe("The odometer looks too low");
+      expect(screen.queryByTestId("fill-up-conflict-s2")).toBeNull();
+      expect(
+        within(screen.getByTestId("fill-up-row-s3")).getByRole("button", {
+          name: /^Edit Fill-Up: .*, Conflict: The odometer looks too low$/,
+        })
+      ).toBeTruthy();
+      expect(alertSpy).not.toHaveBeenCalled();
+      alertSpy.mockRestore();
+    });
+
     it("opens a Fill-Up for editing when its row is tapped", async () => {
       await renderPopulated();
 

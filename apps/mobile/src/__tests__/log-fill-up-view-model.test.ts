@@ -415,13 +415,13 @@ describe("buildPeakEndVerdict", () => {
     assert.equal(verdict.range.caption, "Was 13 km/L ± 0.1 before this Fill-Up.");
   });
 
-  it("says when this Fill-Up conflicts with the ones before it, and claims no full tank", () => {
+  it("says what likely went wrong when this Fill-Up conflicts, and claims no full tank", () => {
     // Back at the last odometer with 3.4 L more: more added than there was room for.
     const verdict = verdictFor(scooterFill("s3", 8, 1150, 3.4, "full"), [s1, s2]);
     assert.equal(verdict.range.headline, "Narrowed to 23 km/L ± 0.1");
     assert.equal(
       verdict.range.caption,
-      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: something logged looks wrong."
+      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: the odometer looks too low."
     );
   });
 
