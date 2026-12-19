@@ -20,6 +20,22 @@ export type FuelVariantId =
 export type VolumeUnit = "L" | "gal";
 export type DistanceUnit = "km" | "mi";
 
+/**
+ * Whether a Fill-Up left the tank full. A Fill-Up stores null (or nothing)
+ * when it isn't known, as for one logged before Octane asked.
+ */
+export type FullFill = "full" | "partial";
+
+/**
+ * A Gauge Reading: how many marks the fuel gauge showed just before fuelling
+ * (0 up to the Vehicle's mark count), or "reserve" below its last mark. It is
+ * the same value however it was captured.
+ */
+export type GaugeReading = number | "reserve";
+
+/** A bar gauge counts its bars; a needle gauge is read in eighths. */
+export type GaugeType = "bars" | "needle";
+
 export interface FuelVariantMeta {
   id: FuelVariantId;
   label: string;
@@ -43,6 +59,10 @@ export interface Vehicle {
   currency: string;
   defaultFuelVariant: FuelVariantId;
   tankCapacity?: number;
+  /** The fuel gauge's kind; null (or nothing) when it isn't set. */
+  gaugeType?: GaugeType | null;
+  /** How many bars a `bars` gauge has; null for a needle or no gauge. */
+  gaugeBarCount?: number | null;
   accentColor: string;
   createdAt: string;
   updatedAt: string;
@@ -74,6 +94,10 @@ export interface FillUp {
   /** Market unit price (in vehicle's volume unit & currency) captured at fill-up time. */
   localBenchmarkPrice?: number;
   notes?: string;
+  /** Whether this fill left the tank full; null (or nothing) when unknown. */
+  fullFill?: FullFill | null;
+  /** The Gauge Reading just before fuelling; null (or nothing) when none. */
+  gaugeReading?: GaugeReading | null;
   createdAt: string;
   updatedAt: string;
   deletedAt?: string | null;

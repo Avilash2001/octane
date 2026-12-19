@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   mergeLastWriteWins,
   syncWithSupabase,
+  toRemoteFillUp,
   toRemoteVehicle,
 } from "../sync-engine.ts";
 
@@ -91,11 +92,12 @@ function fakeClient(cloud: FakeCloud): SupabaseClient {
             },
           };
         },
+        // Like Postgres: an existing row takes only the columns the row sent.
         async upsert(upserted: CloudRow[]) {
           const rows = rowsOf(table);
           for (const row of upserted) {
             const at = rows.findIndex((r) => r.id === row.id);
-            if (at >= 0) rows[at] = row;
+            if (at >= 0) rows[at] = { ...rows[at], ...row };
             else rows.push(row);
           }
           return { error: null };
@@ -178,6 +180,7 @@ async function syncDevice(params: {
   });
   return {
     result,
+    device,
     deviceVehicleIds: [...device.vehicles.keys()].sort(),
     deviceFillUpIds: [...device.fillUps.keys()].sort(),
     cloudVehicleIds: params.cloud.vehicles.map((r) => r.id).sort(),
@@ -475,5 +478,142 @@ describe("syncWithSupabase and the Erase Point", () => {
     assert.deepEqual(run.deviceFillUpIds, ["old-f"]);
     assert.deepEqual(run.cloudVehicleIds, ["old-v"]);
     assert.deepEqual(run.cloudFillUpIds, ["old-f"]);
+  });
+});
+
+describe("syncWithSupabase and the fuel-estimate fields", () => {
+  const EDITED_ELSEWHERE = "2026-12-12T07:00:00.000Z";
+
+  const gaugedVehicle: Vehicle = {
+    ...vehicle("veh-g", BEFORE_SYNC),
+    tankCapacity: 5.1,
+    gaugeType: "bars",
+    gaugeBarCount: 5,
+  };
+  const fullFill: FillUp = {
+    ...fillUp("fill-full", "veh-g", BEFORE_SYNC),
+    fullFill: "full",
+    gaugeReading: 2,
+  };
+  const reserveFill: FillUp = {
+    ...fillUp("fill-reserve", "veh-g", BEFORE_SYNC),
+    fullFill: "partial",
+    gaugeReading: "reserve",
+  };
+
+  /** The cloud after a phone on this version pushed the gauged Vehicle and its Fill-Ups. */
+  async function cloudWithGaugedRecords(): Promise<FakeCloud> {
+    const cloud: FakeCloud = { erasePoint: null, vehicles: [], fillUps: [] };
+    await syncDevice({
+      cloud,
+      vehicles: [gaugedVehicle],
+      fillUps: [fullFill, reserveFill],
+      handledErasePoint: null,
+      lastSyncedAt: null,
+    });
+    return cloud;
+  }
+
+  function fuelFacts(f: FillUp | undefined) {
+    return { fullFill: f?.fullFill, gaugeReading: f?.gaugeReading };
+  }
+
+  function gauge(v: Vehicle | undefined) {
+    return { gaugeType: v?.gaugeType, gaugeBarCount: v?.gaugeBarCount };
+  }
+
+  it("carries Full Fill, Gauge Reading and the gauge to another phone", async () => {
+    const cloud = await cloudWithGaugedRecords();
+
+    const otherPhone = await syncDevice({
+      cloud,
+      vehicles: [],
+      fillUps: [],
+      handledErasePoint: null,
+      lastSyncedAt: null,
+    });
+
+    const pulledVehicle = otherPhone.device.vehicles.get("veh-g");
+    assert.deepEqual(gauge(pulledVehicle), { gaugeType: "bars", gaugeBarCount: 5 });
+    assert.equal(pulledVehicle?.tankCapacity, 5.1);
+    assert.deepEqual(fuelFacts(otherPhone.device.fillUps.get("fill-full")), {
+      fullFill: "full",
+      gaugeReading: 2,
+    });
+    assert.deepEqual(fuelFacts(otherPhone.device.fillUps.get("fill-reserve")), {
+      fullFill: "partial",
+      gaugeReading: "reserve",
+    });
+  });
+
+  it("keeps them when a phone on an older app version edits the records", async () => {
+    const cloud = await cloudWithGaugedRecords();
+    // An older app maps no fuel-estimate columns, so its upsert leaves them out.
+    const olderApp = fakeClient(cloud);
+    const {
+      gauge_type: _gaugeType,
+      gauge_bar_count: _gaugeBarCount,
+      ...olderVehicleRow
+    } = toRemoteVehicle(
+      { ...gaugedVehicle, name: "Renamed", updatedAt: EDITED_ELSEWHERE },
+      USER
+    );
+    const {
+      full_fill: _fullFill,
+      gauge_reading: _gaugeReading,
+      ...olderFillUpRow
+    } = toRemoteFillUp(
+      { ...fullFill, totalCost: 412.5, updatedAt: EDITED_ELSEWHERE },
+      USER
+    );
+    await olderApp.from("vehicles").upsert([olderVehicleRow]);
+    await olderApp.from("fill_ups").upsert([olderFillUpRow]);
+
+    const thisPhone = await syncDevice({
+      cloud,
+      vehicles: [gaugedVehicle],
+      fillUps: [fullFill, reserveFill],
+      handledErasePoint: null,
+      lastSyncedAt: LAST_SYNC,
+    });
+
+    const pulledVehicle = thisPhone.device.vehicles.get("veh-g");
+    assert.equal(pulledVehicle?.name, "Renamed");
+    assert.deepEqual(gauge(pulledVehicle), { gaugeType: "bars", gaugeBarCount: 5 });
+    const pulledFill = thisPhone.device.fillUps.get("fill-full");
+    assert.equal(pulledFill?.totalCost, 412.5);
+    assert.deepEqual(fuelFacts(pulledFill), { fullFill: "full", gaugeReading: 2 });
+  });
+
+  it("pulls records written before the fields existed as unknown", async () => {
+    const cloud = await cloudWithGaugedRecords();
+    // A row from before the migration: every new column is null.
+    cloud.vehicles.push({
+      ...toRemoteVehicle(vehicle("veh-old", BEFORE_SYNC), USER),
+      gauge_type: null,
+      gauge_bar_count: null,
+    } as CloudRow);
+    cloud.fillUps.push({
+      ...toRemoteFillUp(fillUp("fill-old", "veh-old", BEFORE_SYNC), USER),
+      full_fill: null,
+      gauge_reading: null,
+    } as CloudRow);
+
+    const otherPhone = await syncDevice({
+      cloud,
+      vehicles: [],
+      fillUps: [],
+      handledErasePoint: null,
+      lastSyncedAt: null,
+    });
+
+    assert.deepEqual(gauge(otherPhone.device.vehicles.get("veh-old")), {
+      gaugeType: null,
+      gaugeBarCount: null,
+    });
+    assert.deepEqual(fuelFacts(otherPhone.device.fillUps.get("fill-old")), {
+      fullFill: null,
+      gaugeReading: null,
+    });
   });
 });
