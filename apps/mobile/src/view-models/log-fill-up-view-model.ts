@@ -193,6 +193,8 @@ export type FillUpFormAction =
   | { type: "daysAgoSet"; daysAgo: number }
   | { type: "stationNameTyped"; text: string }
   | { type: "notesTyped"; text: string }
+  /** Back to a blank form: the Fill-Up Draft it held has ended. */
+  | { type: "formCleared" }
   /** A Scan photo was taken in `slot` and read into the fields it found. */
   | {
       type: "scanRead";
@@ -268,6 +270,8 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       return { ...form, stationName: action.text };
     case "notesTyped":
       return { ...form, notes: action.text };
+    case "formCleared":
+      return newFillUpForm();
     case "scanRead":
       return applyScan(form, action);
   }
@@ -313,24 +317,40 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
  * Vehicle has a gauge), a pump display is the Pump Photo and fills Fuel and
  * Cost, whichever slot it was taken in. A photo the Scan Reader can't tell
  * stays in its slot. The pump's price per unit only checked the amounts, so
- * no field takes it.
+ * no field takes it. A Dashboard Photo whose odometer matched another
+ * Vehicle names it, for the form to switch to.
  */
 export function scanPlacement(
   slot: ScanSlot,
-  reading: Pick<ScanReading, "kind" | "fields" | "gauge">
+  reading: Pick<ScanReading, "kind" | "fields"> & {
+    matchedVehicleId?: string | null;
+    gauge?: ScanGaugeReading | null;
+  }
 ): {
   slot: ScanSlot;
   fields: Partial<Record<FillUpField, ScanFieldReading>>;
+  vehicleId: string | null;
   gauge?: ScanGaugeReading;
 } {
   const kind = reading.kind ?? slot;
   if (kind === "pump") {
-    return { slot: "pump", fields: { fuel: reading.fields.fuel, cost: reading.fields.cost } };
+    return {
+      slot: "pump",
+      fields: { fuel: reading.fields.fuel, cost: reading.fields.cost },
+      vehicleId: null,
+    };
   }
-  const fields = { odometer: reading.fields.odometer };
-  return reading.gauge
-    ? { slot: "dashboard", fields, gauge: reading.gauge }
-    : { slot: "dashboard", fields };
+  const placement = {
+    slot: "dashboard" as const,
+    fields: { odometer: reading.fields.odometer },
+    vehicleId: reading.matchedVehicleId ?? null,
+  };
+  return reading.gauge ? { ...placement, gauge: reading.gauge } : placement;
+}
+
+/** The first Scan slot without a photo, in the order they are taken; null when both have one. */
+export function nextEmptySlot(photos: Partial<Record<ScanSlot, string>>): ScanSlot | null {
+  return (["dashboard", "pump"] as const).find((slot) => !photos[slot]) ?? null;
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

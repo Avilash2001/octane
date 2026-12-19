@@ -21,6 +21,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FillUpDetails } from "@/components/log-fill-up/fill-up-details";
+import { FillUpDraftBar } from "@/components/log-fill-up/fill-up-draft-bar";
 import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
@@ -32,6 +33,11 @@ import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
+import {
+  fillUpDraftExpiresAtMs,
+  isFillUpDraftLive,
+  type FillUpDraft,
+} from "@/view-models/fill-up-draft";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 import {
   buildLiveReadout,
@@ -42,6 +48,7 @@ import {
   firstFieldToCheck,
   gaugeRowMarks,
   newFillUpForm,
+  nextEmptySlot,
   prefillFullFill,
   scanPlacement,
   validateFillUpInputs,
@@ -113,13 +120,20 @@ function LoadingSheet() {
 /**
  * Log Fill-Up: pump-fast entry with a live readout and a Peak-End verdict
  * (spec #1). Given a `fillUpId` it edits that past Fill-Up instead, in place.
+ * `scanOnOpen` (the Scan Fill-Up shortcut) opens it on the camera.
  */
-export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
+export function LogFillUpSheet({
+  fillUpId,
+  scanOnOpen = false,
+}: {
+  fillUpId?: string;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { isHydrated, vehicles, fillUps } = useOctaneStore();
 
   if (!isHydrated) return <LoadingSheet />;
-  if (fillUpId === undefined) return <FillUpForm />;
+  if (fillUpId === undefined) return <FillUpForm scanOnOpen={scanOnOpen} />;
 
   const editing = fillUps.find((f) => f.id === fillUpId && !f.deletedAt);
   const vehicle = editing ? vehicles.find((v) => v.id === editing.vehicleId) : undefined;
@@ -149,7 +163,13 @@ export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
   );
 }
 
-function FillUpForm({ editing }: { editing?: FillUp }) {
+function FillUpForm({
+  editing,
+  scanOnOpen = false,
+}: {
+  editing?: FillUp;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const {
     vehicles,
@@ -160,10 +180,19 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     addFillUp,
     updateFillUp,
     scanPort,
+    fillUpDraft: storedDraft,
+    saveFillUpDraft,
+    endFillUpDraft,
   } = useOctaneStore();
+  // Edit Fill-Up never touches the Fill-Up Draft.
+  const draft = editing ? null : storedDraft;
 
+  // Opened for logging, a live Fill-Up Draft carries on where it left off.
+  const [restored] = useState<FillUpDraft | null>(() =>
+    draft && isFillUpDraftLive(draft, Date.now()) ? draft : null
+  );
   const [form, dispatch] = useReducer(fillUpFormReducer, editing, (fillUp) =>
-    fillUp ? fillUpFormOf(fillUp) : newFillUpForm()
+    fillUp ? fillUpFormOf(fillUp) : restored?.form ?? newFillUpForm()
   );
   const { inputs, fullFillAnswer, gaugeReading, daysAgo, stationName, notes } = form;
   const vehicle =
@@ -194,19 +223,64 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const [cameraDenied, setCameraDenied] = useState(false);
   // Bumped by each Scan, so its "Check this" focus runs once on the new values.
   const [scanCount, setScanCount] = useState(0);
+  // Set when a Dashboard Photo's odometer picked another Vehicle.
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
 
-  // Photos live in the private cache only while this form is open (ADR 0005).
+  // Photos live in the private cache only as long as the Fill-Up Draft
+  // (ADR 0005); photos no draft holds go when the form closes.
   const deletePhotos = (photos: Partial<Record<ScanSlot, string>> = form.photos) => {
     for (const uri of Object.values(photos)) {
       if (uri) void scanPort.deletePhoto(uri);
     }
   };
-  // Closing the sheet any way at all deletes them.
   const photosRef = useRef(form.photos);
+  const draftLiveRef = useRef(draft !== null);
   useEffect(() => {
     photosRef.current = form.photos;
-  }, [form.photos]);
-  useEffect(() => () => deletePhotos(photosRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
+    draftLiveRef.current = draft !== null;
+  }, [form.photos, draft]);
+  // Closing the sheet any way at all, swiped down included.
+  useEffect(
+    () => () => {
+      if (!draftLiveRef.current) deletePhotos(photosRef.current);
+    },
+    [] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  // A draft that expired before this open ends now, photos and all.
+  useEffect(() => {
+    if (draft && !restored) void endFillUpDraft();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Set while this form holds a draft; one that ends elsewhere (expiry, Erase
+  // Data) clears the form with it.
+  const holdsDraftRef = useRef(restored !== null);
+
+  // Every change to a drafted form is kept, for the Vehicle it is for.
+  const draftVehicleId = vehicle?.id ?? null;
+  useEffect(() => {
+    if (!draft || !holdsDraftRef.current || !draftVehicleId) return;
+    void saveFillUpDraft({
+      startedAtMs: draft.startedAtMs,
+      form: { ...form, vehicleId: draftVehicleId },
+    });
+  }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (draft) {
+      holdsDraftRef.current = true;
+    } else if (holdsDraftRef.current) {
+      holdsDraftRef.current = false;
+      dispatch({ type: "formCleared" });
+    }
+  }, [draft]);
+
+  /** Seal or Discard draft: this form ends its own draft, photos and all. */
+  const endDraft = () => {
+    holdsDraftRef.current = false;
+    if (draft) void endFillUpDraft();
+    else deletePhotos();
+  };
 
   useEffect(() => {
     if (scanCount === 0) return;
@@ -261,20 +335,58 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     if (status === "granted") setCamera(slot);
   };
 
+  // The Scan Fill-Up shortcut opens on the camera, as if the rider tapped the
+  // Dashboard slot, or a live Fill-Up Draft's next empty slot.
+  useEffect(() => {
+    const slot = nextEmptySlot(form.photos);
+    if (!scanOnOpen || !scanOffered || !vehicle || !slot) return;
+    // openCamera sets state only once the permission check has resolved.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void openCamera(slot);
+  }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onCaptured = (tapped: ScanSlot, { photoUri, reading }: ScanCapture) => {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields, gauge } = scanPlacement(tapped, reading);
+    const { slot, fields, vehicleId, gauge } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
-    dispatch({ type: "scanRead", slot, photoUri, fields, gauge });
+    // The odometer fits one other Vehicle: switch first, by the Vehicle-select rules.
+    const matched = vehicleId ? vehicles.find((v) => v.id === vehicleId) : undefined;
+    const switchAction = matched
+      ? ({ type: "vehicleSelected", vehicleId: matched.id } as const)
+      : null;
+    if (switchAction) dispatch(switchAction);
+    if (slot === "dashboard") setSwitchedTo(matched?.name ?? null);
+    // After the switch, so its reset doesn't clear the gauge read off the matched Vehicle.
+    const action = { type: "scanRead", slot, photoUri, fields, gauge } as const;
+    dispatch(action);
     setScanCount((count) => count + 1);
+    // The first photo read starts the Fill-Up Draft; typing alone never does.
+    if (!draft && vehicle) {
+      void saveFillUpDraft({
+        startedAtMs: Date.now(),
+        form: {
+          ...fillUpFormReducer(
+            switchAction ? fillUpFormReducer(form, switchAction) : form,
+            action
+          ),
+          vehicleId: matched?.id ?? vehicle.id,
+        },
+      });
+    }
   };
 
   const closeForm = () => {
-    deletePhotos();
+    // A Fill-Up Draft keeps its photos until it ends.
+    if (!draft) deletePhotos();
     closeFillUpSheet();
+  };
+
+  const discardDraft = () => {
+    endDraft();
+    dispatch({ type: "formCleared" });
   };
 
   const handleSave = async () => {
@@ -313,8 +425,8 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         fullFill: fullFillShown,
         gaugeReading,
       });
-      // Sealed: the photos have done their job.
-      deletePhotos();
+      // Sealed: the draft and its photos have done their job.
+      endDraft();
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -420,6 +532,12 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             onOpenSettings={() => void scanPort.openSettings()}
           />
         ) : null}
+        {draft ? (
+          <FillUpDraftBar
+            expiresAtMs={fillUpDraftExpiresAtMs(draft)}
+            onDiscard={discardDraft}
+          />
+        ) : null}
 
         {!editing && vehicles.length > 1 ? (
           <SelectorPills
@@ -427,8 +545,20 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             testIDPrefix="fill-up-vehicle"
             options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
             selectedId={vehicle.id}
-            onSelect={(vehicleId) => dispatch({ type: "vehicleSelected", vehicleId })}
+            onSelect={(vehicleId) => {
+              setSwitchedTo(null);
+              dispatch({ type: "vehicleSelected", vehicleId });
+            }}
           />
+        ) : null}
+        {switchedTo ? (
+          <Text
+            testID="fill-up-vehicle-switched"
+            accessibilityLiveRegion="polite"
+            style={[typography.subhead, { color: obsidian.ivoryMuted, paddingHorizontal: 20 }]}
+          >
+            {`Switched to ${switchedTo}: odometer matches`}
+          </Text>
         ) : null}
 
         <SelectorPills
@@ -556,6 +686,13 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
             lastOdometer: previousFillUp?.odometer ?? null,
             gauge: vehicle.gauge ?? null,
+            vehicleId: vehicle.id,
+            vehicles: vehicles.map((v) => ({
+              id: v.id,
+              lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
+              distanceUnit: v.distanceUnit,
+              gauge: v.gauge ?? null,
+            })),
           }}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}

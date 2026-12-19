@@ -15,7 +15,11 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddFillUpScreen from "../app/add-fillup";
 import { createFixedLocationPort } from "../services/location-port";
 import { createFakeScanPort, type ScanPort } from "../services/scan-port";
-import { createMemoryStorageAdapter } from "../services/storage-shared";
+import {
+  createMemoryStorageAdapter,
+  FILL_UP_DRAFT_META_KEY,
+  type OctaneStorageAdapter,
+} from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { dashboardFrame, pumpFrame } from "./scan-frames";
@@ -46,6 +50,8 @@ const PREVIOUS: FillUp = {
   createdAt: "2026-01-10T10:00:00.000Z",
   updatedAt: "2026-01-10T10:00:00.000Z",
 };
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const SAFE_AREA_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -676,28 +682,6 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(port.livePhotos()).toEqual([]);
     });
 
-    it("deletes the photo when the sheet is closed without sealing", async () => {
-      const port = createFakeScanPort({ frames: STEADY_PUMP });
-      await renderWithScan(port);
-      await scanPump();
-
-      await fireEvent.press(screen.getByTestId("close-log-fill-up"));
-      await waitFor(() => {
-        expect(port.livePhotos()).toEqual([]);
-      });
-    });
-
-    it("deletes the photo when the sheet goes away", async () => {
-      const port = createFakeScanPort({ frames: STEADY_PUMP });
-      await renderWithScan(port);
-      await scanPump();
-
-      await screen.unmount();
-      await waitFor(() => {
-        expect(port.livePhotos()).toEqual([]);
-      });
-    });
-
     it("deletes a photo taken again in the same slot", async () => {
       const port = createFakeScanPort({ frames: STEADY_PUMP });
       await renderWithScan(port);
@@ -705,6 +689,143 @@ describe("Log Fill-Up — pump-fast flow", () => {
       await scanPump();
       await waitFor(() => {
         expect(port.livePhotos()).toHaveLength(1);
+      });
+    });
+
+    describe("Fill-Up Draft", () => {
+      /** The sheet goes away (swiped down, app killed) and Log Fill-Up opens again. */
+      async function reopen(storage: OctaneStorageAdapter, port: ScanPort) {
+        await screen.unmount();
+        await renderLogFillUp(SEED, storage, port);
+      }
+
+      it("keeps the form across a reopen once the first photo is read", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("4.48");
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("fuel")).toHaveTextContent("Scanned");
+        expect(screen.getByTestId("scan-slot-pump-thumbnail")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+        expect(port.livePhotos()).toHaveLength(1);
+      });
+
+      it("carries the Dashboard Photo across the fuelling to the Pump Photo, then seals both", async () => {
+        const dashboard = [1, 2, 3].map(() => dashboardFrame(["ODO", "18520", "km"]));
+        const port = createFakeScanPort({ sessions: [dashboard, STEADY_PUMP] });
+        const storage = await renderWithScan(port);
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await screen.findByTestId("scan-slot-dashboard-thumbnail");
+
+        // The app is killed while the rider fuels.
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        await scanPump();
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+
+        const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+        expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+      });
+
+      it("keeps the draft and its photo when the sheet is closed", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+
+        await fireEvent.press(screen.getByTestId("close-log-fill-up"));
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+        expect(port.livePhotos()).toHaveLength(1);
+      });
+
+      it("starts over on Discard draft, deleting its photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+
+        await fireEvent.press(screen.getByRole("button", { name: "Discard draft" }));
+
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+        expect(tag("cost")).toBeNull();
+        expect(screen.queryByTestId("scan-slot-pump-thumbnail")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+      });
+
+      it("expires 3 hours after it started, deleting its photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await screen.unmount();
+
+        const startedAt = Date.now();
+        const clock = jest.spyOn(Date, "now");
+        try {
+          clock.mockReturnValue(startedAt + 2 * HOUR_MS);
+          await renderLogFillUp(SEED, storage, port);
+          expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+          await screen.unmount();
+
+          clock.mockReturnValue(startedAt + 3 * HOUR_MS + 60_000);
+          await renderLogFillUp(SEED, storage, port);
+          expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+          expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+          await waitFor(() => {
+            expect(port.livePhotos()).toEqual([]);
+          });
+        } finally {
+          clock.mockRestore();
+        }
+      });
+
+      it("ends when the Fill-Up is sealed", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("");
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+      });
+
+      it("is not started by typing alone", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("");
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
       });
     });
 
@@ -989,6 +1110,144 @@ describe("Log Fill-Up — pump-fast flow", () => {
         });
         const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
         expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+      });
+    });
+
+    describe("the odometer picks the Vehicle", () => {
+      // The Creta (selected) was last filled at 18,000 km, the Activa at 4,200 km.
+      const ACTIVA: Vehicle = {
+        ...CRETA,
+        id: "veh-2",
+        name: "Activa",
+        makeModel: "Honda Activa",
+        defaultFuelVariant: "petrol_xp95",
+        gauge: { type: "bars", barCount: 6 },
+      };
+      const ACTIVA_PREVIOUS: FillUp = {
+        ...PREVIOUS,
+        id: "fill-2",
+        vehicleId: "veh-2",
+        fuelAmount: 4,
+        totalCost: 400,
+        odometer: 4200,
+      };
+      const GARAGE_SEED = {
+        vehicles: [{ ...CRETA, gauge: { type: "needle" } as const }, ACTIVA],
+        fillUps: [PREVIOUS, ACTIVA_PREVIOUS],
+      };
+
+      async function scanDashboard(...frames: ScanFrame[]) {
+        const storage = createMemoryStorageAdapter(GARAGE_SEED);
+        await renderLogFillUp(GARAGE_SEED, storage, createFakeScanPort({ frames }));
+        expect(screen.getByTestId("fill-up-vehicle-veh-1").props.accessibilityState).toMatchObject({
+          selected: true,
+        });
+        await fireEvent.press(screen.getByTestId("fuel-variant-pill-diesel_normal"));
+        await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-shutter")).toBeTruthy();
+        });
+        await fireEvent.press(screen.getByTestId("scan-shutter"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-slot-dashboard-thumbnail")).toBeTruthy();
+        });
+        return storage;
+      }
+
+      function selectedVehicle(): string | undefined {
+        return ["veh-1", "veh-2"].find(
+          (id) => screen.getByTestId(`fill-up-vehicle-${id}`).props.accessibilityState?.selected
+        );
+      }
+
+      it("switches to the one other Vehicle the odometer fits, says so, and follows the Vehicle-select rules", async () => {
+        const storage = await scanDashboard(dashboardFrame(["ODO", "4350", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-2");
+        expect(screen.getByTestId("fill-up-vehicle-switched")).toHaveTextContent(
+          "Switched to Activa: odometer matches"
+        );
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("4350");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        // The Fill-Up Draft the photo started is for the Activa.
+        await waitFor(async () => {
+          const draft = JSON.parse((await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)) ?? "{}");
+          expect(draft.form).toMatchObject({ vehicleId: "veh-2", fuelVariantOverride: null });
+        });
+        // The Fuel Variant goes back to the Activa's own, and the Gauge Reading resets.
+        expect(
+          screen.getByTestId("fuel-variant-pill-petrol_xp95").props.accessibilityState
+        ).toMatchObject({ selected: true });
+        expect(screen.getByTestId("fill-up-gauge-mark-6")).toBeTruthy();
+        expect(
+          screen.getByTestId("fill-up-gauge-mark-4").props.accessibilityState?.selected
+        ).toBeFalsy();
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find(
+          (f) => f.id !== "fill-1" && f.id !== "fill-2"
+        );
+        expect(saved).toMatchObject({ vehicleId: "veh-2", odometer: 4350 });
+      });
+
+      it("reads the gauge of the Vehicle it switched to, and keeps the suggestion through the switch", async () => {
+        const storage = await scanDashboard({
+          ...dashboardFrame(["ODO", "4350", "km"]),
+          luma: barGaugeLuma({ barCount: 6, lit: 2 }),
+        });
+
+        expect(selectedVehicle()).toBe("veh-2");
+        expect(
+          screen.getByTestId("fill-up-gauge-mark-2").props.accessibilityState
+        ).toMatchObject({ selected: true });
+        expect(
+          within(screen.getByTestId("fill-up-gauge-row")).getByTestId("fill-up-gauge-tag")
+        ).toHaveTextContent("Scanned");
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find(
+          (f) => f.id !== "fill-1" && f.id !== "fill-2"
+        );
+        expect(saved).toMatchObject({ vehicleId: "veh-2", gaugeReading: 2 });
+      });
+
+      it("leaves the selection alone when the odometer fits no Vehicle", async () => {
+        await scanDashboard(dashboardFrame(["ODO", "95000", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("95000");
+        expect(tag("odometer")).toHaveTextContent("Check this");
+        expect(
+          screen.getByTestId("fuel-variant-pill-diesel_normal").props.accessibilityState
+        ).toMatchObject({ selected: true });
+      });
+
+      it("leaves the selection alone when the odometer fits several Vehicles", async () => {
+        // Two unlabelled numbers, one fitting each Vehicle: the photo can't say which it is.
+        await scanDashboard(dashboardFrame(["4350"], ["18520"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+      });
+
+      it("leaves the selection alone when the odometer fits the selected Vehicle", async () => {
+        await scanDashboard(dashboardFrame(["ODO", "18520", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
       });
     });
   });

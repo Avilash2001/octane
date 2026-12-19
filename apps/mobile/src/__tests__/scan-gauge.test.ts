@@ -34,6 +34,37 @@ describe("Scan Reader: Gauge Reading from the Dashboard Photo", () => {
     assert.deepEqual(reading.gauge, { status: "not-found" });
   });
 
+  it("reads the gauge of the Vehicle the odometer picked, not the selected one's", () => {
+    // The Creta (selected, needle) was last filled at 18,000 km; the Activa (6 bars) at 4,200.
+    const garage: ScanContext = {
+      ...contextWith({ type: "needle" }),
+      vehicleId: "creta",
+      vehicles: [
+        { id: "creta", lastOdometer: 18000, distanceUnit: "km", gauge: { type: "needle" } },
+        {
+          id: "activa",
+          lastOdometer: 4200,
+          distanceUnit: "km",
+          gauge: { type: "bars", barCount: 6 },
+        },
+      ],
+    };
+    const frame = {
+      ...dashboardFrame(["ODO", "4350", "km"]),
+      luma: barGaugeLuma({ barCount: 6, lit: 2 }),
+    };
+    const reading = readScan([frame, frame, frame], garage);
+    assert.equal(reading.matchedVehicleId, "activa");
+    assert.deepEqual(reading.gauge, { status: "read", value: 2 });
+
+    // An Activa with no gauge set gets no suggestion, whatever the Creta has.
+    const noGauge: ScanContext = {
+      ...garage,
+      vehicles: garage.vehicles!.map((v) => (v.id === "activa" ? { ...v, gauge: null } : v)),
+    };
+    assert.equal(readScan([frame, frame, frame], noGauge).gauge, null);
+  });
+
   it("reads no gauge off a Pump Photo", () => {
     const frame = {
       ...pumpFrame({ amount: "500.00", volume: "4.86", rate: "102.92" }),

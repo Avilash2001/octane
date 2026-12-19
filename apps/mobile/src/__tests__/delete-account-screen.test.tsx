@@ -24,6 +24,8 @@ jest.mock("expo-constants", () => ({
 const EMAIL = "driver@octane.app";
 const PASSWORD = "correct horse";
 const DELETED_ELSEWHERE = "Your Sync Profile was deleted from another device.";
+/** A Dashboard Layout: Scan's device-only state, which only Erase Data clears. */
+const LAYOUT_KEY = "scan:dashboard_layout:veh-1";
 
 const VEHICLE: Vehicle = {
   id: "veh-1",
@@ -129,7 +131,7 @@ function storageWithData() {
   return createMemoryStorageAdapter({
     vehicles: [VEHICLE],
     fillUps: [FILL_UP],
-    meta: { active_vehicle_id: "veh-1", benchmark_city: "Pune" },
+    meta: { active_vehicle_id: "veh-1", benchmark_city: "Pune", [LAYOUT_KEY]: "{}" },
   });
 }
 
@@ -176,6 +178,7 @@ async function pressDelete() {
 async function expectLocalDataKept(storage: OctaneStorageAdapter) {
   expect(await storage.loadAllVehicles()).toHaveLength(1);
   expect(await storage.loadAllFillUps()).toHaveLength(1);
+  expect(await storage.getMetaValue(LAYOUT_KEY)).toBe("{}");
 }
 
 beforeEach(() => {
@@ -326,6 +329,7 @@ describe("Delete Account", () => {
       expect(screen.getByText("Every drop, measured in precision.")).toBeTruthy();
       expect(await storage.loadAllVehicles()).toEqual([]);
       expect(await storage.loadAllFillUps()).toEqual([]);
+      expect(await storage.getMetaValue(LAYOUT_KEY)).toBeNull();
       expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
       expect(Alert.alert).toHaveBeenCalledWith(
         "Sync Profile deleted",
@@ -522,7 +526,7 @@ describe("Sync Profile deleted from another device", () => {
     const storage = createMemoryStorageAdapter({
       vehicles: [VEHICLE],
       fillUps: [FILL_UP],
-      meta: { signed_in_user_id: "user-123" },
+      meta: { signed_in_user_id: "user-123", [LAYOUT_KEY]: "{}" },
     });
     await renderWithStore(<SyncProfileScreen />, { supabase, storage });
 

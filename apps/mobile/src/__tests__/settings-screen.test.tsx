@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
 import InsightsScreen from "../app/(tabs)/analytics";
+import AddFillUpScreen from "../app/add-fillup";
 import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
 import SyncProfileScreen from "../app/sync-profile";
@@ -23,13 +24,16 @@ import {
   createFixedLocationPort,
   type LocationPort,
 } from "../services/location-port";
+import { createFakeScanPort, type ScanPort } from "../services/scan-port";
 import {
   buildSampleGarage,
   createMemoryStorageAdapter,
+  FILL_UP_DRAFT_META_KEY,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
+import { pumpFrame } from "./scan-frames";
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -86,12 +90,14 @@ async function renderWithStore(
     locationPort = createFixedLocationPort({
       location: { countryCode: "IN", regionLabel: `${city}, IN` },
     }),
+    scanPort,
   }: {
     signedInAs?: string;
     city?: string;
     storage?: OctaneStorageAdapter;
     supabase?: ReturnType<typeof fakeSignedInSupabase> | null;
     locationPort?: LocationPort;
+    scanPort?: ScanPort;
   } = {}
 ) {
   return render(
@@ -103,6 +109,7 @@ async function renderWithStore(
           supabaseConfigured={Boolean(supabase)}
           locationPort={locationPort}
           bundledRateSheet={RATE_SHEET_10_DEC}
+          scanPort={scanPort}
         >
           {ui}
         </OctaneStoreProvider>
@@ -535,6 +542,80 @@ describe("Settings", () => {
       });
       expect(await storage.loadAllVehicles()).toEqual([]);
       expect(await storage.loadAllFillUps()).toEqual([]);
+    });
+
+    describe("Scan's device-only state", () => {
+      const LAYOUT_KEYS = ["scan:dashboard_layout:veh-1", "scan:dashboard_layout:veh-2"];
+
+      function garageWithLayouts() {
+        const storage = garageWithData();
+        for (const key of LAYOUT_KEYS) void storage.setMetaValue(key, '{"odometer":[0,0,1,1]}');
+        return storage;
+      }
+
+      /** Takes a Pump Photo on Log Fill-Up, which starts a Fill-Up Draft. */
+      async function startDraft() {
+        await fireEvent.press(await screen.findByTestId("scan-slot-pump"));
+        await fireEvent.press(await screen.findByTestId("scan-shutter"));
+        await screen.findByTestId("scan-slot-pump-thumbnail");
+        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+      }
+
+      it("is erased by Erase Data: the Fill-Up Draft, its photos and every Dashboard Layout", async () => {
+        const storage = garageWithLayouts();
+        const port = createFakeScanPort({
+          frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+        });
+        await renderWithStore(
+          <>
+            <AddFillUpScreen />
+            <SettingsScreen />
+          </>,
+          { storage, scanPort: port }
+        );
+        await startDraft();
+        expect(port.livePhotos()).toHaveLength(1);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+
+        await waitFor(() => {
+          expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+        });
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+        expect(port.livePhotos()).toEqual([]);
+        expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeFalsy();
+        for (const key of LAYOUT_KEYS) {
+          expect(await storage.getMetaValue(key)).toBeNull();
+        }
+      });
+
+      it("is kept when signing out", async () => {
+        const storage = garageWithLayouts();
+        const port = createFakeScanPort({
+          frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+        });
+        await renderWithStore(
+          <>
+            <AddFillUpScreen />
+            <SyncProfileScreen />
+          </>,
+          { storage, scanPort: port, signedInAs: "driver@octane.app" }
+        );
+        await startDraft();
+
+        await fireEvent.press(
+          await screen.findByRole("button", { name: "Sign Out (Keep Local Data)" })
+        );
+        await screen.findByRole("button", { name: "Sign In & Enable Sync" });
+
+        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+        expect(port.livePhotos()).toHaveLength(1);
+        expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeTruthy();
+        for (const key of LAYOUT_KEYS) {
+          expect(await storage.getMetaValue(key)).toBe('{"odometer":[0,0,1,1]}');
+        }
+      });
     });
 
     describe("signed in", () => {
