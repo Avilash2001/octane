@@ -53,6 +53,8 @@ function fill(partial: Partial<FillUp> & Pick<FillUp, "id" | "odometer" | "logge
     fuelAmount: 40,
     totalCost: 4000,
     fuelVariant: "petrol_normal",
+    // Full Fills, so every Interval's economy is exact and charted.
+    fullFill: "full",
     createdAt: partial.loggedAt,
     updatedAt: partial.loggedAt,
     ...partial,
@@ -144,6 +146,11 @@ describe("Insights screen", () => {
     expect(within(screen.getByTestId("summary-cadence")).getByText("13.0d")).toBeTruthy();
     expect(screen.getByTestId("summary-dailyBurn")).toBeTruthy();
     expect(screen.getByTestId("summary-sinceLastFillUp")).toBeTruthy();
+
+    // The same Economy Range as the overview: 1,100 km on 70 L between Full Fills.
+    expect(screen.getByTestId("economy-range-readout").props.accessibilityLabel).toBe(
+      "Economy Range 16 km/L ± 0.1"
+    );
 
     // The latest Interval and month are selected by default.
     expect(readoutOf("economy-chart").value).toHaveTextContent("20.0");
@@ -247,6 +254,10 @@ describe("Insights screen", () => {
 
     await waitFor(() =>
       expect(screen.getByTestId("economy-chart-empty")).toBeTruthy()
+    );
+    // One Fill-Up and no Model Profile: no Economy Range to show.
+    expect(screen.getByTestId("economy-range-readout").props.accessibilityLabel).toBe(
+      "No Economy Range yet"
     );
     expect(readoutOf("spend-chart").value).toHaveTextContent("₹1,320");
     expect(screen.queryByTestId("fuel-variant-petrol_normal")).toBeNull();

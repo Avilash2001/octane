@@ -251,8 +251,11 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
       const verdict = within(screen.getByTestId("peak-end-verdict"));
       expect(verdict.getByText("Fill-Up Sealed")).toBeTruthy();
-      expect(verdict.getByText("13.0")).toBeTruthy();
-      expect(verdict.getByText("across a 520 km Interval")).toBeTruthy();
+      // ₹3,800 is a round, asked-for amount: no per-fill economy, just the distance.
+      expect(verdict.queryByText("13.0")).toBeNull();
+      expect(
+        verdict.getByText("520 km since the last Fill-Up. Exact only between two Full Fills")
+      ).toBeTruthy();
       expect(verdict.getByTestId("peak-end-benchmark")).toBeTruthy();
       expect(router.back).not.toHaveBeenCalled();
 

@@ -126,11 +126,16 @@ export interface IntervalMetric {
   fuelAmount: number;
   totalCost: number;
   pricePerUnit: number;
-  /** Primary display economy: km/L (metric) or MPG (imperial). */
+  /**
+   * This Interval's own Fuel Economy in the Vehicle's unit (km/L, MPG), exact
+   * only when both its Fill-Ups are Full Fills the fuel estimate kept (set by
+   * the user, or guessed and kept); null otherwise, like the three below.
+   */
   fuelEconomy: number | null;
   lPer100Km: number | null;
   kmPerLiter: number | null;
   mpg: number | null;
+  /** This Fill-Up's cost over the Interval's distance; null unless `fuelEconomy` is exact. */
   costPerDistance: number | null;
   costPerDay: number | null;
   fuelPerDay: number | null;
@@ -155,7 +160,6 @@ export interface FuelVariantSummary {
   totalFuel: number;
   totalSpent: number;
   avgPricePerUnit: number;
-  avgEconomy: number | null;
 }
 
 export interface LocalPriceInsight {
@@ -190,6 +194,67 @@ export interface FullFillUse {
   source: "user" | "guess";
   /** False when the history didn't fit it and the solve treated it as partial. */
   used: boolean;
+}
+
+/** A fuel level the history allows anywhere from low to high, in the Vehicle's volume unit. */
+export interface LevelSpan {
+  low: number;
+  high: number;
+}
+
+/**
+ * A Vehicle's Gauge Curve as the history allows it (ADR 0004): learned from
+ * its Gauge Readings in the same solve as the Economy Range, never stored.
+ * Levels are in the Vehicle's volume unit, from empty (0) to the effective
+ * Tank Capacity.
+ */
+export interface GaugeCurve {
+  /** Marks a full gauge shows: its bar count, or 8 eighths on a needle gauge. */
+  markCount: number;
+  /**
+   * For k marks (index k − 1): the level at and above which the gauge shows
+   * at least k marks. Mark 1's start is the bottom of the gauge.
+   */
+  markStartsAt: LevelSpan[];
+  /**
+   * The fuel each mark stands for, mark 1 first: from the middle of its
+   * start to the middle of the next mark's start (the top mark: to the Tank
+   * Capacity). Uneven when the top bars drain faster than the middle ones.
+   */
+  fuelPerMark: number[];
+  /** The level below which the gauge shows Reserve; never above mark 1's start. */
+  reserveBelow: LevelSpan;
+}
+
+/** A distance, or an odometer reading, the history allows anywhere from low to high, in the Vehicle's distance unit. */
+export interface DistanceSpan {
+  low: number;
+  high: number;
+}
+
+/**
+ * Fuel Left: the fuel in the tank just after the last Fill-Up (in tank order),
+ * and what follows from it. Always worded from that fill, never as the level
+ * now: Octane only learns the odometer at a Fill-Up.
+ */
+export interface FuelLeft {
+  /** The Fill-Up it is after: the last one in tank order. */
+  afterFillUpId: string;
+  /** The tank level just after that fill, in the Vehicle's volume unit. */
+  volume: LevelSpan;
+  /** How far that lasts to empty: the volume over the Economy Range. */
+  distance: DistanceSpan;
+  /** The odometer reading where the tank should run empty. */
+  emptyAtOdometer: DistanceSpan;
+  /** The odometer reading where Reserve should come on; null without a Gauge Curve. */
+  reserveAtOdometer: DistanceSpan | null;
+  /**
+   * The Vehicle's average distance per day over the Economy Range window;
+   * null when its Fill-Ups span less than a day.
+   */
+  distancePerDay: number | null;
+  /** When the tank should run empty at that pace (ISO timestamps); null without a pace. */
+  emptyBetween: { earliest: string; latest: string } | null;
 }
 
 /**
@@ -238,6 +303,13 @@ export interface FuelEstimate {
   fullFills: FullFillUse[];
   /** Where the chain was broken because the history didn't fit, in tank order. */
   conflicts: Conflict[];
+  /**
+   * The Gauge Curve, once the Vehicle has a gauge, a Tank Capacity and Gauge
+   * Readings that fit the history; null otherwise.
+   */
+  gaugeCurve: GaugeCurve | null;
+  /** Fuel Left after the last fill; null at stage none or without a Tank Capacity. */
+  fuelLeft: FuelLeft | null;
 }
 
 export interface VehicleAnalytics {
@@ -248,11 +320,14 @@ export interface VehicleAnalytics {
   totalDistanceTracked: number;
   averagePricePerUnit: number | null;
   latestPricePerUnit: number | null;
-  averageFuelEconomy: number | null;
-  recentFuelEconomy: number | null;
-  economyTrendPct: number | null;
-  bestFuelEconomy: number | null;
+  /**
+   * Cost per unit of distance: the average price per unit of the fuel the
+   * Economy Range covers (its window's Intervals) over the range's middle.
+   * Null while there is no Economy Range.
+   */
   averageCostPerDistance: number | null;
+  /** The same price over each end of the Economy Range (low comes from its high end). */
+  costPerDistanceSpan: { low: number; high: number } | null;
   averageCostPerDay: number | null;
   averageDaysBetweenFills: number | null;
   averageSpendPerFill: number | null;

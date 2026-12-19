@@ -4,7 +4,6 @@
  * Fill-Up is sealed. No React Native imports, so it runs under `node --test`.
  */
 import {
-  computeEconomyMetrics,
   formatCurrency,
   formatEconomyUnit,
   gaugeMarkCount,
@@ -14,6 +13,7 @@ import {
   type Gauge,
   type LocalFuelPriceQuote,
   type Vehicle,
+  type VehicleAnalytics,
 } from "@octane/core";
 import {
   benchmarkPriceFor,
@@ -267,18 +267,22 @@ export interface PeakEndVerdict {
 }
 
 /**
- * The Peak-End confirmation verdict for a freshly sealed Fill-Up: Interval
- * economy against the previous Fill-Up, and the money saved (or premium paid)
- * against the Local Benchmark Price captured at the pump.
+ * The Peak-End confirmation verdict for a freshly sealed Fill-Up: the
+ * Interval since the previous Fill-Up (its economy only when both are Full
+ * Fills), and the money saved (or premium paid) against the Local Benchmark
+ * Price captured at the pump. `analytics` is the Vehicle's, with the Fill-Up
+ * saved; null when not yet known.
  */
 export function buildPeakEndVerdict({
   vehicle,
   fillUp,
   previousFillUp,
+  analytics,
 }: {
   vehicle: Vehicle;
   fillUp: FillUp;
   previousFillUp: FillUp | null;
+  analytics: VehicleAnalytics | null;
 }): PeakEndVerdict {
   const unitPrice = pumpUnitPrice(fillUp.totalCost, fillUp.fuelAmount);
   const summary = [
@@ -291,7 +295,7 @@ export function buildPeakEndVerdict({
 
   return {
     summary,
-    economy: describeIntervalEconomy(vehicle, fillUp, previousFillUp),
+    economy: describeIntervalEconomy(vehicle, fillUp, previousFillUp, analytics),
     benchmark: describeBenchmarkVerdict(vehicle, fillUp, unitPrice),
   };
 }
@@ -299,7 +303,8 @@ export function buildPeakEndVerdict({
 function describeIntervalEconomy(
   vehicle: Vehicle,
   fillUp: FillUp,
-  previousFillUp: FillUp | null
+  previousFillUp: FillUp | null,
+  analytics: VehicleAnalytics | null
 ): PeakEndVerdict["economy"] {
   const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
   if (!previousFillUp) {
@@ -310,23 +315,29 @@ function describeIntervalEconomy(
     };
   }
   const distance = fillUp.odometer - previousFillUp.odometer;
-  const { fuelEconomy } = computeEconomyMetrics(
-    distance,
-    fillUp.fuelAmount,
-    vehicle.distanceUnit,
-    vehicle.volumeUnit
-  );
-  if (fuelEconomy === null) {
+  if (!(distance > 0)) {
     return {
       value: PLACEHOLDER,
       unit,
       caption: `Odometer is not past the last Fill-Up (${formatOdometer(previousFillUp.odometer, vehicle)})`,
     };
   }
+  // Exact only when the Interval runs between two Full Fills the estimate kept.
+  const interval = analytics?.intervals.find(
+    (iv) => iv.fillUpId === fillUp.id && iv.previousFillUpId === previousFillUp.id
+  );
+  const economy = interval?.fuelEconomy ?? null;
+  if (economy === null) {
+    return {
+      value: PLACEHOLDER,
+      unit,
+      caption: `${formatOdometer(distance, vehicle)} since the last Fill-Up. Exact only between two Full Fills`,
+    };
+  }
   return {
-    value: fuelEconomy.toFixed(1),
+    value: economy.toFixed(1),
     unit,
-    caption: `across a ${formatOdometer(distance, vehicle)} Interval`,
+    caption: `between two Full Fills, across a ${formatOdometer(distance, vehicle)} Interval`,
   };
 }
 

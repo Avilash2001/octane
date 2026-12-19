@@ -100,9 +100,7 @@ function FillUpLedgerRow({
     `Pump Unit Price ${row.pumpUnitPriceLabel}`,
     `odometer ${row.odometerLabel}`,
     `total ${row.totalCostLabel}`,
-    row.intervalEconomyLabel
-      ? `Interval economy ${row.intervalEconomyLabel}`
-      : "first Fill-Up",
+    row.intervalAccessibilityLabel,
   ].join(", ");
 
   return (
@@ -207,9 +205,10 @@ function FillUpLedgerRow({
               style={[
                 typography.footnote,
                 { fontSize: 12, lineHeight: 16, color: obsidian.ivorySubtle },
+                TABULAR,
               ]}
             >
-              First Fill-Up
+              {row.intervalDistanceLabel ?? "First Fill-Up"}
             </Text>
           )}
         </View>

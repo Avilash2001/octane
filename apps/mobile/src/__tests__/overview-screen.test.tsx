@@ -217,9 +217,11 @@ describe("Overview — Vault Deck", () => {
     it("tapping a pass selects that Vehicle with a selection haptic and updates the strip and ledger", async () => {
       await renderPopulated();
       expect(ledgerRowIds()).toEqual(["fill-2", "fill-1"]);
+      // The range covers the ₹4,000 for 40 L (₹100/L), 520 km on 25–50 L burned
+      // (10.4–20.8 km/L): a span per km.
       expect(
         within(screen.getByTestId("telemetry-costPerDistance")).getByText(
-          "₹7.69"
+          "₹4.81–₹9.62"
         )
       ).toBeTruthy();
 
@@ -318,8 +320,43 @@ describe("Overview — Vault Deck", () => {
     });
   });
 
+  describe("Fuel Left", () => {
+    const SCOOTER: Vehicle = { ...VEHICLES[0]!, id: "veh-scooter", name: "Scooter", tankCapacity: 5 };
+    const scooterFill = (fill: Partial<FillUp> & Pick<FillUp, "id">): FillUp => ({
+      ...FILL_UPS[0]!,
+      vehicleId: SCOOTER.id,
+      ...fill,
+    });
+
+    it("words Fuel Left from the last fill, in the Vehicle's units", async () => {
+      await renderOverview({
+        vehicles: [SCOOTER],
+        fillUps: [
+          scooterFill({ id: "w1", fuelAmount: 4.2, totalCost: 432.26, fullFill: "full", odometer: 1000 }),
+          scooterFill({ id: "w2", fuelAmount: 3, totalCost: 308.76, fullFill: "partial", odometer: 1150, loggedAt: "2026-01-13T10:00:00.000Z" }),
+        ],
+      });
+
+      const note = await screen.findByTestId("overview-fuel-left");
+      expect(within(note).getByText("After your last fill")).toBeTruthy();
+      expect(
+        within(note).getByText(/^3\.0–5\.0 L, good for about 90–260 km, until 1,240–1,410 on the odometer, around /)
+      ).toBeTruthy();
+      expect(note.props.accessibilityLabel).toMatch(/^After your last fill: 3\.0–5\.0 L, /);
+    });
+
+    it("shows no Fuel Left for a Vehicle without a Tank Capacity", async () => {
+      await renderOverview({ vehicles: [VEHICLES[1]!], fillUps: FILL_UPS });
+      await waitFor(() => {
+        expect(screen.getByTestId("vehicle-pass-veh-2")).toBeTruthy();
+      });
+
+      expect(screen.queryByTestId("overview-fuel-left")).toBeNull();
+    });
+  });
+
   describe("Fill-Up ledger", () => {
-    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and Interval economy", async () => {
+    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and distance since the last fill", async () => {
       await renderPopulated();
 
       const latest = within(screen.getByTestId("fill-up-row-fill-2"));
@@ -328,7 +365,9 @@ describe("Overview — Vault Deck", () => {
       expect(latest.getByText("PETROL")).toBeTruthy();
       expect(latest.getByText("18,520 km • ₹100.00/L")).toBeTruthy();
       expect(latest.getByText("₹4,000")).toBeTruthy();
-      expect(latest.getByText("13.0 km/L")).toBeTruthy();
+      // Two ₹ top-ups, neither a Full Fill: the distance, never a per-fill economy.
+      expect(latest.getByText("+520 km")).toBeTruthy();
+      expect(latest.queryByText(/km\/L/)).toBeNull();
 
       // Every row carries its date stamp; the first Fill-Up has no Interval yet.
       const first = within(screen.getByTestId("fill-up-row-fill-1"));
