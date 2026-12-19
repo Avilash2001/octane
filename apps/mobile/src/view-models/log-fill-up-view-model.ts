@@ -179,6 +179,11 @@ export interface FillUpForm {
   scanTags: Partial<Record<FillUpField, ScanTag>>;
   /** Each slot's photo, a file in the app's private cache. */
   photos: Partial<Record<ScanSlot, string>>;
+  /**
+   * The gallery photo whose taken-at time set `daysAgo` ("Date from photo"),
+   * or null once the rider sets the day (or no photo had a date).
+   */
+  dateFromPhoto: ScanSlot | null;
 }
 
 export type FillUpFormAction =
@@ -198,6 +203,8 @@ export type FillUpFormAction =
       slot: ScanSlot;
       photoUri: string;
       fields: Partial<Record<FillUpField, ScanFieldReading>>;
+      /** A gallery photo's day, from its taken-at time (see `photoDaysAgo`). */
+      daysAgo?: number;
     };
 
 /** A blank Log Fill-Up form. */
@@ -213,6 +220,7 @@ export function newFillUpForm(): FillUpForm {
     notes: "",
     scanTags: {},
     photos: {},
+    dateFromPhoto: null,
   };
 }
 
@@ -229,6 +237,7 @@ export function fillUpFormOf(fillUp: FillUp): FillUpForm {
     notes: fillUp.notes ?? "",
     scanTags: {},
     photos: {},
+    dateFromPhoto: null,
   };
 }
 
@@ -254,7 +263,7 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
     case "fullFillAnswered":
       return { ...form, fullFillAnswer: action.fullFill };
     case "daysAgoSet":
-      return { ...form, daysAgo: action.daysAgo };
+      return { ...form, daysAgo: action.daysAgo, dateFromPhoto: null };
     case "stationNameTyped":
       return { ...form, stationName: action.text };
     case "notesTyped":
@@ -268,7 +277,7 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
 
 function applyScan(
   form: FillUpForm,
-  { slot, photoUri, fields }: Extract<FillUpFormAction, { type: "scanRead" }>
+  { slot, photoUri, fields, daysAgo }: Extract<FillUpFormAction, { type: "scanRead" }>
 ): FillUpForm {
   const inputs = { ...form.inputs };
   const scanTags = { ...form.scanTags };
@@ -283,7 +292,32 @@ function applyScan(
     inputs[field] = reading.value;
     scanTags[field] = SCAN_TAG_OF[reading.status];
   }
-  return { ...form, inputs, scanTags, photos: { ...form.photos, [slot]: photoUri } };
+  const photos = { ...form.photos, [slot]: photoUri };
+  // The Pump Photo's time wins: that is when the rider paid.
+  if (daysAgo !== undefined && (slot === "pump" || form.dateFromPhoto !== "pump")) {
+    return { ...form, inputs, scanTags, photos, daysAgo, dateFromPhoto: slot };
+  }
+  return { ...form, inputs, scanTags, photos };
+}
+
+/** How far back a receipt can be backfilled, in days. */
+export const MAX_DAYS_AGO = 60;
+
+/**
+ * The Fill-Up day for a photo taken at `takenAtMs`: local calendar days
+ * before `nowMs` (a photo stamped later than now is today). Null when it is
+ * older than a backfill can go, so the day is left for the rider.
+ */
+export function photoDaysAgo(takenAtMs: number, nowMs: number): number | null {
+  const startOfDay = (ms: number) => {
+    const day = new Date(ms);
+    return new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
+  };
+  // Rounded, so a daylight-saving change in between still counts whole days.
+  const days = Math.round((startOfDay(nowMs) - startOfDay(takenAtMs)) / 86_400_000);
+  if (!Number.isFinite(days)) return null;
+  if (days > MAX_DAYS_AGO) return null;
+  return Math.max(0, days);
 }
 
 /** The first field a Scan marked "Check this", in form order: it takes focus. */

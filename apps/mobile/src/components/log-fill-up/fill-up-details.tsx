@@ -4,9 +4,9 @@ import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ObsidianField } from "@/components/add-vehicle/obsidian-field";
 import { fonts, obsidian, radius, typography } from "@/theme";
+import { MAX_DAYS_AGO } from "@/view-models/log-fill-up-view-model";
 
-/** How far back a receipt can be backfilled. */
-export const MAX_DAYS_AGO = 60;
+const FROM_PHOTO = "Date from photo";
 
 /** Local calendar label for a Fill-Up logged `daysAgo` days before `referenceMs`. */
 export function describeLoggedDay(daysAgo: number, referenceMs: number): string {
@@ -27,6 +27,8 @@ export type FillUpTime =
       onDaysAgoChange: (daysAgo: number) => void;
       /** When the flow opened; anchors the backfill day labels. */
       referenceMs: number;
+      /** The day was set from a gallery photo's taken-at time. */
+      fromPhoto?: boolean;
     }
   | { kind: "fixed"; label: string };
 
@@ -54,7 +56,10 @@ export function FillUpDetails({
 }) {
   const dayLabel =
     time.kind === "fixed" ? time.label : describeLoggedDay(time.daysAgo, time.referenceMs);
-  const summary = [dayLabel, stationName.trim() || null].filter(Boolean).join(" • ");
+  const fromPhoto = time.kind === "backfill" && time.fromPhoto === true;
+  const summary = [dayLabel, fromPhoto ? FROM_PHOTO : null, stationName.trim() || null]
+    .filter(Boolean)
+    .join(" • ");
   const Chevron = expanded ? ChevronUp : ChevronDown;
 
   return (
@@ -120,6 +125,14 @@ export function FillUpDetails({
               dayLabel={dayLabel}
             />
           )}
+          {fromPhoto ? (
+            <Text
+              testID="fill-up-time-from-photo"
+              style={[typography.caption, { color: obsidian.ivorySubtle, textAlign: "center" }]}
+            >
+              {FROM_PHOTO}
+            </Text>
+          ) : null}
           <ObsidianField
             testID="fill-up-station"
             label="Station · optional"

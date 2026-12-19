@@ -1,4 +1,4 @@
-import { Camera, X } from "lucide-react-native";
+import { Camera, ImagePlus, X } from "lucide-react-native";
 import React, { useState } from "react";
 import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -13,18 +13,22 @@ const SLOT_COPY: Record<ScanSlot, { title: string; hint: string }> = {
 
 /**
  * The two Scan photo slots above the Log Fill-Up inputs. A slot opens the
- * camera, then shows its photo's thumbnail, which opens full screen.
+ * camera, or picks a photo from the gallery, then shows its photo's
+ * thumbnail, which opens full screen.
  */
 export function ScanSlots({
   photos,
   cameraDenied,
   onOpenCamera,
+  onImport,
   onOpenSettings,
 }: {
   photos: Partial<Record<ScanSlot, string>>;
   /** Camera permission was refused: say so and offer Settings. */
   cameraDenied: boolean;
   onOpenCamera: (slot: ScanSlot) => void;
+  /** Picks this slot's photo from the gallery instead, for backfilling. */
+  onImport: (slot: ScanSlot) => void;
   onOpenSettings: () => void;
 }) {
   const [viewing, setViewing] = useState<string | null>(null);
@@ -38,6 +42,7 @@ export function ScanSlots({
             slot={slot}
             photoUri={photos[slot]}
             onPress={() => onOpenCamera(slot)}
+            onImport={() => onImport(slot)}
             onView={setViewing}
           />
         ))}
@@ -74,11 +79,13 @@ function PhotoSlot({
   slot,
   photoUri,
   onPress,
+  onImport,
   onView,
 }: {
   slot: ScanSlot;
   photoUri: string | undefined;
   onPress: () => void;
+  onImport: () => void;
   onView: (uri: string) => void;
 }) {
   const copy = SLOT_COPY[slot];
@@ -101,7 +108,19 @@ function PhotoSlot({
         backgroundColor: pressed ? obsidian.surfaceRaised : obsidian.surface,
       })}
     >
-      <Text style={[typography.micro, { color: obsidian.ivory }]}>{copy.title}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text style={[typography.micro, { color: obsidian.ivory }]}>{copy.title}</Text>
+        <Pressable
+          testID={`scan-slot-${slot}-gallery`}
+          accessibilityRole="button"
+          accessibilityLabel={`Pick the ${slot} photo from the gallery`}
+          onPress={onImport}
+          hitSlop={10}
+          style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+        >
+          <ImagePlus size={18} color={obsidian.ivoryMuted} />
+        </Pressable>
+      </View>
       {photoUri ? (
         <Pressable
           testID={`scan-slot-${slot}-thumbnail`}

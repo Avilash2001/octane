@@ -63,6 +63,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": "Octane opens your photos only when you pick a Scan photo from the gallery. Photos are read on your phone and deleted, never uploaded.",
+          "cameraPermission": "Octane uses the camera only when you tap a Scan photo slot, to read your pump display and dashboard. Photos are read on your phone and deleted, never uploaded.",
+          "microphonePermission": false
+        }
+      ],
+      [
         "react-native-vision-camera-ocr-plus",
         {
           "disableTranslate": true,
