@@ -13,6 +13,7 @@ import {
   buildBenchmarkCityOptions,
   buildBenchmarkQuoteRows,
   buildCadenceSummary,
+  buildDriftNote,
   buildEconomyRangeReadout,
   buildEconomySeries,
   buildFuelVariantBreakdown,
@@ -355,5 +356,44 @@ describe("buildBenchmarkCityOptions", () => {
   it("understands legacy city names", () => {
     assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
     assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
+  });
+});
+
+describe("buildDriftNote", () => {
+  // A weekly full-filler: 10 L into a 12 L tank every Monday from 5 January.
+  // The 90-day window at the last fill starts at fill 15 (20 April); the one
+  // before it ran 450 km a week (45 km/L), this one 396 km (39.6 km/L): 12% down.
+  const BIKE: Vehicle = { ...CRETA, id: "veh-b", name: "Pulsar", tankCapacity: 12 };
+  const weekly = (kmPerWeek: (week: number) => number) => {
+    let odometer = 20000;
+    return Array.from({ length: 28 }, (_, week) => {
+      if (week > 0) odometer += kmPerWeek(week);
+      const loggedAt = new Date(Date.UTC(2026, 0, 5 + 7 * week, 8)).toISOString();
+      return fill({ id: `b${week}`, vehicleId: "veh-b", odometer, loggedAt, fuelAmount: 10, totalCost: 1029.2 });
+    });
+  };
+  const noteFor = (fills: FillUp[]) =>
+    buildDriftNote(computeVehicleAnalytics(BIKE, fills, new Date(fills.at(-1)!.loggedAt)));
+
+  it("warns of Drift with the fall, the month it began and what to check", () => {
+    assert.deepEqual(noteFor(weekly((w) => (w < 16 ? 450 : 396))), {
+      tone: "warning",
+      title: "Drift",
+      headline: "Down ~12%",
+      text: "Economy down ~12% since April: tyre pressure, chain or air filter worth a look",
+    });
+  });
+
+  it("a rise is only a quiet positive note", () => {
+    assert.deepEqual(noteFor(weekly((w) => (w < 16 ? 396 : 450))), {
+      tone: "positive",
+      title: "Economy Up",
+      headline: "Up ~14%",
+      text: "Economy up ~14% since April",
+    });
+  });
+
+  it("says nothing while economy holds steady", () => {
+    assert.equal(noteFor(weekly(() => 450)), null);
   });
 });

@@ -274,6 +274,30 @@ describe("Insights screen", () => {
     expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
   });
 
+  it("flags Drift above the Fuel Economy section when economy has fallen", async () => {
+    // A weekly full-filler: 10 L into a 12 L tank, 450 km a week, then 396 km
+    // a week from mid-April: the window since 20 April runs 12% below the last.
+    const pulsar: Vehicle = { ...CRETA, id: "veh-p", name: "Pulsar", tankCapacity: 12 };
+    let odometer = 20000;
+    const fills = Array.from({ length: 28 }, (_, week) => {
+      if (week > 0) odometer += week < 16 ? 450 : 396;
+      const loggedAt = new Date(Date.UTC(2026, 0, 5 + 7 * week, 8)).toISOString();
+      return fill({ id: `p${week}`, vehicleId: "veh-p", odometer, loggedAt, fuelAmount: 10, totalCost: 1029.2 });
+    });
+    await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter({ vehicles: [pulsar], fillUps: fills }));
+
+    await waitFor(() => expect(screen.getByTestId("drift-note")).toBeTruthy());
+    expect(screen.getAllByTestId("drift-note-warning").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Economy down ~12% since April: tyre pressure, chain or air filter worth a look")
+    ).toBeTruthy();
+  });
+
+  it("shows no Drift while economy holds steady", async () => {
+    await renderInsights();
+    expect(screen.queryByTestId("drift-note")).toBeNull();
+  });
+
   it("invites an empty garage to add a Vehicle", async () => {
     await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter());
     await waitFor(() => expect(screen.getByTestId("insights-empty")).toBeTruthy());
