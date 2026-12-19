@@ -471,7 +471,7 @@ describe("claimedEconomyFromModelProfile", () => {
 });
 
 describe("buildFuelLeft: the overview's Fuel Left wording", () => {
-  const SCOOTER: Vehicle = { ...WORKED_SCOOTER };
+  const SCOOTER = WORKED_SCOOTER;
   /** Monday 21 Dec 2026, local time: the coming week runs Mon–Sun. */
   const MONDAY = new Date(2026, 11, 21, 9, 0);
   const localIso = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString();
@@ -565,8 +565,14 @@ describe("buildFuelLeft: the overview's Fuel Left wording", () => {
       emptyBetween: { earliest: localIso(3), latest: localIso(5) },
     })!;
 
+    const fromToday = wording({
+      ...EXAMPLE,
+      emptyBetween: { earliest: localIso(21, 18), latest: localIso(23) },
+    })!;
+
     assert.match(later.summary, /, around 30 Dec–2 Jan$/);
     assert.match(sameMonth.summary, /, around 3–5 Dec$/);
+    assert.match(fromToday.summary, /, around 21–23 Dec$/);
   });
 
   it("leaves the date out without an average distance per day", () => {

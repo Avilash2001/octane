@@ -226,7 +226,7 @@ export interface GaugeCurve {
   reserveBelow: LevelSpan;
 }
 
-/** A distance or odometer reading the history allows anywhere from low to high, in the Vehicle's distance unit. */
+/** A distance, or an odometer reading, the history allows anywhere from low to high, in the Vehicle's distance unit. */
 export interface DistanceSpan {
   low: number;
   high: number;

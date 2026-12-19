@@ -430,6 +430,14 @@ function levelAfterLastFill(
 /** Shortest span of Fill-Ups that gives an average distance per day. */
 const MIN_PACE_DAYS = 1;
 
+/** Distance over days across these Fill-Ups (tank order); null when they span less than a day. */
+function averageDistancePerDay(window: readonly FillUp[]): number | null {
+  const times = window.map((f) => Date.parse(f.loggedAt));
+  const days = (Math.max(...times) - Math.min(...times)) / MS_PER_DAY;
+  const distance = window[window.length - 1]!.odometer - window[0]!.odometer;
+  return days >= MIN_PACE_DAYS && distance > 0 ? distance / days : null;
+}
+
 /**
  * Fuel Left from the level after the last fill: the distance it lasts over
  * the Economy Range, the odometer for empty and (with a Gauge Curve) for
@@ -449,10 +457,7 @@ function fuelLeftFrom(
     high: last.odometer + Math.max(0, volume.high - reserve.low) * economy.high,
   };
 
-  const times = window.map((f) => Date.parse(f.loggedAt));
-  const days = (Math.max(...times) - Math.min(...times)) / MS_PER_DAY;
-  const windowDistance = last.odometer - window[0]!.odometer;
-  const distancePerDay = days >= MIN_PACE_DAYS && windowDistance > 0 ? windowDistance / days : null;
+  const distancePerDay = averageDistancePerDay(window);
   const lastAt = Date.parse(last.loggedAt);
   const after = (d: number) => new Date(lastAt + (d / distancePerDay!) * MS_PER_DAY).toISOString();
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { computeVehicleAnalytics } from "../analytics.ts";
 import type { FillUp, FuelEstimate, Vehicle } from "../types.ts";
+import { MS_PER_DAY } from "../units.ts";
 import {
   simulateRider,
   type SimulatedRider,
@@ -43,7 +44,6 @@ function assertClose(actual: number | undefined, expected: number, tolerance = 1
   );
 }
 
-const DAY_MS = 86_400_000;
 const estimateOf = (vehicle: Vehicle, fills: FillUp[]): FuelEstimate =>
   computeVehicleAnalytics(vehicle, fills).fuelEstimate;
 
@@ -84,7 +84,7 @@ describe("Fuel Left: the worked example", () => {
 
     assertClose(fuelLeft.distancePerDay ?? undefined, 50);
     const loggedAt = Date.parse("2026-11-04T10:00:00.000Z");
-    const days = (iso: string) => (Date.parse(iso) - loggedAt) / DAY_MS;
+    const days = (iso: string) => (Date.parse(iso) - loggedAt) / MS_PER_DAY;
     assert.ok(fuelLeft.emptyBetween, "has a date window");
     assertClose(days(fuelLeft.emptyBetween.earliest), fuelLeft.distance.low / 50, 1e-3);
     assertClose(days(fuelLeft.emptyBetween.latest), fuelLeft.distance.high / 50, 1e-3);
@@ -189,7 +189,7 @@ describe("Fuel Left: simulated riders", () => {
       },
     ],
     [
-      "a Jupiter partial-filler with no anchors",
+      "a Jupiter partial-filler with no Anchors",
       {
         seed: 2,
         economy: 45,

@@ -10,8 +10,11 @@ import {
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
+  MS_PER_DAY,
+  type DistanceSpan,
   type FillUp,
   type FuelEstimate,
+  type LevelSpan,
   type LocalFuelPriceQuote,
   type Vehicle,
   type VehicleAnalytics,
@@ -249,17 +252,12 @@ function costPerDistanceLabel(vehicle: Vehicle, analytics: VehicleAnalytics): st
  * the level now: Octane only learns the odometer when a fill is logged.
  */
 export interface FuelLeftModel {
-  title: "After your last fill";
+  title: string;
   /** "3.6–4.4 L, good for about 150–200 km, until 12,490–12,540 on the odometer, around Tue–Thu" */
   summary: string;
   /** "Reserve at about 12,450–12,510 on the odometer", once there is a Gauge Curve. */
   reserveLabel: string | null;
   accessibilityLabel: string;
-}
-
-interface Span {
-  low: number;
-  high: number;
 }
 
 /** Room for float error when rounding a bound outwards, in steps. */
@@ -269,7 +267,7 @@ const ROUNDING_SLACK = 1e-6;
  * A span rounded outwards to `step` (so it never claims more than the
  * estimate), one figure when both ends meet: "3.6–4.4", "5.1".
  */
-function roundedSpan(span: Span, step: number, format: (value: number) => string): string {
+function roundedSpan(span: LevelSpan | DistanceSpan, step: number, format: (value: number) => string): string {
   const low = Math.floor(span.low / step + ROUNDING_SLACK) * step;
   const high = Math.ceil(span.high / step - ROUNDING_SLACK) * step;
   return low === high ? format(high) : `${format(low)}–${format(high)}`;
@@ -287,12 +285,13 @@ const WEEKDAY_ABBREVIATIONS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] 
 /** Local calendar days from `now`'s day to `date`'s. */
 function calendarDaysBetween(now: Date, date: Date): number {
   const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
-  return Math.round((day(date) - day(now)) / 86_400_000);
+  return Math.round((day(date) - day(now)) / MS_PER_DAY);
 }
 
 /**
- * "Tue–Thu" when the window falls within the coming week, else dates:
- * "3–5 Jan", "30 Dec–2 Jan"; one day reads "Wed" or "3 Jan".
+ * "Tue–Thu" when the window falls from tomorrow to six days out, else dates
+ * (so today's weekday never reads as next week's): "3–5 Jan", "30 Dec–2 Jan";
+ * one day reads "Wed" or "3 Jan".
  */
 function dateWindowLabel(earliestIso: string, latestIso: string, now: Date): string {
   const earliest = new Date(earliestIso);
@@ -300,7 +299,7 @@ function dateWindowLabel(earliestIso: string, latestIso: string, now: Date): str
   const sameDay = calendarDaysBetween(earliest, latest) === 0;
   const inComingWeek = [earliest, latest].every((d) => {
     const days = calendarDaysBetween(now, d);
-    return days >= 0 && days < 7;
+    return days >= 1 && days < 7;
   });
   if (inComingWeek) {
     const weekday = (d: Date) => WEEKDAY_ABBREVIATIONS[d.getDay()]!;
@@ -321,7 +320,7 @@ export function buildFuelLeft(
 ): FuelLeftModel | null {
   const fuelLeft = analytics?.fuelEstimate.fuelLeft ?? null;
   if (!fuelLeft) return null;
-  const odometer = (span: Span) => roundedSpan(span, 10, (v) => groupDigits(v, vehicle));
+  const odometer = (span: DistanceSpan) => roundedSpan(span, 10, (v) => groupDigits(v, vehicle));
 
   const parts = [
     `${roundedSpan(fuelLeft.volume, 0.1, (v) => v.toFixed(1))} ${vehicle.volumeUnit}`,
