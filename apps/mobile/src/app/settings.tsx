@@ -13,7 +13,7 @@ import { obsidian, spacing } from "@/theme";
 import { buildPricesCheckedLine } from "@/view-models/insights-view-model";
 
 /**
- * Settings sheet, opened from the gear in the Garage header: the Benchmark
+ * Settings sheet, opened from the gear in the tab header: the Benchmark
  * City, the Sync Profile entry, the app version with "Check for update",
  * the About links, and the danger zone.
  */
