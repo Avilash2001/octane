@@ -25,7 +25,12 @@ import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { dashboardFrame, pumpFrame } from "./scan-frames";
 import { barGaugeLuma, needleGaugeLuma } from "./scan-luma";
-import type { ScanFrame, ScanLumaPlane } from "../scan/scan-reader";
+import {
+  GAUGE_WATCH_MS,
+  SCAN_FRAME_INTERVAL_MS,
+  type ScanFrame,
+  type ScanLumaPlane,
+} from "../scan/scan-reader";
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -1042,7 +1047,12 @@ describe("Log Fill-Up — pump-fast flow", () => {
             ...dashboardFrame(["ODO", "18520", "km"]),
             luma: barGaugeLuma({ barCount: 5, lit: 0 }),
           };
-          const storage = await renderScanningGauge(BARS, [on, off, on, off]);
+          // Watched long enough to see it blink, at the camera's cadence: lit half a second, dark half.
+          const blinking = Array.from(
+            { length: GAUGE_WATCH_MS / SCAN_FRAME_INTERVAL_MS + 1 },
+            (_, i) => (Math.floor((i * SCAN_FRAME_INTERVAL_MS) / 500) % 2 ? off : on)
+          );
+          const storage = await renderScanningGauge(BARS, blinking);
 
           expect(
             screen.getByTestId("fill-up-gauge-reserve").props.accessibilityState
@@ -1068,12 +1078,19 @@ describe("Log Fill-Up — pump-fast flow", () => {
           expect(saved?.gaugeReading).toBe(0);
         });
 
-        it("marks a doubtful reading Check this", async () => {
+        it("marks a doubtful reading Check this, taken with the shutter", async () => {
           const frames = [2, 3, 4].map((lit) => ({
             ...dashboardFrame(["ODO", "18520", "km"]),
             luma: barGaugeLuma({ barCount: 5, lit }),
           }));
-          await renderScanningGauge(BARS, frames);
+          const seed = { vehicles: [BARS], fillUps: [PREVIOUS] };
+          await renderLogFillUp(seed, createMemoryStorageAdapter(seed), createFakeScanPort({ frames }));
+          await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+          // The gauge disagrees from frame to frame: the camera never snaps by itself.
+          await fireEvent.press(await screen.findByTestId("scan-shutter"));
+          await waitFor(() => {
+            expect(screen.getByTestId("scan-slot-dashboard-thumbnail")).toBeTruthy();
+          });
           expect(gaugeTag()).toHaveTextContent("Check this");
         });
 
@@ -1250,8 +1267,8 @@ describe("Log Fill-Up — pump-fast flow", () => {
       const STEADY_DASHBOARD = [1, 2, 3].map(() =>
         dashboardFrame(["10:45", "28°C"], ["TRIP", "A", "520.4"], ["ODO", "18520", "km"])
       );
-      /** Where `frameOf` draws "18520": after "ODO" on the third line. */
-      const ODOMETER_BOX = { x: 130, y: 240, width: 150, height: 60 };
+      /** Where `frameOf` draws "18520", after "ODO" on the third line, as fractions of its frame. */
+      const ODOMETER_BOX = { x: 0.13, y: 0.24, width: 0.15, height: 0.06 };
 
       async function scanDashboardOf(
         vehicle: Vehicle,
@@ -1321,7 +1338,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
         await waitFor(async () => {
           expect(await storedLayout(storage)).toMatchObject({
-            odometer: { x: 130, y: 0, width: 150, height: 60 },
+            odometer: { x: 0.13, y: 0, width: 0.15, height: 0.06 },
             gauge: { box: expect.any(Object), lit: expect.any(Number), unlit: expect.any(Number) },
           });
         });
@@ -1344,7 +1361,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
         const frames = [1, 2, 3].map(() =>
           dashboardFrame(["10:45"], ["18620", "km"], ["18100"])
         );
-        const learned = JSON.stringify({ odometer: { x: 0, y: 120, width: 150, height: 60 } });
+        const learned = JSON.stringify({ odometer: { x: 0, y: 0.12, width: 0.15, height: 0.06 } });
 
         await scanDashboardOf(CRETA, frames, { [LAYOUT_KEY]: learned });
         expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18620");

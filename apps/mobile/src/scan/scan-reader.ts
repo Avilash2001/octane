@@ -50,11 +50,19 @@ export interface ScanTextBlock {
 
 export type { ScanLumaPlane } from "./luma-sampling.ts";
 
-/** One camera frame: the text recognised in it, with boxes in frame pixels. */
+/** One camera frame (or a still photo): the text recognised in it, with boxes in frame pixels. */
 export interface ScanFrame {
+  /** The upright frame's size in pixels, which the text boxes are measured in. */
+  size: { width: number; height: number };
   blocks: ScanTextBlock[];
   /** For gauge analysis; absent when the camera doesn't provide it. */
   luma?: ScanLumaPlane;
+  /**
+   * When the live camera saw it (epoch ms). A frame without one (a still, or
+   * a recorded capture) is taken to follow the one before at the camera's
+   * cadence, `SCAN_FRAME_INTERVAL_MS`.
+   */
+  atMs?: number;
 }
 
 /** What the Scan Reader knows about the Fill-Up being logged. */
@@ -162,6 +170,46 @@ export interface ScanReading {
 
 /** Consecutive agreeing, checked frames that make a reading steady. */
 export const STEADY_FRAMES = 3;
+
+/**
+ * A live capture keeps one frame per this many ms. ML Kit hands back its
+ * latest result with every camera frame, so the same text often comes
+ * again; each kept frame still counts, with the brightness of its own frame.
+ */
+export const SCAN_FRAME_INTERVAL_MS = 100;
+
+/**
+ * How long a bar gauge reading its last bar (or none) is watched before a
+ * Dashboard Photo is steady: long enough to see a blinking last bar (Reserve)
+ * both lit and dark, as cars blink it about once a second.
+ */
+export const GAUGE_WATCH_MS = 2000;
+
+/** How far back a live capture's frames are kept and voted across. */
+export const CAPTURE_WINDOW_MS = 3000;
+
+/** When a capture's frame was seen: its own time, else at the camera's cadence. */
+function timeOf(frames: readonly ScanFrame[], index: number): number {
+  return frames[index]?.atMs ?? index * SCAN_FRAME_INTERVAL_MS;
+}
+
+/**
+ * A live capture's frames with `frame` added: at most one per
+ * `SCAN_FRAME_INTERVAL_MS` (an identical recognition still counts as a
+ * frame), and none older than `CAPTURE_WINDOW_MS` before it.
+ */
+export function withFrame(frames: readonly ScanFrame[], frame: ScanFrame): ScanFrame[] {
+  const last = frames[frames.length - 1];
+  if (frame.atMs === undefined || last?.atMs === undefined) {
+    // Untimed frames come at the camera's cadence: keep as many as the window holds.
+    return [...frames, frame].slice(-(CAPTURE_WINDOW_MS / SCAN_FRAME_INTERVAL_MS + 1));
+  }
+  // One per interval of the clock, so a camera's own cadence doesn't skew it.
+  const slot = (atMs: number) => Math.floor(atMs / SCAN_FRAME_INTERVAL_MS);
+  if (slot(frame.atMs) <= slot(last.atMs)) return [...frames];
+  const since = frame.atMs - CAPTURE_WINDOW_MS;
+  return [...frames.filter((f) => (f.atMs ?? since) >= since), frame];
+}
 
 /** How far the pump's price may sit from the Local Benchmark Price and still pass. */
 const BENCHMARK_BAND = 0.2;
@@ -481,7 +529,12 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
       : kind === "pump"
         ? { status: "not-found" }
         : readGauge(lumas, gauge, layout?.gauge),
-    steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
+    steady:
+      kind === "pump"
+        ? pump.steady
+        : kind === "dashboard"
+          ? dashboard.steady && (!gauge || gaugeSteady(frames, gauge, layout?.gauge))
+          : false,
     matchedVehicleId: kind === "dashboard" ? (match?.vehicleId ?? null) : null,
     layout:
       kind === "dashboard"
@@ -491,6 +544,29 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
           })
         : null,
   };
+}
+
+/**
+ * Whether the gauge agrees across the steady frames. A last bar (or none)
+ * lit might be blinking, so a bar gauge reading that is watched for
+ * `GAUGE_WATCH_MS` first. A gauge no recent frame shows (no luma, or out of
+ * view) doesn't hold the snap: the picker is left for the rider.
+ */
+function gaugeSteady(
+  frames: readonly ScanFrame[],
+  gauge: Gauge,
+  layout: GaugeLayout | undefined
+): boolean {
+  const lumasOf = (from: number) => frames.slice(from).map((frame) => frame.luma);
+  const latest = readGauge(lumasOf(-STEADY_FRAMES), gauge, layout);
+  if (latest.status === "not-found") return true;
+  const nearEmpty = latest.value === 0 || latest.value === 1 || latest.value === "reserve";
+  if (gauge.type !== "bars" || !nearEmpty) return latest.status === "read";
+
+  const now = timeOf(frames, frames.length - 1);
+  if (now - timeOf(frames, 0) < GAUGE_WATCH_MS) return false;
+  const watchedFrom = frames.findIndex((_, i) => timeOf(frames, i) >= now - GAUGE_WATCH_MS);
+  return readGauge(lumasOf(watchedFrom), gauge, layout).status === "read";
 }
 
 function withGaugeLayout(gauge: GaugeLayout | null): { gauge?: GaugeLayout } {

@@ -228,7 +228,7 @@ describe("Garage — Collector Vault", () => {
   });
 
   it("removes an archived Vehicle's Dashboard Layout, and keeps the others'", async () => {
-    const layout = JSON.stringify({ odometer: { x: 130, y: 240, width: 150, height: 60 } });
+    const layout = JSON.stringify({ odometer: { x: 0.13, y: 0.24, width: 0.15, height: 0.06 } });
     const storage = createMemoryStorageAdapter({
       vehicles: VEHICLES,
       meta: {

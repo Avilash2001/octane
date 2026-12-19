@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sampleLuma } from "../scan/luma-sampling.ts";
+import { photoLuma, sampleLuma } from "../scan/luma-sampling.ts";
 
 /**
  * A 3×2 picture, upright:
@@ -104,5 +104,56 @@ describe("sampleLuma: the brightness plane a camera frame hands the Scan Reader"
       4
     );
     assert.deepEqual(luma, { width: 4, height: 2, data: [0, 0, 200, 200, 0, 0, 200, 200] });
+  });
+});
+
+describe("photoLuma: the brightness plane of a still photo", () => {
+  // White, black, pure green, in every byte order a decoded photo comes in.
+  const orders = {
+    RGBA: [255, 255, 255, 255, 0, 0, 0, 255, 0, 255, 0, 255],
+    BGRA: [255, 255, 255, 255, 0, 0, 0, 255, 0, 255, 0, 255],
+    ARGB: [255, 255, 255, 255, 255, 0, 0, 0, 255, 0, 255, 0],
+    ABGR: [255, 255, 255, 255, 255, 0, 0, 0, 255, 0, 255, 0],
+    XRGB: [0, 255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 0],
+    BGRX: [255, 255, 255, 0, 0, 0, 0, 0, 0, 255, 0, 0],
+    RGB: [255, 255, 255, 0, 0, 0, 0, 255, 0],
+    BGR: [255, 255, 255, 0, 0, 0, 0, 255, 0],
+  } as const;
+
+  it("turns each byte order into the same brightness as a camera frame", () => {
+    for (const [pixelFormat, bytes] of Object.entries(orders)) {
+      const luma = photoLuma({
+        pixels: Uint8Array.from(bytes),
+        width: 3,
+        height: 1,
+        pixelFormat: pixelFormat as keyof typeof orders,
+      });
+      assert.deepEqual(luma, { width: 3, height: 1, data: Uint8Array.from([255, 0, 150]) }, pixelFormat);
+    }
+  });
+
+  it("tells red from blue by the byte order", () => {
+    const red = (pixelFormat: "RGBA" | "BGRA", bytes: number[]) =>
+      photoLuma({ pixels: Uint8Array.from(bytes), width: 1, height: 1, pixelFormat })?.data[0];
+    assert.equal(red("RGBA", [255, 0, 0, 255]), 76);
+    assert.equal(red("BGRA", [0, 0, 255, 255]), 76);
+  });
+
+  it("shrinks a full-size photo to the size the gauge analysis reads", () => {
+    const luma = photoLuma({
+      pixels: new Uint8Array(1280 * 960 * 4).fill(128),
+      width: 1280,
+      height: 960,
+      pixelFormat: "RGBA",
+    });
+    assert.equal(luma?.width, 320);
+    assert.equal(luma?.height, 240);
+  });
+
+  it("gives none for a byte order it doesn't know", () => {
+    assert.equal(
+      photoLuma({ pixels: new Uint8Array(4), width: 1, height: 1, pixelFormat: "unknown" }),
+      null
+    );
   });
 });

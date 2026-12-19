@@ -1,6 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
-import type { ScanFrame } from "@/scan/scan-reader";
+import type { ScanFrame, ScanPhotoKind } from "@/scan/scan-reader";
 
 export type CameraPermissionStatus = "granted" | "denied" | "unasked";
 
@@ -18,7 +18,10 @@ export interface ScanViewfinderHandle {
 export interface ScanViewfinderProps {
   style?: StyleProp<ViewStyle>;
   torch: boolean;
-  /** Called on the JS thread with the text read from each new frame. */
+  /**
+   * Called on the JS thread with each camera frame's recognised text and
+   * brightness, an identical recognition included: each frame counts.
+   */
   onFrame: (frame: ScanFrame) => void;
 }
 
@@ -59,9 +62,15 @@ export interface ScanPort {
   Viewfinder: ScanViewfinder;
   /**
    * Opens the system photo picker (no permission needed) and reads the photo
-   * picked. Null when the rider backs out.
+   * picked as `readPhoto` does. Null when the rider backs out.
    */
   importPhoto: () => Promise<ScanImport | null>;
+  /**
+   * Reads a photo this port captured or imported, from its file in the
+   * private cache, as a still: its text and its brightness, for when the
+   * live frames it was taken from are gone (the app was closed since).
+   */
+  readPhoto: (uri: string) => Promise<ScanFrame[]>;
   /** Deletes a photo this port captured or imported. Deleting one already gone is fine. */
   deletePhoto: (uri: string) => Promise<void>;
 }
@@ -81,8 +90,22 @@ export const unavailableScanPort: ScanPort = {
     }
   ),
   importPhoto: async () => null,
+  readPhoto: async () => [],
   deletePhoto: async () => {},
 };
+
+/**
+ * Deletes a form's Scan photos from the private cache: the one way they go,
+ * whether the form closes or its Fill-Up Draft ends.
+ */
+export function deleteScanPhotos(
+  port: ScanPort,
+  photos: Partial<Record<ScanPhotoKind, string>>
+): void {
+  for (const uri of Object.values(photos)) {
+    if (uri) void port.deletePhoto(uri);
+  }
+}
 
 export interface FakeScanPort extends ScanPort {
   /** Photos captured and not yet deleted. */
@@ -136,23 +159,29 @@ export function createFakeScanPort(
   let imports = 0;
   let galleryChanged = false;
   const handedOut = new Set<string>();
+  // What each photo shows, to read it again from its "file".
+  const photoFrames = new Map<string, readonly ScanFrame[]>();
 
   const Viewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
     function FakeViewfinder({ style, torch, onFrame }, ref) {
       const onFrameRef = useRef(onFrame);
       onFrameRef.current = onFrame;
+      const streamed = useRef<readonly ScanFrame[]>([]);
       useImperativeHandle(ref, () => ({
         async capture() {
           captured += 1;
           const uri = `file:///cache/scan-${captured}.jpg`;
           photos.add(uri);
           handedOut.add(uri);
+          // The photo shows what the camera was showing.
+          photoFrames.set(uri, streamed.current.slice(-1));
           return { uri };
         },
       }));
       useEffect(() => {
         const frames = sessions[Math.min(opened, sessions.length - 1)] ?? [];
         opened += 1;
+        streamed.current = frames;
         for (const frame of frames) onFrameRef.current(frame);
       }, []);
       return (
@@ -187,7 +216,13 @@ export function createFakeScanPort(
       const uri = `file:///cache/ImagePicker/import-${imports}.jpg`;
       photos.add(uri);
       handedOut.add(uri);
+      photoFrames.set(uri, picked.frames);
       return { uri, frames: [...picked.frames], takenAtMs: picked.takenAtMs };
+    },
+    async readPhoto(uri) {
+      const frames = photos.has(uri) ? photoFrames.get(uri) : undefined;
+      if (!frames) throw new Error(`No photo at ${uri}`);
+      return [...frames];
     },
     async deletePhoto(uri) {
       if (!handedOut.has(uri)) galleryChanged = true;

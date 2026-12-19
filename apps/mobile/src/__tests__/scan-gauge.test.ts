@@ -2,7 +2,16 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { Gauge } from "@octane/core";
-import { readScan, type ScanContext, type ScanLumaPlane } from "../scan/scan-reader.ts";
+import {
+  CAPTURE_WINDOW_MS,
+  GAUGE_WATCH_MS,
+  readScan,
+  SCAN_FRAME_INTERVAL_MS,
+  withFrame,
+  type ScanContext,
+  type ScanFrame,
+  type ScanLumaPlane,
+} from "../scan/scan-reader.ts";
 import { dashboardFrame, pumpFrame } from "./scan-frames.ts";
 import { barCentre, barGaugeLuma, needleGaugeLuma, withGlare, withNoise } from "./scan-luma.ts";
 
@@ -226,5 +235,87 @@ describe("Scan Reader: Gauge Reading from the Dashboard Photo", () => {
         value: 5,
       });
     });
+  });
+});
+
+describe("Scan Reader: a Dashboard Photo is steady only once its gauge is", () => {
+  const FIVE_BARS: Gauge = { type: "bars", barCount: 5 };
+  const NEEDLE: Gauge = { type: "needle" };
+
+  /** `count` frames at the live camera's cadence, each showing `lumaAt(i)`. */
+  function liveFrames(count: number, lumaAt: (i: number) => ScanLumaPlane) {
+    return Array.from({ length: count }, (_, i) => ({
+      ...frameWith(lumaAt(i)),
+      atMs: i * SCAN_FRAME_INTERVAL_MS,
+    }));
+  }
+
+  /** Frames over `ms` of live camera. */
+  const framesOver = (ms: number) => ms / SCAN_FRAME_INTERVAL_MS + 1;
+
+  it("snaps once the odometer and the gauge agree across the last frames", () => {
+    const three = barGaugeLuma({ barCount: 5, lit: 3 });
+    assert.equal(readScan(liveFrames(3, () => three), contextWith(FIVE_BARS)).steady, true);
+    const needle = needleGaugeLuma({ eighths: 5 });
+    assert.equal(readScan(liveFrames(3, () => needle), contextWith(NEEDLE)).steady, true);
+  });
+
+  it("waits while the gauge reads differently from frame to frame", () => {
+    const frames = liveFrames(3, (i) => barGaugeLuma({ barCount: 5, lit: 2 + i }));
+    assert.equal(readScan(frames, contextWith(FIVE_BARS)).steady, false);
+  });
+
+  it("watches a last bar long enough to see it blink before snapping", () => {
+    const one = barGaugeLuma({ barCount: 5, lit: 1 });
+    // A last bar lit through three frames could still be blinking.
+    assert.equal(readScan(liveFrames(3, () => one), contextWith(FIVE_BARS)).steady, false);
+    const watched = liveFrames(framesOver(GAUGE_WATCH_MS), () => one);
+    const steadyOne = readScan(watched, contextWith(FIVE_BARS));
+    assert.equal(steadyOne.steady, true);
+    assert.deepEqual(steadyOne.gauge, { status: "read", value: 1 });
+  });
+
+  it("sees Reserve in a last bar blinking at a real blink rate", () => {
+    // Lit for half a second, dark for half a second.
+    const blinking = liveFrames(framesOver(GAUGE_WATCH_MS), (i) =>
+      barGaugeLuma({ barCount: 5, lit: Math.floor((i * SCAN_FRAME_INTERVAL_MS) / 500) % 2 ? 0 : 1 })
+    );
+    const halfway = blinking.slice(0, framesOver(GAUGE_WATCH_MS / 2));
+    assert.equal(readScan(halfway, contextWith(FIVE_BARS)).steady, false);
+    const reading = readScan(blinking, contextWith(FIVE_BARS));
+    assert.equal(reading.steady, true);
+    assert.deepEqual(reading.gauge, { status: "read", value: "reserve" });
+  });
+
+  it("doesn't wait on a gauge the camera can't see", () => {
+    const frame = dashboardFrame(["ODO", "18520", "km"]);
+    assert.equal(readScan([frame, frame, frame], contextWith(FIVE_BARS)).steady, true);
+  });
+});
+
+describe("a live capture's frames", () => {
+  const frame = (atMs: number) => ({ ...dashboardFrame(["ODO", "18520", "km"]), atMs });
+
+  it("count an identical recognition as a frame of its own", () => {
+    let frames = withFrame([], frame(0));
+    frames = withFrame(frames, frame(SCAN_FRAME_INTERVAL_MS));
+    frames = withFrame(frames, frame(2 * SCAN_FRAME_INTERVAL_MS));
+    assert.equal(frames.length, 3);
+    assert.equal(readScan(frames, contextWith(null)).steady, true);
+  });
+
+  it("keep one frame per interval of the camera's cadence", () => {
+    // A 30 fps camera hands over a frame every 33 ms.
+    let frames: ScanFrame[] = [];
+    for (let at = 0; at < 1000; at += 33) frames = withFrame(frames, frame(at));
+    assert.equal(frames.length, 1000 / SCAN_FRAME_INTERVAL_MS);
+  });
+
+  it("keep the last few seconds, enough to watch the gauge", () => {
+    let frames: ScanFrame[] = [];
+    for (let at = 0; at <= 10_000; at += SCAN_FRAME_INTERVAL_MS) frames = withFrame(frames, frame(at));
+    const span = frames[frames.length - 1]!.atMs! - frames[0]!.atMs!;
+    assert.ok(span >= GAUGE_WATCH_MS, `${span} ms kept`);
+    assert.ok(span <= CAPTURE_WINDOW_MS, `${span} ms kept`);
   });
 });
