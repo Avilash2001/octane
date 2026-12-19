@@ -15,6 +15,7 @@ import {
   matchBenchmarkCity,
   NO_ECONOMY_LABEL,
   pricesFromRateSheet,
+  RIDING_VARIATION_FLOOR,
   type FillUp,
   type FuelVariantId,
   type LocalFuelPriceQuote,
@@ -273,6 +274,98 @@ export function buildEconomyBandSeries(
     bands: steps.map(({ estimate: { economyRange: range } }) =>
       range ? { low: range.low, high: range.high } : null
     ),
+  };
+}
+
+/** One line of the Gauge Curve: a mark, or Reserve, and the fuel it stands for. */
+export interface GaugeCurveRowModel {
+  /** "mark-5" (marks showing) or "reserve". */
+  key: string;
+  /** "Top bar", "Middle bar", "Bar 4", "Eighth 3", or "Reserve leaves". */
+  label: string;
+  /** "≈ 0.7 L". */
+  volumeLabel: string;
+}
+
+/**
+ * The Gauge Curve in plain words: the fuel each mark stands for, top mark
+ * first as the gauge drains, and the fuel left when Reserve comes on.
+ */
+export interface GaugeCurveModel {
+  /** "Fuel each bar stands for, learned from your Gauge Readings". */
+  caption: string;
+  rows: GaugeCurveRowModel[];
+  reserve: GaugeCurveRowModel;
+  accessibilityLabel: string;
+}
+
+/** "Your riding varies about ±12%": how far one Interval strays from the typical economy. */
+export interface RidingVariationModel {
+  /** "±12%". */
+  value: string;
+  text: string;
+  caption: string;
+  accessibilityLabel: string;
+}
+
+/** "Top bar", "Middle bar", "Bar 2"; on a needle gauge, "Top eighth", "Eighth 3". */
+function markLabel(mark: number, markCount: number, needle: boolean): string {
+  const noun = needle ? "eighth" : "bar";
+  if (mark === markCount) return `Top ${noun}`;
+  if (mark === 1) return `Bottom ${noun}`;
+  if (markCount % 2 === 1 && mark === (markCount + 1) / 2) return `Middle ${noun}`;
+  return `${needle ? "Eighth" : "Bar"} ${mark}`;
+}
+
+/**
+ * The Gauge Curve learned from the Vehicle's Gauge Readings, in its volume
+ * unit; null until readings that fit the history have taught one. Each
+ * figure is the middle of what the history allows, so it is shown as "≈".
+ */
+export function buildGaugeCurve(vehicle: Vehicle, analytics: VehicleAnalytics): GaugeCurveModel | null {
+  const curve = analytics.fuelEstimate.gaugeCurve;
+  if (!curve) return null;
+  const needle = vehicle.gauge?.type === "needle";
+  const volume = (v: number) => `${v.toFixed(1)} ${vehicle.volumeUnit}`;
+  const rows = curve.fuelPerMark
+    .map((fuel, index): GaugeCurveRowModel => ({
+      key: `mark-${index + 1}`,
+      label: markLabel(index + 1, curve.markCount, needle),
+      volumeLabel: `≈ ${volume(fuel)}`,
+    }))
+    .reverse();
+  const reserveFuel = (curve.reserveBelow.low + curve.reserveBelow.high) / 2;
+  const reserve: GaugeCurveRowModel = {
+    key: "reserve",
+    label: "Reserve leaves",
+    volumeLabel: `≈ ${volume(reserveFuel)}`,
+  };
+  const spokenRows = rows.map((r) => `${r.label.toLowerCase()} about ${r.volumeLabel.slice(2)}`);
+  return {
+    caption: `Fuel each ${needle ? "eighth" : "bar"} stands for, learned from your Gauge Readings`,
+    rows,
+    reserve,
+    accessibilityLabel: `Gauge Curve: ${spokenRows.join(", ")}. Reserve leaves about ${volume(reserveFuel)}.`,
+  };
+}
+
+/**
+ * Riding Variation once there is an Economy Range: the smallest spread that
+ * makes the history fit. At the 5% floor the history only shows it is that
+ * small or smaller.
+ */
+export function buildRidingVariation(analytics: VehicleAnalytics): RidingVariationModel | null {
+  const { stage, ridingVariation } = analytics.fuelEstimate;
+  if (stage === "none" || ridingVariation === null) return null;
+  const percent = Math.round(ridingVariation * 100);
+  const atFloor = ridingVariation <= RIDING_VARIATION_FLOOR + 1e-9;
+  return {
+    value: `±${percent}%`,
+    text: atFloor ? `Your riding varies ±${percent}% or less` : `Your riding varies about ±${percent}%`,
+    caption: "How far one Interval's economy strays from your typical one: city against highway",
+    accessibilityLabel: atFloor
+      ? `Riding Variation: your riding varies plus or minus ${percent} percent or less`
+      : `Riding Variation: your riding varies about plus or minus ${percent} percent`,
   };
 }
 
