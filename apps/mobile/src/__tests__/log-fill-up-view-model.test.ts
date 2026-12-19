@@ -11,6 +11,8 @@ import {
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
+  gaugeRowMarks,
+  prefillFullFill,
   validateFillUpInputs,
 } from "../view-models/log-fill-up-view-model.ts";
 
@@ -339,5 +341,55 @@ describe("buildPeakEndVerdict", () => {
       caption: "Baseline set. Interval economy unlocks at your next Fill-Up",
     });
     assert.equal(verdict.benchmark, null);
+  });
+});
+
+describe("prefillFullFill", () => {
+  it("reads a prepaid round cost as partial", () => {
+    assert.equal(prefillFullFill({ fuel: "1.79", cost: "200" }), "partial");
+  });
+
+  it("reads an odd pump auto-stop amount as full", () => {
+    assert.equal(prefillFullFill({ fuel: "4.73", cost: "487.23" }), "full");
+  });
+
+  it("reads round litres as partial", () => {
+    assert.equal(prefillFullFill({ fuel: "2", cost: "205.68" }), "partial");
+  });
+
+  it("accepts a comma as the decimal separator", () => {
+    assert.equal(prefillFullFill({ fuel: "4,73", cost: "487,23" }), "full");
+  });
+
+  it("stays partial until both amounts are typed", () => {
+    assert.equal(prefillFullFill({ fuel: "", cost: "" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "4.73", cost: "" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "", cost: "487.23" }), "partial");
+    assert.equal(prefillFullFill({ fuel: "abc", cost: "487.23" }), "partial");
+  });
+});
+
+describe("gaugeRowMarks", () => {
+  it("shows one mark per bar of a bar gauge", () => {
+    const marks = gaugeRowMarks({ type: "bars", barCount: 5 });
+    assert.deepEqual(
+      marks?.map((m) => m.reading),
+      [1, 2, 3, 4, 5]
+    );
+    assert.equal(marks?.[2]?.accessibilityLabel, "3 of 5 bars");
+  });
+
+  it("shows eighths for a needle gauge", () => {
+    const marks = gaugeRowMarks({ type: "needle" });
+    assert.deepEqual(
+      marks?.map((m) => m.reading),
+      [1, 2, 3, 4, 5, 6, 7, 8]
+    );
+    assert.equal(marks?.[3]?.accessibilityLabel, "4/8 tank");
+  });
+
+  it("has no row when the Vehicle has no gauge", () => {
+    assert.equal(gaugeRowMarks(null), null);
+    assert.equal(gaugeRowMarks(undefined), null);
   });
 });

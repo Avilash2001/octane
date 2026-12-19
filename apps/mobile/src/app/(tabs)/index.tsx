@@ -142,6 +142,9 @@ export default function OverviewScreen() {
             vehicleName={activeVehicle.name}
             rows={ledgerRows}
             onDeleteFillUp={(id) => void deleteFillUp(id)}
+            onEditFillUp={(fillUpId) =>
+              router.push({ pathname: "/edit-fillup", params: { fillUpId } })
+            }
             onOpenInsights={() => router.push("/(tabs)/analytics")}
           />
         ) : null}

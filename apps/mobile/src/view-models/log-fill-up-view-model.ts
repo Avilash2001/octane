@@ -7,7 +7,11 @@ import {
   computeEconomyMetrics,
   formatCurrency,
   formatEconomyUnit,
+  gaugeMarkCount,
+  guessFullFill,
   type FillUp,
+  type FullFill,
+  type Gauge,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
@@ -129,6 +133,39 @@ export function validateFillUpInputs(
       ? { fuelAmount: parsed.fuel, totalCost: parsed.cost, odometer: parsed.odometer }
       : null,
   };
+}
+
+/**
+ * What the Tank full toggle shows before the rider touches it: the shared Full
+ * Fill guess from the typed amounts. Until both amounts are valid it shows
+ * partial, so a lone round cost never flashes "full" while typing.
+ */
+export function prefillFullFill(inputs: Pick<FillUpInputs, "fuel" | "cost">): FullFill {
+  const fuelAmount = parsePositive(inputs.fuel);
+  const totalCost = parsePositive(inputs.cost);
+  if (fuelAmount === null || totalCost === null) return "partial";
+  return guessFullFill({ fuelAmount, totalCost });
+}
+
+export interface GaugeRowMark {
+  /** The Gauge Reading this mark records: marks showing before fuelling. */
+  reading: number;
+  accessibilityLabel: string;
+}
+
+/**
+ * The gauge row's tappable marks, one per bar (eighths for a needle), lowest
+ * first. Null when the Vehicle has no gauge set: the row is hidden. Reserve is
+ * a separate chip.
+ */
+export function gaugeRowMarks(gauge: Gauge | null | undefined): GaugeRowMark[] | null {
+  if (!gauge) return null;
+  const count = gaugeMarkCount(gauge);
+  return Array.from({ length: count }, (_, i) => ({
+    reading: i + 1,
+    accessibilityLabel:
+      gauge.type === "bars" ? `${i + 1} of ${count} bars` : `${i + 1}/${count} tank`,
+  }));
 }
 
 /** Signed % difference of the Pump Unit Price vs the benchmark, rounded to 0.1. */

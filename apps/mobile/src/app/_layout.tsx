@@ -91,6 +91,16 @@ export default function RootLayout() {
                 }}
               />
               <Stack.Screen
+                name="edit-fillup"
+                options={{
+                  title: "Edit Fill-Up",
+                  headerShown: false,
+                  presentation: "formSheet",
+                  sheetAllowedDetents: [0.88, 1],
+                  sheetGrabberVisible: true,
+                }}
+              />
+              <Stack.Screen
                 name="add-vehicle"
                 options={{
                   title: "Add Vehicle",
