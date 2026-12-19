@@ -19,7 +19,7 @@ The listing copy below is written from the landing site's copy (spec #63) and th
 ```text
 Every litre, accounted for.
 
-Octane is a private, bloat-free fuel log that learns what your vehicle really returns. Free, open source, and on your phone, not someone's cloud. No account. No ads.
+Octane is a private, bloat-free fuel log that learns what your vehicle really returns. Free, open source, and on your phone, not someone's cloud. No account needed. No ads.
 
 Three numbers at the pump
 Fuel, cost, odometer. That is a Fill-Up.
@@ -30,15 +30,15 @@ Fuel, cost, odometer. That is a Fill-Up.
 • Seal it, and see what that fill taught Octane. Edit any past Fill-Up.
 
 Scan: two photos instead of typing
-• Snap the dashboard when you pull in. Octane reads the odometer and the fuel gauge, and picks the vehicle that matches the odometer.
+• Snap the dashboard when you pull in. Octane reads the odometer and the fuel gauge, and picks the vehicle by its odometer.
 • Snap the pump when it stops. Octane reads the litres and the amount, and checks them against the pump's price per litre.
 • Check what it filled in, then seal it. A half-done Scan waits on your phone while you fuel.
 • Works offline, from the camera or from a photo in your gallery.
-• Photos are read on your phone, never uploaded and never kept.
+• Photos are read on your phone, never uploaded, and deleted once the Fill-Up is sealed or discarded.
 • Long-press the Octane icon for Scan Fill-Up.
 
 An Economy Range, not a fake exact figure
-Octane works out what your vehicle really returns from your whole history, partial fills included. It starts wide, "30–50 km/L · learning", and narrows as you log, to "42 km/L ± 3".
+Octane works out what your vehicle really returns from your recent Fill-Ups, partial fills included. It starts wide, "30–50 km/L · learning", and narrows as you log, to "42 km/L ± 3".
 • Fuel Left: what was in the tank after your last fill, how far it lasts, and where Reserve should come.
 • Learns how your fuel gauge reads, and how far city and highway riding stray from typical.
 • Flags a missed Fill-Up or a mistyped odometer instead of hiding it. Your entries are never rewritten.
@@ -55,7 +55,7 @@ Know what you spend
 Honest local fuel prices
 • Your pump price against your city's price on every fill, and what you saved or paid over in total.
 • Petrol, diesel and CNG prices for 14 cities: Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Kolkata, Pune, Ahmedabad, Jaipur, Chandigarh, Kochi, Lucknow, Gurugram and Noida, with an India average everywhere else.
-• Checked every day against PPAC, the Ministry of Petroleum's price table. Each price is labelled "PPAC", "Estimated" or "Checked by hand", with the date prices were last checked.
+• Each price is labelled by its source: "PPAC" (the Ministry of Petroleum's daily table), "Estimated" or "Checked by hand", with the date prices were last checked.
 • Pick your city, or let approximate location pick it.
 
 Your garage
@@ -66,13 +66,13 @@ Your garage
 
 Yours, on your phone
 • No account needed. Works offline.
-• Everything stays on your phone unless you choose to sync. An optional Sync Profile keeps your phones in step.
-• Approximate location only, to find your price city. Or pick it yourself.
-• Erase Data removes your vehicles and Fill-Ups from this phone and, if you sync, from the cloud and your other phones.
+• Your vehicles and Fill-Ups stay on your phone unless you choose to sync. An optional Sync Profile keeps your phones in step.
+• Approximate location only, and only to find your city. Or pick it yourself.
+• Erase Data removes your vehicles and Fill-Ups from this phone and, if you sync, from the cloud, and from your other phones when they next sync.
 • Delete your Sync Profile from inside the app.
 
 Free, and open
-Octane costs nothing, and it always will. No ads, nothing to unlock. The code is open source under the MIT licence, so you can check every claim here, or make it your own. Built by one developer, Avilash Ghosh, in Kolkata.
+Octane costs nothing, and it always will. No ads, nothing to unlock. The code is MIT-licensed, so you can check every claim here, or make it your own. Built by one developer, Avilash Ghosh, in Kolkata.
 ```
 
 ---
@@ -81,7 +81,7 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 - **Privacy Policy URL:** `https://avilash2001.github.io/octane/`
 - **App Icon (512 × 512 PNG):** `docs/store-assets/play-icon-512.png`
 - **Feature Graphic (1024 × 500 PNG):** `docs/store-assets/feature-graphic.png`
-- **Phone Screenshots (min 2, up to 8):** the six 1080 × 1920 PNGs in `docs/store-assets/screenshots/`, in display order: `01-overview`, `02-log-fill-up`, `03-peak-end-verdict`, `04-insights`, `05-garage`, `06-sync-profile`.
+- **Phone Screenshots (min 2, up to 8):** the six 1080 × 1920 PNGs in `docs/store-assets/screenshots/`, in display order: `01-overview`, `02-log-fill-up`, `03-peak-end-verdict`, `04-insights`, `05-garage`, `06-sync-profile`. They date from 0.2.0 and need retaking from 0.4.0: `03-peak-end-verdict` shows a per-Interval "Interval Economy" figure and `04-insights` a per-fill economy curve, both of which 0.4.0 replaced with the Economy Range, and none shows Scan.
 
 ---
 
@@ -95,12 +95,12 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 ---
 
 ## 4. Data Safety Form Answers
-- **Does your app collect or share any of the required user data types?** `Yes` (optional email if user enables Cloud Sync, and optional approximate location for local fuel price lookup).
+- **Does your app collect or share any of the required user data types?** `Yes` (optional email if the user creates a Sync Profile, and optional approximate location for local fuel price lookup).
 - **Is all of the user data collected by your app encrypted in transit?** `Yes` (HTTPS / TLS to Supabase).
 - **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://avilash2001.github.io/octane/delete-account.html`
 - **Data types:**
   1. **Location → Approximate location:** `Collected` (Optional), `Not shared`, Purpose: `App functionality` (city-level fuel price comparison).
-  2. **Personal info → Email address:** `Collected` (Optional — only if user creates a Cloud Sync account), `Not shared`, Purpose: `App functionality, Account management`.
+  2. **Personal info → Email address:** `Collected` (Optional — only if the user creates a Sync Profile), `Not shared`, Purpose: `App functionality, Account management`.
 
 ---
 

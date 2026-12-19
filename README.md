@@ -6,16 +6,16 @@ A private, bloat-free fuel log that learns what your vehicle really returns. Fre
 
 [octane.avilash.org](https://octane.avilash.org) · [Join the closed test on Google Play](https://play.google.com/apps/testing/com.octane.fueltracker) · [Contributor guide](CONTRIBUTING.md)
 
-Octane is an Android app for drivers and riders, India first. A Fill-Up is three numbers at the pump: fuel, cost and odometer. From them Octane learns what your vehicle really returns, what you really spend, and how your fuel choices affect you. It was built by one developer, Avilash Ghosh, in Kolkata, for himself first, and given away.
+Octane is an Android app for drivers and riders, India first. A Fill-Up is three numbers at the pump: fuel, cost and odometer. From them Octane learns what your vehicle really returns, what you really spend, and how your fuel choices affect you. Avilash Ghosh built it in Kolkata, for himself first.
 
 ## Four pillars
 
 ### Yours, on your phone
 
-- Everything stays on your phone unless you choose to sync. There is no account to make; the optional Sync Profile only keeps your phones in step.
-- Approximate location only, used to find your price city. You can pick the city yourself instead.
-- Erase Data removes your Vehicles and Fill-Ups from this phone and, if you sync, from the cloud and your other phones. Account Deletion is in the app.
-- Scan's photos are read on your phone, never uploaded and never kept.
+- Your Vehicles and Fill-Ups stay on your phone unless you choose to sync. No account needed: the optional Sync Profile only keeps your phones in step.
+- Approximate location only, and only to find your Benchmark City. You can pick the city yourself instead.
+- Erase Data removes your Vehicles and Fill-Ups from this phone and, if you sync, from the cloud, and from your other phones when they next sync. Account Deletion is in the app.
+- Scan's photos are read on your phone, never uploaded, and deleted once the Fill-Up is sealed or discarded.
 
 ### Numbers you can trust
 
@@ -38,11 +38,11 @@ Octane is an Android app for drivers and riders, India first. A Fill-Up is three
 ## What it does
 
 - **Logging at the pump:** the Live Readout shows the Pump Unit Price, how it compares with your city's price, and the distance since the last Fill-Up as you type. Fuel Variant pills, an optional station, note and date, a "Tank full" guess (an odd auto-stop amount means full, a round amount partial), an optional Gauge Reading, and "Seal Fill-Up" with the Peak-End verdict. Past Fill-Ups can be edited.
-- **Scan:** a Dashboard Photo when you pull in fills the odometer and Gauge Reading and picks the matching Vehicle; a Pump Photo after fuelling fills fuel and cost. The Fill-Up Draft keeps a half-done Scan across the fuelling, gallery photos work too, and the app icon has a "Scan Fill-Up" shortcut. It works offline.
+- **Scan:** a Dashboard Photo when you pull in fills the odometer and Gauge Reading and picks the matching Vehicle; a Pump Photo after fuelling fills fuel and cost. Filled fields are tagged "Scanned", a Vehicle with no gauge type is asked for one inline, and the Dashboard Layout learns where the odometer and gauge sit, on this phone only. The Fill-Up Draft keeps a half-done Scan across the fuelling, gallery photos work too, and the app icon has a "Scan Fill-Up" shortcut. It works offline.
 - **The Economy Range engine:** the Economy Range, Fuel Left, the Gauge Curve, Riding Variation, Conflict hints and the Drift card. Exact per-fill economy only between two Full Fills, and older history counts straight away.
-- **Garage and Vehicles:** many Vehicles, each with its own units and currency; the Collector Vault's five metallic finishes; Model Profiles for popular Indian models; Tank Capacity with a one-time Capacity Nudge.
-- **Overview and Insights:** the Vault Deck, the overview strip (total spent, Local Benchmark Price, cost per km), the Fill-Up ledger, scrubber charts for Monthly Spend and the Economy Range, the Fuel Variant breakdown, Pump Unit Price against Local Benchmark Price, and the cadence strip.
-- **Honest local fuel prices:** a daily Rate Sheet checked against PPAC for 14 Benchmark Cities, with an India (Avg) fallback. Choose your Benchmark City, or let approximate location pick it.
+- **Garage and Vehicles:** many Vehicles, each with its own units and currency; the Collector Vault's five metallic finishes; Model Profiles for popular Indian models; Tank Capacity with a one-time Capacity Nudge; editing a Vehicle.
+- **Overview and Insights:** the Vault Deck, the overview strip (total spent, Local Benchmark Price, cost per km), the Fill-Up ledger, the Club Welcome with a sample garage, scrubber charts for Monthly Spend and the Economy Range, the Fuel Variant breakdown, Pump Unit Price against Local Benchmark Price, and the cadence strip.
+- **Honest local fuel prices:** your Pump Unit Price against the Local Benchmark Price on every Fill-Up, from a Rate Sheet published every day for 14 Benchmark Cities, with an India (Avg) fallback. Each price is labelled "PPAC", "Estimated" or "Checked by hand". Choose your Benchmark City, or let approximate location pick it.
 - **Privacy, your data and optional sync:** no signup, works offline, the optional Sync Profile, the Location Primer, Erase Data on every synced phone, Account Deletion in the app, and Settings from the gear on every tab.
 - **Polish and updates:** a seamless launch, over-the-air fixes with an "Update ready · Restart" pill, Play in-app updates, the Obsidian and NeoPOP look, Reduce Motion respected, and an About section in Settings.
 
