@@ -138,13 +138,15 @@ function PhotoSlot({
             : obsidian.surface,
       })}
     >
-      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1 }}>
-          <Text style={[typography.micro, { color: obsidian.ivory }]}>{copy.title}</Text>
-          {next ? (
-            <Text style={[typography.micro, { color: obsidian.champagne }]}>Next</Text>
-          ) : null}
-        </View>
+      {/* The title shrinks and truncates before it can run under the gallery
+          button: Samsung's larger default text overlapped them (0.4.0). */}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Text
+          numberOfLines={1}
+          style={[typography.micro, { flex: 1, minWidth: 0, color: obsidian.ivory }]}
+        >
+          {copy.title}
+        </Text>
         <Pressable
           testID={`scan-slot-${slot}-gallery`}
           accessibilityRole="button"
@@ -156,6 +158,11 @@ function PhotoSlot({
           <ImagePlus size={18} color={obsidian.ivoryMuted} />
         </Pressable>
       </View>
+      {next ? (
+        <Text numberOfLines={1} style={[typography.micro, { color: obsidian.champagne }]}>
+          Next
+        </Text>
+      ) : null}
       {photoUri ? (
         <View style={{ flex: 1, gap: 6 }}>
           <Pressable

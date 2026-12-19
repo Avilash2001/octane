@@ -12,7 +12,7 @@
  */
 import { File, FileMode } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
-import React, { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
+import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef } from "react";
 import { Linking, View } from "react-native";
 import {
   Camera,
@@ -149,8 +149,14 @@ function scanFrameOf(
 }
 
 const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
-  function DeviceViewfinder({ style, torch, onFrame }, ref) {
+  function DeviceViewfinder({ style, torch, onFrame, onTorchAvailable }, ref) {
     const device = useCameraDevice("back");
+    const hasTorch = device?.hasTorch ?? false;
+    const onTorchAvailableRef = useRef(onTorchAvailable);
+    onTorchAvailableRef.current = onTorchAvailable;
+    useEffect(() => {
+      if (device) onTorchAvailableRef.current?.(hasTorch);
+    }, [device, hasTorch]);
     const { scanText } = useTextRecognition(RECOGNITION);
     const photoOutput = usePhotoOutput({ qualityPrioritization: "speed" });
 
@@ -208,7 +214,9 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
         device={device}
         isActive
         outputs={[frameOutput, photoOutput]}
-        torchMode={torch ? "on" : "off"}
+        // A camera with no flash throws "No flash unit" when told to switch
+        // its torch, even off: leave the torch alone there.
+        torchMode={hasTorch ? (torch ? "on" : "off") : undefined}
         // iOS mutes haptics while the camera runs; the snap tick needs them.
         allowHapticsAndSystemSoundsPlayback
       />

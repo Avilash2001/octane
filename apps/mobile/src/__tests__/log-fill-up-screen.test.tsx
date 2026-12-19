@@ -645,6 +645,26 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(tag("cost")).toHaveTextContent("Scanned");
     });
 
+    it("offers no torch on a camera without one, and still scans", async () => {
+      // A camera with no flash threw "No flash unit" when told to turn its torch off (0.4.0).
+      const port = createFakeScanPort({
+        hasTorch: false,
+        frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+      });
+      await renderWithScan(port);
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.getByTestId("scan-viewfinder")).toBeTruthy();
+      });
+
+      expect(screen.queryByTestId("scan-torch")).toBeNull();
+      await fireEvent.press(screen.getByTestId("scan-shutter"));
+      await waitFor(() => {
+        expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+      });
+      expect(tag("cost")).toHaveTextContent("Scanned");
+    });
+
     it("marks a value that failed the checks Check this and focuses it, and leaves an unread one empty", async () => {
       const port = createFakeScanPort({
         frames: [pumpFrame({ amount: "500.00", rate: "111.68" })],

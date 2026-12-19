@@ -46,6 +46,8 @@ export function ScanCamera({
   // Synchronous guard: a steady frame and a shutter tap can land together.
   const snapping = useRef(false);
   const [torch, setTorch] = useState(false);
+  // Assume a torch until the camera says otherwise.
+  const [torchAvailable, setTorchAvailable] = useState(true);
   const { Viewfinder } = port;
 
   const snap = async () => {
@@ -78,6 +80,7 @@ export function ScanCamera({
           ref={viewfinder}
           style={StyleSheet.absoluteFill}
           torch={torch}
+          onTorchAvailable={setTorchAvailable}
           onFrame={onFrame}
         />
         <View
@@ -94,17 +97,19 @@ export function ScanCamera({
             <CircleIconButton testID="scan-close" accessibilityLabel="Close camera" onPress={onClose}>
               <X size={20} color={obsidian.ivory} />
             </CircleIconButton>
-            <CircleIconButton
-              testID="scan-torch"
-              accessibilityLabel={torch ? "Turn torch off" : "Turn torch on"}
-              onPress={() => setTorch((on) => !on)}
-            >
-              {torch ? (
-                <Flashlight size={20} color={obsidian.champagne} />
-              ) : (
-                <FlashlightOff size={20} color={obsidian.ivory} />
-              )}
-            </CircleIconButton>
+            {torchAvailable ? (
+              <CircleIconButton
+                testID="scan-torch"
+                accessibilityLabel={torch ? "Turn torch off" : "Turn torch on"}
+                onPress={() => setTorch((on) => !on)}
+              >
+                {torch ? (
+                  <Flashlight size={20} color={obsidian.champagne} />
+                ) : (
+                  <FlashlightOff size={20} color={obsidian.ivory} />
+                )}
+              </CircleIconButton>
+            ) : null}
           </View>
 
           <View pointerEvents="none" style={{ alignItems: "center", gap: 14 }}>

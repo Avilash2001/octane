@@ -58,7 +58,7 @@
         {
           "android": {
             "minSdkVersion": 26,
-            "extraProguardRules": "# Nitro passes kotlin.ULong across JNI (VisionCamera frames, ML Kit text recognition).\n-keep class kotlin.ULong { <init>(long); long unbox-impl(); }\n"
+            "extraProguardRules": "# Nitro passes kotlin.ULong across JNI (VisionCamera frames, ML Kit text recognition).\n-keep class kotlin.ULong { <init>(long); long unbox-impl(); }\n# ML Kit builds its text recognizer through Firebase components by reflection. With R8 minification on,\n# TextRecognition.getClient() threw a NullPointerException in release builds and took down Scan (0.4.0).\n-keep class com.google.mlkit.** { *; }\n-keep class com.google.android.gms.internal.mlkit_vision_text_common.** { *; }\n-keep class com.google.android.gms.internal.mlkit_vision_common.** { *; }\n-keep class com.google.android.gms.internal.mlkit_common.** { *; }\n-keep class com.google.firebase.components.** { *; }\n# Scan's other native libraries are reached from JS through Nitro and JNI.\n-keep class com.margelo.nitro.** { *; }\n-keep class com.mrousavy.camera.** { *; }\n"
           }
         }
       ],

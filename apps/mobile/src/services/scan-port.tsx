@@ -19,6 +19,11 @@ export interface ScanViewfinderProps {
   style?: StyleProp<ViewStyle>;
   torch: boolean;
   /**
+   * Called once the camera is known, with whether it has a torch. A camera
+   * without one is never told to switch it, on or off.
+   */
+  onTorchAvailable?: (available: boolean) => void;
+  /**
    * Called on the JS thread with each camera frame's recognised text and
    * brightness, an identical recognition included: each frame counts.
    */
@@ -145,6 +150,8 @@ export function createFakeScanPort(
     frames?: readonly ScanFrame[];
     sessions?: readonly (readonly ScanFrame[])[];
     gallery?: readonly FakeGalleryPhoto[];
+    /** Whether the fake camera has a torch. Defaults to true. */
+    hasTorch?: boolean;
   } = {}
 ): FakeScanPort {
   let status = options.status ?? "granted";
@@ -163,9 +170,11 @@ export function createFakeScanPort(
   const photoFrames = new Map<string, readonly ScanFrame[]>();
 
   const Viewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
-    function FakeViewfinder({ style, torch, onFrame }, ref) {
+    function FakeViewfinder({ style, torch, onFrame, onTorchAvailable }, ref) {
       const onFrameRef = useRef(onFrame);
       onFrameRef.current = onFrame;
+      const onTorchAvailableRef = useRef(onTorchAvailable);
+      onTorchAvailableRef.current = onTorchAvailable;
       const streamed = useRef<readonly ScanFrame[]>([]);
       useImperativeHandle(ref, () => ({
         async capture() {
@@ -179,6 +188,7 @@ export function createFakeScanPort(
         },
       }));
       useEffect(() => {
+        onTorchAvailableRef.current?.(options.hasTorch ?? true);
         const frames = sessions[Math.min(opened, sessions.length - 1)] ?? [];
         opened += 1;
         streamed.current = frames;
