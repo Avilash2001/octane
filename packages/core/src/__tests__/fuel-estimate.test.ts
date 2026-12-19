@@ -144,6 +144,8 @@ describe("Fuel estimate: simulated riders", () => {
       days: 90,
       kmPerDay: 30,
       fullFillRecord: "set",
+      // Auto-stop lands up to 15 ml short of the brim, and pumps round down.
+      autoStopShortfall: 0.015,
     });
 
     const atEveryFill = assertContainsTruthAtEveryFill(rider);
@@ -178,6 +180,28 @@ describe("Fuel estimate: simulated riders", () => {
       assert.notEqual(estimate.stage, "narrow", `fill ${index} narrowed`);
     }
     assert.equal(atEveryFill.at(-1)!.estimate.stage, "wide");
+  });
+
+  it("a Jupiter partial-filler starts wide and narrows honestly as fuel added outgrows the tank", () => {
+    // ₹200 every 3–4 days into a 5.1 L tank, no Gauge Reading, no Full Fill:
+    // the window's fuel burned is known to within one tank's room, which
+    // shrinks against months of fuel added. It must never leave out the truth.
+    const rider = simulateRider({
+      seed: 2,
+      economy: 45,
+      ridingVariation: 0.12,
+      tankCapacity: 5.1,
+      habit: { kind: "partial", rupees: [200], everyDays: [3, 4] },
+      days: 120,
+      kmPerDay: 15,
+      fullFillRecord: "unknown",
+    });
+
+    const atEveryFill = assertContainsTruthAtEveryFill(rider);
+
+    const stages = atEveryFill.map(({ estimate }) => estimate.stage);
+    assert.equal(stages.find((stage) => stage !== "none"), "wide");
+    assert.equal(stages.at(-1), "narrow");
   });
 
   it("with no Tank Capacity, only Full Fills give a range, and none until two exist", () => {

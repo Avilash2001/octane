@@ -59,75 +59,85 @@ function windowStart(ordered: readonly FillUp[]): number {
 }
 
 /**
- * The problem in the solver's terms, with volumes in units of `volumeScale`
- * and distances in units of `distanceScale` so its numbers stay near 1.
- *
- * Unknown m_i (node i + 1) is the room left in the tank after fill i: the
- * effective Tank Capacity less the level. Node 0 is a fixed zero. The
- * parameter is the window's typical fuel burned per unit of distance.
+ * The tank-level chain in the solver's terms, with volumes in units of
+ * `volumeScale` and distances in units of `distanceScale` so its numbers stay
+ * near 1. The unknowns are the room left in the tank after each fill (the
+ * effective Tank Capacity less the level); the parameter is the window's
+ * typical fuel burned per unit of distance.
  */
-interface Problem {
-  nodeCount: number;
+interface TankChain {
   fills: readonly { amount: number; full: boolean }[];
-  distances: readonly number[]; // distances[i]: from fill i - 1 to fill i
+  /** distances[i] runs from fill i − 1 to fill i; distances[0] is 0. */
+  distances: readonly number[];
+  /** Index of the window's first fill: its Intervals are the ones after it. */
   windowStart: number;
-  /** Room in the tank after a fill can't exceed capacity − amount; null when unknown. */
+  /** Fuel added and distance covered over the window's Intervals. */
+  windowAmount: number;
+  windowDistance: number;
+  /** Effective Tank Capacity; null when the Vehicle has none. */
   capacity: number | null;
 }
 
-function buildLimits(problem: Problem, delta: number, tau: number): ParametricLimit[] {
-  const { fills, distances, capacity } = problem;
-  const node = (i: number) => i + 1;
+/** Node of the room left after fill i; node 0 is the fixed zero. */
+const roomAfter = (i: number) => i + 1;
+
+function buildLimits(
+  chain: TankChain,
+  fullFillTolerance: number,
+  ridingVariation: number
+): ParametricLimit[] {
+  const { fills, distances, capacity } = chain;
   const limits: ParametricLimit[] = [];
 
   // Tank order first, so a forward sweep settles a chain in one pass.
   for (let i = 0; i < fills.length; i++) {
     const { amount, full } = fills[i]!;
     // Never more than full.
-    limits.push({ from: node(i), to: 0, constant: 0, slope: 0 });
+    limits.push({ from: roomAfter(i), to: 0, constant: 0, slope: 0 });
     // Never less than empty before the fill, and near full after a Full Fill.
-    let room = capacity === null ? Infinity : capacity - amount;
-    if (full) room = Math.min(room, delta);
-    if (Number.isFinite(room)) limits.push({ from: 0, to: node(i), constant: room, slope: 0 });
+    let maxRoom = capacity === null ? Infinity : capacity - amount;
+    if (full) maxRoom = Math.min(maxRoom, fullFillTolerance);
+    if (Number.isFinite(maxRoom)) {
+      limits.push({ from: 0, to: roomAfter(i), constant: maxRoom, slope: 0 });
+    }
 
     if (i === 0) continue;
-    const d = distances[i]!;
-    if (i > problem.windowStart) {
-      // burned = amount + m_i − m_{i−1}, within ±τ of typical · distance.
-      limits.push({ from: node(i - 1), to: node(i), constant: -amount, slope: (1 + tau) * d });
-      limits.push({ from: node(i), to: node(i - 1), constant: amount, slope: -(1 - tau) * d });
+    const distance = distances[i]!;
+    if (i > chain.windowStart) {
+      // burned = amount + room_i − room_{i−1}, within ±τ of typical · distance.
+      limits.push({
+        from: roomAfter(i - 1),
+        to: roomAfter(i),
+        constant: -amount,
+        slope: (1 + ridingVariation) * distance,
+      });
+      limits.push({
+        from: roomAfter(i),
+        to: roomAfter(i - 1),
+        constant: amount,
+        slope: -(1 - ridingVariation) * distance,
+      });
     } else {
-      // Outside the window an Interval only burns something, never nothing less.
-      limits.push({ from: node(i), to: node(i - 1), constant: amount, slope: 0 });
+      // Outside the window an Interval only has to burn something.
+      limits.push({ from: roomAfter(i), to: roomAfter(i - 1), constant: amount, slope: 0 });
     }
   }
 
   // The window's total burn is its typical rate times its distance.
-  const s = problem.windowStart;
-  const end = fills.length - 1;
-  let windowAmount = 0;
-  let windowDistance = 0;
-  for (let i = s + 1; i <= end; i++) {
-    windowAmount += fills[i]!.amount;
-    windowDistance += distances[i]!;
-  }
-  limits.push({ from: node(s), to: node(end), constant: -windowAmount, slope: windowDistance });
-  limits.push({ from: node(end), to: node(s), constant: windowAmount, slope: -windowDistance });
+  const first = roomAfter(chain.windowStart);
+  const last = roomAfter(fills.length - 1);
+  const { windowAmount, windowDistance } = chain;
+  limits.push({ from: first, to: last, constant: -windowAmount, slope: windowDistance });
+  limits.push({ from: last, to: first, constant: windowAmount, slope: -windowDistance });
   return limits;
 }
 
-/** The typical-burn interval for these δ and τ, or null when nothing fits. */
-function solve(problem: Problem, delta: number, tau: number) {
-  let windowAmount = 0;
-  let windowDistance = 0;
-  for (let i = problem.windowStart + 1; i < problem.fills.length; i++) {
-    windowAmount += problem.fills[i]!.amount;
-    windowDistance += problem.distances[i]!;
-  }
+/** The window's typical burn per distance for these δ and τ, or null when nothing fits. */
+function typicalBurn(chain: TankChain, fullFillTolerance: number, ridingVariation: number) {
   return parameterRange(
-    problem.nodeCount,
-    buildLimits(problem, delta, tau),
-    windowAmount / windowDistance
+    chain.fills.length + 1,
+    buildLimits(chain, fullFillTolerance, ridingVariation),
+    chain.windowAmount / chain.windowDistance
   );
 }
 
@@ -142,21 +152,6 @@ function smallestFitting(floor: number, cap: number, fits: (v: number) => boolea
     else lo = mid;
   }
   return hi;
-}
-
-function emptyEstimate(
-  windowFillCount: number,
-  effectiveTankCapacity: number | null,
-  fullFills: FullFillUse[]
-): FuelEstimate {
-  return {
-    economyRange: null,
-    stage: "none",
-    windowFillCount,
-    ridingVariation: null,
-    effectiveTankCapacity,
-    fullFills,
-  };
 }
 
 /**
@@ -188,70 +183,89 @@ export function computeFuelEstimate(
           : null,
     };
   });
-  const fullFillUses = () => chain.flatMap((c) => (c.fullFill ? [c.fullFill] : []));
-
-  if (ordered.length < 2) return emptyEstimate(ordered.length, effectiveTankCapacity, fullFillUses());
-  const start = windowStart(ordered);
+  const start = ordered.length < 2 ? 0 : windowStart(ordered);
   const windowFillCount = ordered.length - start;
-
-  const windowDistance = ordered[ordered.length - 1]!.odometer - ordered[start]!.odometer;
-  const volumeScale = effectiveTankCapacity ?? largestFill;
-  if (!(windowDistance > 0) || !(volumeScale > 0)) {
-    return emptyEstimate(windowFillCount, effectiveTankCapacity, fullFillUses());
-  }
-  const distanceScale = windowDistance / (windowFillCount - 1);
-
-  const problemFor = (): Problem => ({
-    nodeCount: ordered.length + 1,
-    fills: chain.map((c) => ({
-      amount: c.fillUp.fuelAmount / volumeScale,
-      full: c.fullFill?.used === true,
-    })),
-    distances: ordered.map((f, i) =>
-      i === 0 ? 0 : Math.max(0, f.odometer - ordered[i - 1]!.odometer) / distanceScale
-    ),
-    windowStart: start,
-    capacity: effectiveTankCapacity === null ? null : effectiveTankCapacity / volumeScale,
+  const noRange = (ridingVariation: number | null = null): FuelEstimate => ({
+    economyRange: null,
+    stage: "none",
+    windowFillCount,
+    ridingVariation,
+    effectiveTankCapacity,
+    fullFills: chain.flatMap((c) => (c.fullFill ? [c.fullFill] : [])),
   });
 
-  let problem = problemFor();
-  const fitsLoosest = (p: Problem) =>
-    solve(p, FULL_FILL_TOLERANCE_CAP, RIDING_VARIATION_CAP) !== null;
+  if (ordered.length < 2) return noRange();
+  const odometerSpan = ordered[ordered.length - 1]!.odometer - ordered[start]!.odometer;
+  const volumeScale = effectiveTankCapacity ?? largestFill;
+  if (!(odometerSpan > 0) || !(volumeScale > 0)) return noRange();
+  const distanceScale = odometerSpan / (windowFillCount - 1);
 
+  // The chain as it stands, in scaled units, with the Full Fills still in use.
+  const currentChain = (): TankChain => {
+    const fills = chain.map((c) => ({
+      amount: c.fillUp.fuelAmount / volumeScale,
+      full: c.fullFill?.used === true,
+    }));
+    const distances = ordered.map((f, i) =>
+      i === 0 ? 0 : Math.max(0, f.odometer - ordered[i - 1]!.odometer) / distanceScale
+    );
+    let windowAmount = 0;
+    let windowDistance = 0;
+    for (let i = start + 1; i < fills.length; i++) {
+      windowAmount += fills[i]!.amount;
+      windowDistance += distances[i]!;
+    }
+    return {
+      fills,
+      distances,
+      windowStart: start,
+      windowAmount,
+      windowDistance,
+      capacity: effectiveTankCapacity === null ? null : effectiveTankCapacity / volumeScale,
+    };
+  };
+  const fitsAtAll = (c: TankChain) =>
+    typicalBurn(c, FULL_FILL_TOLERANCE_CAP, RIDING_VARIATION_CAP) !== null;
+
+  let tank = currentChain();
   // A history that doesn't fit first loses a guessed Full Fill, latest first.
-  if (!fitsLoosest(problem)) {
+  if (!fitsAtAll(tank)) {
     const guessed = chain.filter((c) => c.fullFill?.source === "guess").reverse();
     let fixed = false;
     for (const c of guessed) {
       c.fullFill!.used = false;
-      if (fitsLoosest(problemFor())) {
+      if (fitsAtAll(currentChain())) {
         fixed = true;
         break;
       }
       c.fullFill!.used = true;
     }
     if (!fixed) for (const c of guessed) c.fullFill!.used = false;
-    problem = problemFor();
+    tank = currentChain();
     // Breaking the chain at a Conflict comes with the Conflict ticket; until
     // then a history that still doesn't fit gets no range.
-    if (!fitsLoosest(problem)) return emptyEstimate(windowFillCount, effectiveTankCapacity, fullFillUses());
+    if (!fitsAtAll(tank)) return noRange();
   }
 
-  const delta = smallestFitting(FULL_FILL_TOLERANCE_FLOOR, FULL_FILL_TOLERANCE_CAP, (d) =>
-    solve(problem, d, RIDING_VARIATION_CAP) !== null
+  const fullFillTolerance = smallestFitting(
+    FULL_FILL_TOLERANCE_FLOOR,
+    FULL_FILL_TOLERANCE_CAP,
+    (d) => typicalBurn(tank, d, RIDING_VARIATION_CAP) !== null
   );
-  const tau = smallestFitting(RIDING_VARIATION_FLOOR, RIDING_VARIATION_CAP, (t) =>
-    solve(problem, delta, t) !== null
+  const ridingVariation = smallestFitting(
+    RIDING_VARIATION_FLOOR,
+    RIDING_VARIATION_CAP,
+    (t) => typicalBurn(tank, fullFillTolerance, t) !== null
   );
   // The range allows every Interval the full Riding Variation cap. The
   // smallest τ that fits is only a lower bound on how much the rider really
   // varies, and solving at it would drop true histories from the range.
-  const burn = solve(problem, delta, RIDING_VARIATION_CAP);
+  const burn = typicalBurn(tank, fullFillTolerance, RIDING_VARIATION_CAP);
 
   const usedFullFills = chain.filter((c) => c.fullFill?.used).length;
   const anchored = effectiveTankCapacity !== null || usedFullFills >= 2;
   if (!burn || !anchored || !(burn.low > 0) || !Number.isFinite(burn.high)) {
-    return { ...emptyEstimate(windowFillCount, effectiveTankCapacity, fullFillUses()), ridingVariation: tau };
+    return noRange(ridingVariation);
   }
 
   // Typical burn per scaled distance → economy in the Vehicle's own units.
@@ -263,12 +277,5 @@ export function computeFuelEstimate(
   const economyRange: EconomyRange = { low, high, middle, halfWidth };
   const stage: EconomyStage = halfWidth > WIDE_HALF_WIDTH_SHARE * middle ? "wide" : "narrow";
 
-  return {
-    economyRange,
-    stage,
-    windowFillCount,
-    ridingVariation: tau,
-    effectiveTankCapacity,
-    fullFills: fullFillUses(),
-  };
+  return { ...noRange(ridingVariation), economyRange, stage };
 }

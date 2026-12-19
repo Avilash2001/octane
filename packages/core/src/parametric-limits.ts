@@ -106,15 +106,6 @@ function violatedCycle(
   return parentCycle(nodeCount + 1) ?? { constant: -1, slope: 0 };
 }
 
-/** True when every limit holds together at parameter `p`. */
-export function limitsHoldAt(
-  nodeCount: number,
-  limits: readonly ParametricLimit[],
-  p: number
-): boolean {
-  return violatedCycle(nodeCount, limits, p) === null;
-}
-
 /**
  * The interval of p ≥ 0 for which every limit can hold, or null when none can.
  * `high` is Infinity when p has no upper limit. `guess` is a starting value,

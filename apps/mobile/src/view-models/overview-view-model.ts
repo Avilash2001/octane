@@ -96,9 +96,12 @@ export function countFillUps(
   );
 }
 
-/** An economy figure: whole above 10 ("42"), one decimal below ("8.4"). */
-function formatEconomyFigure(value: number): string {
-  return value >= 10 ? String(Math.round(value)) : value.toFixed(1);
+/**
+ * An economy figure: whole from `wholeFrom` up ("42"), one decimal below
+ * ("8.4"). Spreads go whole from 1 ("± 3", "± 0.3").
+ */
+function formatEconomyFigure(value: number, wholeFrom = 10): string {
+  return value >= wholeFrom ? String(Math.round(value)) : value.toFixed(1);
 }
 
 /** A Vehicle's Model Profile claimed Fuel Economy, in its economy unit, if any. */
@@ -133,11 +136,9 @@ export function economyHeadline(
       economyMuted: false,
     };
   }
-  const spread =
-    range.halfWidth >= 1 ? String(Math.round(range.halfWidth)) : range.halfWidth.toFixed(1);
   return {
     economyValue: formatEconomyFigure(range.middle),
-    economySpread: `± ${spread}`,
+    economySpread: `± ${formatEconomyFigure(range.halfWidth, 1)}`,
     economyNote: null,
     economyMuted: false,
   };
