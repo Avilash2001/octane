@@ -4,6 +4,7 @@
  * distance to empty, average economy, speed). Pure TypeScript, like the rest
  * of the Scan Reader.
  */
+import type { DistanceUnit } from "@octane/core";
 import { sitsAt } from "./dashboard-layout.ts";
 import type { ScanBox, ScanFrame } from "./scan-reader.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
@@ -78,8 +79,6 @@ interface DashboardNumber {
   unit: DistanceUnit | null;
   word: Word;
 }
-
-export type DistanceUnit = "km" | "mi";
 
 function distanceUnitOf(text: string | undefined): DistanceUnit | null {
   const upper = text?.toUpperCase().trim();

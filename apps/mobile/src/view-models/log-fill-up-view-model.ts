@@ -19,7 +19,13 @@ import {
   type Vehicle,
 } from "@octane/core";
 import type { DashboardLayoutCandidate } from "../scan/dashboard-layout.ts";
-import type { ScanFieldReading, ScanGaugeReading, ScanReading } from "../scan/scan-reader.ts";
+import {
+  SCAN_PHOTO_KINDS,
+  type ScanFieldReading,
+  type ScanGaugeReading,
+  type ScanPhotoKind,
+  type ScanReading,
+} from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
@@ -151,9 +157,6 @@ export type ScanTag = "scanned" | "check" | "unread";
 /** What a Scan can tag: the three inputs, and the Gauge Reading picker. */
 export type ScanTagged = FillUpField | "gauge";
 
-/** The two Scan photo slots, in the order they are taken. */
-export type ScanSlot = "dashboard" | "pump";
-
 const SCAN_TAG_OF: Record<ScanFieldReading["status"], ScanTag> = {
   read: "scanned",
   unsure: "check",
@@ -182,12 +185,12 @@ export interface FillUpForm {
   /** How a Scan left each field it touched, the Gauge Reading included. */
   scanTags: Partial<Record<ScanTagged, ScanTag>>;
   /** Each slot's photo, a file in the app's private cache. */
-  photos: Partial<Record<ScanSlot, string>>;
+  photos: Partial<Record<ScanPhotoKind, string>>;
   /**
    * The gallery photo whose taken-at time set `daysAgo` ("Date from photo"),
    * or null once the rider sets the day (or no photo had a date).
    */
-  dateFromPhoto: ScanSlot | null;
+  dateFromPhoto: ScanPhotoKind | null;
   /**
    * The Dashboard Layout the Dashboard Photo read, with the values it read:
    * Seal saves it only if those are sealed unchanged.
@@ -209,7 +212,7 @@ export type FillUpFormAction =
   /** A Scan photo was taken in `slot` and read into the fields it found. */
   | {
       type: "scanRead";
-      slot: ScanSlot;
+      slot: ScanPhotoKind;
       photoUri: string;
       fields: Partial<Record<FillUpField, ScanFieldReading>>;
       /** The Gauge Reading a Dashboard Photo suggests, when the Vehicle has a gauge. */
@@ -384,14 +387,14 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
  * Vehicle names it, for the form to switch to.
  */
 export function scanPlacement(
-  slot: ScanSlot,
+  slot: ScanPhotoKind,
   reading: Pick<ScanReading, "kind" | "fields"> & {
     matchedVehicleId?: string | null;
     gauge?: ScanGaugeReading | null;
     layout?: ScanReading["layout"];
   }
 ): {
-  slot: ScanSlot;
+  slot: ScanPhotoKind;
   fields: Partial<Record<FillUpField, ScanFieldReading>>;
   vehicleId: string | null;
   gauge?: ScanGaugeReading;
@@ -415,8 +418,8 @@ export function scanPlacement(
 }
 
 /** The first Scan slot without a photo, in the order they are taken; null when both have one. */
-export function nextEmptySlot(photos: Partial<Record<ScanSlot, string>>): ScanSlot | null {
-  return (["dashboard", "pump"] as const).find((slot) => !photos[slot]) ?? null;
+export function nextEmptySlot(photos: Partial<Record<ScanPhotoKind, string>>): ScanPhotoKind | null {
+  return SCAN_PHOTO_KINDS.find((slot) => !photos[slot]) ?? null;
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

@@ -22,11 +22,15 @@ export interface PixelLayout {
   orientation: "up" | "right" | "down" | "left";
 }
 
-/** A plain-array luma plane, so it can cross from the worklet to the JS thread. */
-export interface SampledLuma {
+/**
+ * A brightness (luma) plane, one value per pixel, row by row: the Scan
+ * Reader's bytes by default, a plain array where it crosses from the worklet
+ * to the JS thread, floats inside the gauge analysis.
+ */
+export interface ScanLumaPlane<Data extends ArrayLike<number> = Uint8Array> {
   width: number;
   height: number;
-  data: number[];
+  data: Data;
 }
 
 /**
@@ -38,7 +42,7 @@ export function sampleLuma(
   pixels: Uint8Array,
   layout: PixelLayout,
   longSide = 320
-): SampledLuma {
+): ScanLumaPlane<number[]> {
   "worklet";
   const { width, height, bytesPerRow, format, orientation } = layout;
   const sideways = orientation === "left" || orientation === "right";

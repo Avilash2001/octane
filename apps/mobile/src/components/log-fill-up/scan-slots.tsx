@@ -4,11 +4,25 @@ import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleIconButton } from "@/components/circle-icon-button";
 import { obsidian, radius, typography } from "@/theme";
-import type { ScanSlot } from "@/view-models/log-fill-up-view-model";
+import { SCAN_PHOTO_KINDS, type ScanPhotoKind } from "@/scan/scan-reader";
 
-const SLOT_COPY: Record<ScanSlot, { title: string; hint: string }> = {
-  dashboard: { title: "1 · Dashboard", hint: "Before fuelling" },
-  pump: { title: "2 · Pump", hint: "After the pump stops" },
+/** Each photo slot's words: on the slot, and on the camera's framing guide. */
+export const SCAN_SLOT_COPY: Record<
+  ScanPhotoKind,
+  { title: string; photo: string; hint: string; guide: string }
+> = {
+  dashboard: {
+    title: "1 · Dashboard",
+    photo: "Dashboard Photo",
+    hint: "Before fuelling",
+    guide: "Ignition on, before fuelling",
+  },
+  pump: {
+    title: "2 · Pump",
+    photo: "Pump Photo",
+    hint: "After the pump stops",
+    guide: "Wait until the pump stops",
+  },
 };
 
 /**
@@ -23,12 +37,12 @@ export function ScanSlots({
   onImport,
   onOpenSettings,
 }: {
-  photos: Partial<Record<ScanSlot, string>>;
+  photos: Partial<Record<ScanPhotoKind, string>>;
   /** Camera permission was refused: say so and offer Settings. */
   cameraDenied: boolean;
-  onOpenCamera: (slot: ScanSlot) => void;
+  onOpenCamera: (slot: ScanPhotoKind) => void;
   /** Picks this slot's photo from the gallery instead, for backfilling. */
-  onImport: (slot: ScanSlot) => void;
+  onImport: (slot: ScanPhotoKind) => void;
   onOpenSettings: () => void;
 }) {
   const [viewing, setViewing] = useState<string | null>(null);
@@ -36,7 +50,7 @@ export function ScanSlots({
   return (
     <View style={{ paddingHorizontal: 20, gap: 10 }}>
       <View style={{ flexDirection: "row", gap: 12 }}>
-        {(["dashboard", "pump"] as const).map((slot) => (
+        {SCAN_PHOTO_KINDS.map((slot) => (
           <PhotoSlot
             key={slot}
             slot={slot}
@@ -82,13 +96,13 @@ function PhotoSlot({
   onImport,
   onView,
 }: {
-  slot: ScanSlot;
+  slot: ScanPhotoKind;
   photoUri: string | undefined;
   onPress: () => void;
   onImport: () => void;
   onView: (uri: string) => void;
 }) {
-  const copy = SLOT_COPY[slot];
+  const copy = SCAN_SLOT_COPY[slot];
   return (
     <Pressable
       testID={`scan-slot-${slot}`}

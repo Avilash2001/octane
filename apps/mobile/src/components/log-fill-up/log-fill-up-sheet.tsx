@@ -28,14 +28,14 @@ import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
 import { ScanCamera, type ScanCapture } from "@/components/log-fill-up/scan-camera";
-import { ScanSlots } from "@/components/log-fill-up/scan-slots";
+import { SCAN_SLOT_COPY, ScanSlots } from "@/components/log-fill-up/scan-slots";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { layoutToLearn } from "@/scan/dashboard-layout";
 import { readGauge } from "@/scan/gauge";
-import { readScan, type ScanContext, type ScanFrame } from "@/scan/scan-reader";
+import { readScan, type ScanContext, type ScanFrame, type ScanPhotoKind } from "@/scan/scan-reader";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
@@ -61,7 +61,6 @@ import {
   validateFillUpInputs,
   type FillUpField,
   type FillUpInputs,
-  type ScanSlot,
 } from "@/view-models/log-fill-up-view-model";
 
 const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
@@ -71,11 +70,6 @@ const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
 }));
 
 const closeFillUpSheet = () => closeSheet("/(tabs)");
-
-const SCAN_GUIDES: Record<ScanSlot, string> = {
-  dashboard: "Ignition on, before fuelling",
-  pump: "Wait until the pump stops",
-};
 
 const LOG_COPY = {
   title: "Log Fill-Up",
@@ -229,7 +223,7 @@ function FillUpForm({
 
   // Scan is for logging; Edit Fill-Up never offers it.
   const scanOffered = !editing && scanPort.available;
-  const [camera, setCamera] = useState<ScanSlot | null>(null);
+  const [camera, setCamera] = useState<ScanPhotoKind | null>(null);
   const [cameraDenied, setCameraDenied] = useState(false);
   // Bumped by each Scan, so its "Check this" focus runs once on the new values.
   const [scanCount, setScanCount] = useState(0);
@@ -245,7 +239,7 @@ function FillUpForm({
 
   // Photos live in the private cache only as long as the Fill-Up Draft
   // (ADR 0005); photos no draft holds go when the form closes.
-  const deletePhotos = (photos: Partial<Record<ScanSlot, string>> = form.photos) => {
+  const deletePhotos = (photos: Partial<Record<ScanPhotoKind, string>> = form.photos) => {
     for (const uri of Object.values(photos)) {
       if (uri) void scanPort.deletePhoto(uri);
     }
@@ -363,7 +357,7 @@ function FillUpForm({
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
     dispatch({ type: "inputTyped", field, text });
 
-  const openCamera = async (slot: ScanSlot) => {
+  const openCamera = async (slot: ScanPhotoKind) => {
     // The first slot tap is the only place Octane asks for the camera.
     let status = await scanPort.getPermissionStatus();
     if (status !== "granted") status = await scanPort.requestPermission();
@@ -383,7 +377,7 @@ function FillUpForm({
 
   /** `takenAtMs` is a gallery photo's taken-at time; a camera photo has none. */
   const onCaptured = (
-    tapped: ScanSlot,
+    tapped: ScanPhotoKind,
     { photoUri, reading, frames }: ScanCapture,
     takenAtMs: number | null = null
   ) => {
@@ -489,7 +483,7 @@ function FillUpForm({
   );
 
   /** Backfilling: a slot's photo picked from the gallery and read as a still. */
-  const importPhoto = async (slot: ScanSlot) => {
+  const importPhoto = async (slot: ScanPhotoKind) => {
     if (!scanContext) return;
     const picked = await scanPort.importPhoto().catch(() => null);
     if (!picked) return;
@@ -821,7 +815,7 @@ function FillUpForm({
       {camera && scanContext ? (
         <ScanCamera
           port={scanPort}
-          guide={SCAN_GUIDES[camera]}
+          guide={SCAN_SLOT_COPY[camera].guide}
           context={scanContext}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}

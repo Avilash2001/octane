@@ -29,7 +29,7 @@ import {
   type TextRecognitionOptions,
 } from "react-native-vision-camera-ocr-plus";
 import { scheduleOnRN } from "react-native-worklets";
-import { sampleLuma, type PixelLayout, type SampledLuma } from "@/scan/luma-sampling";
+import { sampleLuma, type PixelLayout, type ScanLumaPlane } from "@/scan/luma-sampling";
 import { exifRotationDegrees, exifTakenAtMs } from "@/scan/photo-exif";
 import type { ScanBox, ScanFrame } from "@/scan/scan-reader";
 import type {
@@ -66,7 +66,7 @@ function boxOf(frame: { x: number; y: number; width: number; height: number } | 
  * (iOS), or worked out from the RGB pixels ML Kit needs on Android. Null for
  * a format it can't read; the gauge then goes unread, the text still counts.
  */
-function lumaOf(frame: Frame): SampledLuma | null {
+function lumaOf(frame: Frame): ScanLumaPlane<number[]> | null {
   "worklet";
   try {
     const { pixelFormat, orientation } = frame;
@@ -104,7 +104,7 @@ function lumaOf(frame: Frame): SampledLuma | null {
   }
 }
 
-function scanFrameOf(text: RecognisedText, luma: SampledLuma | null): ScanFrame {
+function scanFrameOf(text: RecognisedText, luma: ScanLumaPlane<number[]> | null): ScanFrame {
   return {
     ...(luma
       ? { luma: { width: luma.width, height: luma.height, data: Uint8Array.from(luma.data) } }
@@ -135,7 +135,7 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
     // `scanText` returns ML Kit's latest finished result, so the same result
     // comes back for several frames: count each once.
     const lastResult = useRef("");
-    const deliver = useCallback((text: RecognisedText, luma: SampledLuma | null) => {
+    const deliver = useCallback((text: RecognisedText, luma: ScanLumaPlane<number[]> | null) => {
       const key = JSON.stringify(text.blocks);
       if (key === lastResult.current) return;
       lastResult.current = key;

@@ -12,18 +12,15 @@
  * the checks comes out `unsure`; anything else `not-found`.
  */
 
-import type { Gauge } from "@octane/core";
-import {
-  readDashboardFrame,
-  type DashboardFrameReading,
-  type DistanceUnit,
-} from "./dashboard.ts";
+import type { DistanceUnit, Gauge, GaugeReading } from "@octane/core";
+import { readDashboardFrame, type DashboardFrameReading } from "./dashboard.ts";
 import {
   mergeDashboardLayout,
   type DashboardLayout,
   type GaugeLayout,
 } from "./dashboard-layout.ts";
-import { gaugeLayoutOf, readGauge, type ScanGaugeReading } from "./gauge.ts";
+import { gaugeLayoutOf, readGauge } from "./gauge.ts";
+import type { ScanLumaPlane } from "./luma-sampling.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
@@ -51,12 +48,7 @@ export interface ScanTextBlock {
   lines: ScanTextLine[];
 }
 
-/** A frame's brightness (Y) plane, one byte per pixel, row by row. */
-export interface ScanLumaPlane {
-  width: number;
-  height: number;
-  data: Uint8Array;
-}
+export type { ScanLumaPlane } from "./luma-sampling.ts";
 
 /** One camera frame: the text recognised in it, with boxes in frame pixels. */
 export interface ScanFrame {
@@ -113,18 +105,31 @@ export interface ScanVehicle {
   layout?: DashboardLayout | null;
 }
 
-/** What a photo shows, decided from its content, not the slot it was taken in. */
-export type ScanPhotoKind = "pump" | "dashboard";
+/**
+ * What a photo shows, decided from its content, not the slot it was taken
+ * in; also the Log Fill-Up form's photo slot for it.
+ */
+export type ScanPhotoKind = "dashboard" | "pump";
+
+/** The Scan photo slots, in the order they are taken. */
+export const SCAN_PHOTO_KINDS: readonly ScanPhotoKind[] = ["dashboard", "pump"];
 
 export type ScanField = "fuel" | "cost" | "pricePerUnit" | "odometer";
 
-/** One field's outcome, with the value as text the form accepts. */
-export type ScanFieldReading =
-  | { status: "read"; value: string }
-  | { status: "unsure"; value: string }
+/**
+ * What a Scan made of one value: read (it passed the checks), unsure (a best
+ * guess that failed them) or not found.
+ */
+export type ScanResult<T> =
+  | { status: "read"; value: T }
+  | { status: "unsure"; value: T }
   | { status: "not-found" };
 
-export type { ScanGaugeReading } from "./gauge.ts";
+/** One field's outcome, with the value as text the form accepts. */
+export type ScanFieldReading = ScanResult<string>;
+
+/** The gauge's suggested Gauge Reading. */
+export type ScanGaugeReading = ScanResult<GaugeReading>;
 
 export interface ScanReading {
   kind: ScanPhotoKind | null;

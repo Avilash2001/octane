@@ -75,7 +75,7 @@ export function AboutSection() {
           style={{ gap: 2, paddingTop: spacing.sm }}
         >
           <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
-            Couldn't open your browser. Copy this link instead:
+            {"Couldn't open your browser. Copy this link instead:"}
           </Text>
           <Text
             selectable
