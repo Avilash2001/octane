@@ -164,7 +164,7 @@ describe("Log Fill-Up — gallery import", () => {
     });
     expect(screen.queryByTestId("scan-slot-pump-thumbnail")).toBeNull();
     expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
-    expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard Fill-Up Draft" })).toBeNull();
   });
 
   it("uses a dashboard photo picked into the pump slot as the Dashboard Photo", async () => {
@@ -175,6 +175,38 @@ describe("Log Fill-Up — gallery import", () => {
 
     expect(screen.queryByTestId("scan-slot-pump-thumbnail")).toBeNull();
     expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+  });
+
+  it("checks a past day's odometer against the Fill-Ups logged before that day", async () => {
+    // Logged yesterday at 19,000 km; the photo is from three days ago, at 18,520.
+    const yesterday = new Date(Date.now() - DAY_MS).toISOString();
+    const later: FillUp = {
+      ...PREVIOUS,
+      id: "fill-2",
+      odometer: 19000,
+      loggedAt: yesterday,
+      createdAt: yesterday,
+      updatedAt: yesterday,
+    };
+    const takenAtMs = Date.now() - 3 * DAY_MS;
+    const storage = createMemoryStorageAdapter({ vehicles: [CRETA], fillUps: [PREVIOUS, later] });
+    await renderLogFillUp(
+      storage,
+      createFakeScanPort({ gallery: [{ frames: DASHBOARD, takenAtMs }] })
+    );
+
+    await importInto("dashboard");
+
+    expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+    expect(tag("odometer")).toHaveTextContent("Scanned");
+    await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.48");
+    await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "500");
+    await fireEvent.press(screen.getByTestId("seal-fill-up"));
+    await waitFor(() => {
+      expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+    });
+    const saved = (await storage.loadAllFillUps()).find((f) => f.odometer === 18520);
+    expect(dayOf(saved!.loggedAt)).toBe(dayOf(takenAtMs));
   });
 
   describe("the date from the photo", () => {
@@ -273,7 +305,7 @@ describe("Log Fill-Up — gallery import", () => {
       const storage = await renderWithScan(port);
       await importInto("pump");
 
-      expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Discard Fill-Up Draft" })).toBeNull();
       await reopen(storage, port);
 
       expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
@@ -290,7 +322,7 @@ describe("Log Fill-Up — gallery import", () => {
       await reopen(storage, port);
 
       expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
-      expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
       expect(port.livePhotos()).toHaveLength(1);
     });
   });
@@ -319,7 +351,7 @@ describe("Log Fill-Up — gallery import", () => {
       await renderWithScan(port);
       await importInto("pump");
 
-      await fireEvent.press(screen.getByRole("button", { name: "Discard draft" }));
+      await fireEvent.press(screen.getByRole("button", { name: "Discard Fill-Up Draft" }));
 
       await waitFor(() => {
         expect(port.livePhotos()).toEqual([]);

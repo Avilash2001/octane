@@ -7,8 +7,8 @@ function formatTime(ms: number): string {
 }
 
 /**
- * Says the form is a Fill-Up Draft kept across the fuelling, and offers
- * "Discard draft" to start over.
+ * Says the form is a Fill-Up Draft kept across the fuelling, and offers to
+ * discard it and start over.
  */
 export function FillUpDraftBar({
   expiresAtMs,
@@ -29,12 +29,12 @@ export function FillUpDraftBar({
       }}
     >
       <Text style={[typography.footnote, { flex: 1, color: obsidian.ivoryMuted }]}>
-        Draft kept on this phone until {formatTime(expiresAtMs)}
+        Fill-Up Draft kept on this phone until {formatTime(expiresAtMs)}
       </Text>
       <Pressable
         testID="discard-fill-up-draft"
         accessibilityRole="button"
-        accessibilityLabel="Discard draft"
+        accessibilityLabel="Discard Fill-Up Draft"
         onPress={onDiscard}
         hitSlop={8}
       >

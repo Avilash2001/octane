@@ -123,7 +123,7 @@ export function GaugeRow({
           <Pressable
             testID="fill-up-gauge-photo"
             accessibilityRole="imagebutton"
-            accessibilityLabel="View the dashboard photo"
+            accessibilityLabel="View the Dashboard Photo"
             onPress={() => setViewing(true)}
             style={{ marginRight: 4 }}
           >

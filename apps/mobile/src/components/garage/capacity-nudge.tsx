@@ -41,7 +41,7 @@ export function CapacityNudge({
             {`How big is ${vehicle.name}'s tank?`}
           </Text>
           <Text style={[typography.footnote, { color: obsidian.ivoryMuted }]}>
-            {`Add its ${asking}, and Octane can work out its fuel economy even when you don\u2019t fill to full.`}
+            {`Add its ${asking}, and Octane can work out its Fuel Economy even when you don\u2019t fill to full.`}
           </Text>
         </View>
       </View>

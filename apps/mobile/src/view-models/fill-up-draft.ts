@@ -3,16 +3,59 @@
  * fuelling, so a Dashboard Photo taken on arrival survives until the Pump
  * Photo (spec #47). Pure, so it runs under `node --test`.
  */
-import { newFillUpForm, type FillUpForm } from "./log-fill-up-view-model.ts";
+import {
+  fillUpFormReducer,
+  newFillUpForm,
+  type FillUpForm,
+  type FillUpFormAction,
+} from "./log-fill-up-view-model.ts";
 
 /** A draft ends this long after it started, with its photos. */
 export const FILL_UP_DRAFT_LIFETIME_MS = 3 * 60 * 60 * 1000;
 
+/**
+ * One per phone. It is for the Vehicle in its form (`form.vehicleId`): the
+ * one it was started on, or the one the rider (or a Dashboard Photo's
+ * odometer) switched it to since, which keeps the one draft and ties it to
+ * the new Vehicle. It ends with that Vehicle.
+ */
 export interface FillUpDraft {
-  /** When the first photo was read (epoch ms). */
+  /** When the first photo was taken (epoch ms). */
   startedAtMs: number;
   /** The whole form, tags and photo cache paths included, for its Vehicle. */
   form: FillUpForm;
+}
+
+/**
+ * The draft the first Scan photo starts: the form as that photo leaves it,
+ * for the Vehicle it was read for. It runs from when the photo was taken
+ * (a gallery photo's taken-at time, never later than now), so a photo older
+ * than a draft lives starts none and simply fills the form.
+ */
+export function startFillUpDraft(
+  form: FillUpForm,
+  scanRead: Extract<FillUpFormAction, { type: "scanRead" }>,
+  { nowMs, takenAtMs }: { nowMs: number; takenAtMs: number | null }
+): FillUpDraft | null {
+  const startedAtMs = Math.min(nowMs, takenAtMs ?? nowMs);
+  if (nowMs - startedAtMs >= FILL_UP_DRAFT_LIFETIME_MS) return null;
+  return { startedAtMs, form: fillUpFormReducer(form, scanRead) };
+}
+
+/**
+ * The draft with the form as it now stands. A Vehicle switch inside it keeps
+ * the one draft, tied to the Vehicle the form is now on.
+ */
+export function fillUpDraftAfter(draft: FillUpDraft, form: FillUpForm): FillUpDraft {
+  return { startedAtMs: draft.startedAtMs, form };
+}
+
+/** Whether the draft's Vehicle is still in the Garage; it ends with its Vehicle. */
+export function fillUpDraftOutlives(
+  draft: FillUpDraft,
+  liveVehicleIds: readonly string[]
+): boolean {
+  return draft.form.vehicleId === null || liveVehicleIds.includes(draft.form.vehicleId);
 }
 
 /** When this draft ends unless it is sealed or discarded first (epoch ms). */
@@ -22,13 +65,6 @@ export function fillUpDraftExpiresAtMs(draft: FillUpDraft): number {
 
 export function isFillUpDraftLive(draft: FillUpDraft, nowMs: number): boolean {
   return nowMs < fillUpDraftExpiresAtMs(draft);
-}
-
-/** The private-cache photos that go when the draft ends. */
-export function fillUpDraftPhotos(draft: FillUpDraft): string[] {
-  return Object.values(draft.form.photos).filter(
-    (uri): uri is string => typeof uri === "string" && uri !== ""
-  );
 }
 
 export function serializeFillUpDraft(draft: FillUpDraft): string {

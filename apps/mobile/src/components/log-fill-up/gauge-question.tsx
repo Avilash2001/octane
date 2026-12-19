@@ -40,7 +40,7 @@ export function GaugeQuestion({
         <Pressable
           testID="fill-up-gauge-question-photo"
           accessibilityRole="imagebutton"
-          accessibilityLabel="View the dashboard photo"
+          accessibilityLabel="View the Dashboard Photo"
           onPress={() => setViewing(true)}
         >
           <Image

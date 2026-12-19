@@ -558,7 +558,7 @@ describe("Settings", () => {
         await fireEvent.press(await screen.findByTestId("scan-slot-pump"));
         await fireEvent.press(await screen.findByTestId("scan-shutter"));
         await screen.findByTestId("scan-slot-pump-thumbnail");
-        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
       }
 
       it("is erased by Erase Data: the Fill-Up Draft, its photos and every Dashboard Layout", async () => {
@@ -582,7 +582,7 @@ describe("Settings", () => {
         await waitFor(() => {
           expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
         });
-        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Discard Fill-Up Draft" })).toBeNull();
         expect(port.livePhotos()).toEqual([]);
         expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeFalsy();
         for (const key of LAYOUT_KEYS) {
@@ -609,7 +609,7 @@ describe("Settings", () => {
         );
         await screen.findByRole("button", { name: "Sign In & Enable Sync" });
 
-        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
         expect(port.livePhotos()).toHaveLength(1);
         expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeTruthy();
         for (const key of LAYOUT_KEYS) {
