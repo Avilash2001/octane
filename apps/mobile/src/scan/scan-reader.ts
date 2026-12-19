@@ -4,11 +4,16 @@
  * it runs under `node --test`.
  *
  * A capture is a run of frames from one live camera session. Each frame is
- * read on its own, then each field takes the value most frames agree on.
+ * read on its own, both as a pump display and as a dashboard (`dashboard.ts`),
+ * and whichever it looks more like decides the photo's kind. Then each field
+ * takes the value most frames agree on.
  * Values that check each other (amount ≈ fuel × price per unit, that price
  * near the Local Benchmark Price) come out `read`; a best guess that failed
  * the checks comes out `unsure`; anything else `not-found`.
  */
+
+import { readDashboardFrame, type DashboardFrameReading } from "./dashboard.ts";
+import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
   x: number;
@@ -56,6 +61,12 @@ export interface ScanContext {
    * currency and volume unit; null when there's none to compare with.
    */
   benchmarkPrice: number | null;
+  /**
+   * The selected Vehicle's last odometer, in its distance unit; null (or
+   * absent) before its first Fill-Up. A Dashboard Photo's odometer is checked
+   * against it.
+   */
+  lastOdometer?: number | null;
 }
 
 /** What a photo shows, decided from its content, not the slot it was taken in. */
@@ -107,27 +118,6 @@ function labelOf(text: string): LabelRole | null {
   return null;
 }
 
-/** Letters ML Kit reads in place of segment-display digits. */
-const DIGIT_LOOKALIKES: Record<string, string> = {
-  O: "0",
-  o: "0",
-  D: "0",
-  Q: "0",
-  I: "1",
-  l: "1",
-  "|": "1",
-  i: "1",
-  Z: "2",
-  z: "2",
-  S: "5",
-  s: "5",
-  b: "6",
-  G: "6",
-  B: "8",
-  g: "9",
-  q: "9",
-};
-
 /** Segment-display digits a single misread is likely to turn into each other. */
 const CONFUSABLE_DIGITS: Record<string, string> = {
   "0": "86",
@@ -177,30 +167,6 @@ function correctionsOf(token: NumberToken): Candidate[] {
   return out;
 }
 
-function center(box: ScanBox): { x: number; y: number } {
-  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-}
-
-interface Word {
-  text: string;
-  box: ScanBox;
-  line: ScanTextLine;
-  index: number;
-}
-
-function wordsOf(frame: ScanFrame): Word[] {
-  const words: Word[] = [];
-  for (const block of frame.blocks) {
-    for (const line of block.lines) {
-      const elements = line.elements.length
-        ? line.elements
-        : [{ text: line.text, box: line.box }];
-      elements.forEach((element, index) => words.push({ ...element, line, index }));
-    }
-  }
-  return words;
-}
-
 const NUMBER_PATTERN = /\d+(?:[.,]\d+)?/g;
 
 /** Every number in the frame, each with the label nearest to it. */
@@ -212,9 +178,7 @@ function numberTokens(frame: ScanFrame): NumberToken[] {
 
   const tokens: NumberToken[] = [];
   for (const word of words) {
-    const normalised = /\d/.test(word.text)
-      ? [...word.text].map((ch) => DIGIT_LOOKALIKES[ch] ?? ch).join("")
-      : word.text;
+    const normalised = digitsOf(word.text);
     const numbers = normalised.match(NUMBER_PATTERN);
     if (!numbers) continue;
     const ownLabel = labelOf(normalised.replace(NUMBER_PATTERN, " "));
@@ -269,8 +233,8 @@ interface FrameReading {
   values: PumpValues;
   /** The values passed the cross-checks. */
   checked: boolean;
-  /** The frame shows a pump display. */
-  pump: boolean;
+  /** How strongly the frame looks like a pump display. */
+  evidence: number;
 }
 
 interface Solution {
@@ -327,6 +291,7 @@ function readPumpFrame(frame: ScanFrame, context: ScanContext): FrameReading {
   // A preset amount is what the rider asked for, not what was delivered.
   const candidates = tokens.filter((t) => t.label !== "preset");
   const pumpLabels = new Set(tokens.map((t) => t.label).filter((l) => l !== null));
+  const evidence = (solved: boolean) => pumpLabels.size + (solved ? 2 : 0);
 
   // As read: every combination that multiplies out.
   const exact: Solution[] = [];
@@ -343,11 +308,11 @@ function readPumpFrame(frame: ScanFrame, context: ScanContext): FrameReading {
   const exactInBand = exact.filter((s) => nearBenchmark(s.values.pricePerUnit.value, benchmark));
   const inBand = bestOf(exactInBand);
   if (inBand) {
-    return { values: valuesOf(inBand.best), checked: inBand.unique, pump: true };
+    return { values: valuesOf(inBand.best), checked: inBand.unique, evidence: evidence(true) };
   }
   const offBenchmark = bestOf(exact);
   if (offBenchmark) {
-    return { values: valuesOf(offBenchmark.best), checked: false, pump: true };
+    return { values: valuesOf(offBenchmark.best), checked: false, evidence: evidence(true) };
   }
 
   // One misread digit or dropped decimal point: kept only when one fix fits.
@@ -370,7 +335,9 @@ function readPumpFrame(frame: ScanFrame, context: ScanContext): FrameReading {
     }
   }
   const fixed = bestOf(corrected);
-  if (fixed) return { values: valuesOf(fixed.best), checked: fixed.unique, pump: true };
+  if (fixed) {
+    return { values: valuesOf(fixed.best), checked: fixed.unique, evidence: evidence(true) };
+  }
 
   // Nothing checks out: each labelled number is a guess.
   const guesses: PumpValues = {};
@@ -378,11 +345,7 @@ function readPumpFrame(frame: ScanFrame, context: ScanContext): FrameReading {
     const token = candidates.find((t) => t.label === role);
     if (token) guesses[role] = token.text;
   }
-  return {
-    values: guesses,
-    checked: false,
-    pump: Object.keys(guesses).length > 0 || pumpLabels.size >= 2,
-  };
+  return { values: guesses, checked: false, evidence: evidence(false) };
 }
 
 /** The value most readings agree on; the latest wins a tie. */
@@ -406,12 +369,59 @@ function sameReading(a: PumpValues, b: PumpValues): boolean {
   return PUMP_ROLES.every((role) => a[role] === b[role]);
 }
 
+function sum(values: readonly number[]): number {
+  return values.reduce((total, value) => total + value, 0);
+}
+
 /**
  * Reads one capture: the frames seen so far, oldest first. Call it again with
- * each new frame; `steady` says when to snap.
+ * each new frame; `steady` says when to snap. Whether it's a dashboard or a
+ * pump comes from what the frames show, whichever slot it was taken in.
  */
 export function readScan(frames: readonly ScanFrame[], context: ScanContext): ScanReading {
-  const readings = frames.map((frame) => readPumpFrame(frame, context));
+  const pump = readPump(frames.map((frame) => readPumpFrame(frame, context)), context);
+  const dashboard = readDashboard(
+    frames.map((frame) => readDashboardFrame(frame, context.lastOdometer ?? null))
+  );
+  const kind: ScanPhotoKind | null =
+    pump.evidence > dashboard.evidence
+      ? "pump"
+      : dashboard.evidence > pump.evidence
+        ? "dashboard"
+        : null;
+  return {
+    kind,
+    fields: {
+      cost: kind === "dashboard" ? NOT_FOUND : pump.fields.cost,
+      fuel: kind === "dashboard" ? NOT_FOUND : pump.fields.fuel,
+      pricePerUnit: kind === "dashboard" ? NOT_FOUND : pump.fields.pricePerUnit,
+      odometer: kind === "pump" ? NOT_FOUND : dashboard.odometer,
+    },
+    steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
+  };
+}
+
+/** The odometer across a capture's frames. */
+function readDashboard(readings: readonly DashboardFrameReading[]) {
+  const checked = readings.filter((r) => r.checked);
+  const voters = checked.length > 0 ? checked : readings;
+  const voted = vote(voters.map((r) => r.odometer));
+  const latest = readings.slice(-STEADY_FRAMES);
+  return {
+    evidence: sum(readings.map((r) => r.evidence)),
+    odometer:
+      voted === undefined
+        ? NOT_FOUND
+        : ({ status: checked.length > 0 ? "read" : "unsure", value: voted } as ScanFieldReading),
+    steady:
+      voted !== undefined &&
+      latest.length === STEADY_FRAMES &&
+      latest.every((r) => r.checked && r.odometer === voted),
+  };
+}
+
+/** The fuel, cost and price per unit across a capture's frames. */
+function readPump(readings: readonly FrameReading[], context: ScanContext) {
   const checked = readings.filter((r) => r.checked);
   // Checked frames outvote guesses: a guess only counts when nothing checked out.
   const voters = checked.length > 0 ? checked : readings;
@@ -443,13 +453,8 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
   };
 
   return {
-    kind: readings.some((r) => r.pump) ? "pump" : null,
-    fields: {
-      cost: field("cost"),
-      fuel: field("fuel"),
-      pricePerUnit: field("pricePerUnit"),
-      odometer: NOT_FOUND,
-    },
+    evidence: sum(readings.map((r) => r.evidence)),
+    fields: { cost: field("cost"), fuel: field("fuel"), pricePerUnit: field("pricePerUnit") },
     steady,
   };
 }
