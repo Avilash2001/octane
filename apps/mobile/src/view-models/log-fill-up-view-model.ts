@@ -11,8 +11,10 @@ import {
   guessFullFill,
   type FillUp,
   type FuelEstimate,
+  type FuelVariantId,
   type FullFill,
   type Gauge,
+  type GaugeReading,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
@@ -135,6 +137,92 @@ export function validateFillUpInputs(
       ? { fuelAmount: parsed.fuel, totalCost: parsed.cost, odometer: parsed.odometer }
       : null,
   };
+}
+
+/**
+ * Everything the rider has set on the Log Fill-Up form, as one serialisable
+ * value. Changed only through `fillUpFormReducer`, so whatever sets several
+ * fields at once (or saves and restores the form whole) has one place to go.
+ */
+export interface FillUpForm {
+  /** The Vehicle picked on the form; null follows the active Vehicle. */
+  vehicleId: string | null;
+  /** A Fuel Variant pill tap; null follows the Vehicle's preferred grade. */
+  fuelVariantOverride: FuelVariantId | null;
+  /** Raw text of the three thumb-zone inputs. */
+  inputs: FillUpInputs;
+  gaugeReading: GaugeReading | null;
+  /** The rider's own Tank full answer; null shows (and when logging, saves) the guess. */
+  fullFillAnswer: FullFill | null;
+  /** How many days before today a backfilled Fill-Up was logged. */
+  daysAgo: number;
+  stationName: string;
+  notes: string;
+}
+
+export type FillUpFormAction =
+  | { type: "inputTyped"; field: FillUpField; text: string }
+  | { type: "vehicleSelected"; vehicleId: string }
+  | { type: "fuelVariantSelected"; fuelVariant: FuelVariantId }
+  | { type: "gaugeReadingSet"; gaugeReading: GaugeReading | null }
+  | { type: "fullFillAnswered"; fullFill: FullFill }
+  | { type: "daysAgoSet"; daysAgo: number }
+  | { type: "stationNameTyped"; text: string }
+  | { type: "notesTyped"; text: string };
+
+/** A blank Log Fill-Up form. */
+export function newFillUpForm(): FillUpForm {
+  return {
+    vehicleId: null,
+    fuelVariantOverride: null,
+    inputs: { fuel: "", cost: "", odometer: "" },
+    gaugeReading: null,
+    fullFillAnswer: null,
+    daysAgo: 0,
+    stationName: "",
+    notes: "",
+  };
+}
+
+/** The Edit Fill-Up form for a past Fill-Up, as it was logged. */
+export function fillUpFormOf(fillUp: FillUp): FillUpForm {
+  return {
+    vehicleId: fillUp.vehicleId,
+    fuelVariantOverride: fillUp.fuelVariant,
+    inputs: inputsOfFillUp(fillUp),
+    gaugeReading: fillUp.gaugeReading ?? null,
+    fullFillAnswer: fillUp.fullFill ?? null,
+    daysAgo: 0,
+    stationName: fillUp.stationName ?? "",
+    notes: fillUp.notes ?? "",
+  };
+}
+
+export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): FillUpForm {
+  switch (action.type) {
+    case "inputTyped":
+      return { ...form, inputs: { ...form.inputs, [action.field]: action.text } };
+    case "vehicleSelected":
+      // The grade follows the new Vehicle, and marks belong to the last one's gauge.
+      return {
+        ...form,
+        vehicleId: action.vehicleId,
+        fuelVariantOverride: null,
+        gaugeReading: null,
+      };
+    case "fuelVariantSelected":
+      return { ...form, fuelVariantOverride: action.fuelVariant };
+    case "gaugeReadingSet":
+      return { ...form, gaugeReading: action.gaugeReading };
+    case "fullFillAnswered":
+      return { ...form, fullFillAnswer: action.fullFill };
+    case "daysAgoSet":
+      return { ...form, daysAgo: action.daysAgo };
+    case "stationNameTyped":
+      return { ...form, stationName: action.text };
+    case "notesTyped":
+      return { ...form, notes: action.text };
+  }
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */
