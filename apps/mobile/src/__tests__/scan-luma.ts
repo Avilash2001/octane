@@ -79,6 +79,11 @@ export interface BarGaugeOptions {
   unlitLevel?: number;
   /** The low-fuel light, lit near the gauge's empty end. */
   lowFuelLight?: boolean;
+  /**
+   * A temperature gauge above the fuel gauge, drawn just like it: the same
+   * number of bars, this many of them lit.
+   */
+  temperatureLit?: number;
 }
 
 /** A cluster with a row of `barCount` bars, the first `lit` of them lit. */
@@ -89,9 +94,15 @@ export function barGaugeLuma({
   litLevel = LIT,
   unlitLevel = UNLIT,
   lowFuelLight = false,
+  temperatureLit,
 }: BarGaugeOptions): ScanLumaPlane {
   const plane = blank();
   drawOdometer(plane);
+  if (temperatureLit !== undefined) {
+    for (let i = 0; i < barCount; i++) {
+      fillRect(plane, 40 + i * 24, 92, 15, 34, i < temperatureLit ? litLevel : unlitLevel);
+    }
+  }
   if (lowFuelLight) {
     if (vertical) fillRect(plane, 232, 210, 14, 14, LIT);
     else fillRect(plane, 14, 120, 14, 14, LIT);
@@ -198,6 +209,19 @@ export function withGlare(
     return clamp(value + peak * falloff);
   });
   return { ...plane, data };
+}
+
+/**
+ * Where a horizontal bar gauge's bars sit, as fractions of the plane: what a
+ * Dashboard Layout learns.
+ */
+export function barGaugeBox(barCount: number): { x: number; y: number; width: number; height: number } {
+  return {
+    x: 40 / WIDTH,
+    y: 150 / HEIGHT,
+    width: ((barCount - 1) * 24 + 15) / WIDTH,
+    height: 34 / HEIGHT,
+  };
 }
 
 /** Where a bar gauge's bars sit, to aim glare at them. */

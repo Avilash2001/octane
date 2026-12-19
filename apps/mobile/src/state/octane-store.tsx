@@ -71,6 +71,7 @@ import {
   type OctaneStorageAdapter,
 } from "@/services/storage-shared";
 import { deviceUpdater } from "@/services/updater";
+import { useDashboardLayoutStore } from "@/state/dashboard-layout-store";
 import { useFillUpDraftStore } from "@/state/fill-up-draft-store";
 import {
   canCheckForUpdate,
@@ -79,6 +80,7 @@ import {
   type UpdaterPort,
 } from "@/services/updater-port";
 import { capacityNudgeVehicle as findCapacityNudgeVehicle } from "@/view-models/add-vehicle-view-model";
+import type { DashboardLayout } from "@/scan/dashboard-layout";
 import type { FillUpDraft } from "@/view-models/fill-up-draft";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
@@ -289,6 +291,13 @@ interface OctaneContextValue {
   saveFillUpDraft: (draft: FillUpDraft) => Promise<void>;
   /** Ends the Fill-Up Draft (Seal, Discard draft) and deletes its photos. */
   endFillUpDraft: () => Promise<void>;
+  /**
+   * Each Vehicle's Dashboard Layout learned on this phone, by Vehicle id.
+   * Device-only: it never syncs.
+   */
+  dashboardLayouts: Record<string, DashboardLayout>;
+  /** Saves what a Scan sealed with its odometer and Gauge Reading unchanged taught. */
+  saveDashboardLayout: (vehicleId: string, layout: DashboardLayout) => Promise<void>;
 }
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
@@ -447,6 +456,14 @@ export function OctaneStoreProvider({
     hydrateFillUpDraft,
     forgetFillUpDraftAfterErase,
   } = useFillUpDraftStore(storage, scanPort);
+  const {
+    dashboardLayouts,
+    loadDashboardLayouts,
+    hydrateDashboardLayouts,
+    saveDashboardLayout,
+    forgetDashboardLayout,
+    forgetDashboardLayoutsAfterErase,
+  } = useDashboardLayoutStore(storage);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fillUps, setFillUps] = useState<FillUp[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
@@ -622,6 +639,11 @@ export function OctaneStoreProvider({
         locationPort.getPermissionStatus(),
       ]);
 
+      // Before the sheet can open a camera, so the first Scan already looks there.
+      const savedLayouts = await loadDashboardLayouts(
+        loadedVehicles.filter((v) => !v.deletedAt).map((v) => v.id)
+      );
+
       if (!mounted) return;
       // Before any network call: the newer of the stored sheet and the bundle,
       // so a store build or OTA update with a newer bundle wins.
@@ -653,6 +675,7 @@ export function OctaneStoreProvider({
       ];
       setRetiredCapacityNudges(retiredCapacityNudgesRef.current);
       hydrateFillUpDraft(savedFillUpDraft);
+      hydrateDashboardLayouts(savedLayouts);
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
@@ -673,6 +696,8 @@ export function OctaneStoreProvider({
     applyRateSheet,
     bundledRateSheet,
     hydrateFillUpDraft,
+    loadDashboardLayouts,
+    hydrateDashboardLayouts,
   ]);
 
   const lastSyncedAt =
@@ -1015,6 +1040,11 @@ export function OctaneStoreProvider({
         : [];
 
       await storage.upsertVehicleWithFillUps(updated, convertedFillUps);
+      // A changed gauge makes the learned layout stale. Setting a first gauge
+      // changes none: what was learned of the odometer still holds.
+      const gaugeEdited =
+        target.gauge != null && JSON.stringify(details.gauge) !== JSON.stringify(target.gauge);
+      if (gaugeEdited) await forgetDashboardLayout(vehicleId);
       await retireCapacityNudge(vehicleId);
       setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
       if (convertedFillUps.length > 0) {
@@ -1023,7 +1053,7 @@ export function OctaneStoreProvider({
       }
       return updated;
     },
-    [retireCapacityNudge, storage]
+    [forgetDashboardLayout, retireCapacityNudge, storage]
   );
 
   const deleteVehicle = useCallback(
@@ -1038,6 +1068,7 @@ export function OctaneStoreProvider({
         localChangedAt: now,
       };
       await storage.upsertVehicle(tombstoned);
+      await forgetDashboardLayout(vehicleId);
       setVehicles((prev) =>
         prev.map((v) => (v.id === vehicleId ? tombstoned : v))
       );
@@ -1048,7 +1079,7 @@ export function OctaneStoreProvider({
         setActiveVehicleId(next?.id ?? null);
       }
     },
-    [activeVehicleId, storage]
+    [activeVehicleId, forgetDashboardLayout, storage]
   );
 
   const addFillUp = useCallback(
@@ -1173,12 +1204,18 @@ export function OctaneStoreProvider({
     // Scan's device-only state goes with it: the Fill-Up Draft and every Dashboard Layout.
     await storage.eraseAll();
     forgetFillUpDraftAfterErase();
+    forgetDashboardLayoutsAfterErase();
     setVehicles([]);
     setFillUps([]);
     setActiveVehicleId(null);
     // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
     await refreshPricesInternal(false, [], [], null).catch(() => {});
-  }, [forgetFillUpDraftAfterErase, refreshPricesInternal, storage]);
+  }, [
+    forgetDashboardLayoutsAfterErase,
+    forgetFillUpDraftAfterErase,
+    refreshPricesInternal,
+    storage,
+  ]);
 
   const eraseData = useCallback(async () => {
     if (isSyncingRef.current) {
@@ -1597,6 +1634,8 @@ export function OctaneStoreProvider({
       fillUpDraft,
       saveFillUpDraft,
       endFillUpDraft,
+      dashboardLayouts,
+      saveDashboardLayout,
     }),
     [
       isHydrated,
@@ -1641,6 +1680,8 @@ export function OctaneStoreProvider({
       fillUpDraft,
       saveFillUpDraft,
       endFillUpDraft,
+      dashboardLayouts,
+      saveDashboardLayout,
     ]
   );
 

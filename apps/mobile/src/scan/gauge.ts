@@ -11,11 +11,14 @@
  * - Reserve is the last bar blinking across frames, or the low-fuel light lit
  *   by an empty gauge.
  *
- * Each frame is searched whole. Glare, sensor noise, frames that disagree or
+ * Each frame is searched where the Vehicle's Dashboard Layout says the gauge
+ * sits, then whole; one bar level alone is told lit or unlit by the levels the
+ * layout learned. Glare, sensor noise, frames that disagree or
  * lit bars that don't run from one end make the reading unsure.
  */
 import { NEEDLE_GAUGE_MARKS, type Gauge, type GaugeReading } from "@octane/core";
-import type { ScanLumaPlane } from "./scan-reader.ts";
+import { overlaps, type GaugeLayout } from "./dashboard-layout.ts";
+import type { ScanBox, ScanLumaPlane } from "./scan-reader.ts";
 
 /** The gauge's suggested Gauge Reading, like the text fields' readings. */
 export type ScanGaugeReading =
@@ -24,7 +27,18 @@ export type ScanGaugeReading =
   | { status: "not-found" };
 
 /** One frame's look at the gauge: what it shows, and whether to trust it. */
-type GaugeFrameReading = { found: false } | { found: true; value: GaugeReading; sure: boolean };
+type GaugeFrameReading =
+  | { found: false }
+  | {
+      found: true;
+      value: GaugeReading;
+      sure: boolean;
+      /** Where the gauge sat, as fractions of the plane. */
+      box: ScanBox;
+      /** Its lit and unlit bars' brightness, as `GaugeLayout` keeps them. */
+      lit?: number;
+      unlit?: number;
+    };
 
 const NOT_FOUND: ScanGaugeReading = { status: "not-found" };
 
@@ -418,8 +432,33 @@ function fromOneEnd(lit: readonly boolean[]): boolean {
   return prefix || suffix;
 }
 
+/** A shape's (or shapes') bounding box as fractions of the plane, from the shrunk image. */
+function fractionBox(shapes: readonly Shape[], image: Image): ScanBox {
+  const minX = Math.min(...shapes.map((s) => s.minX));
+  const maxX = Math.max(...shapes.map((s) => s.maxX));
+  const minY = Math.min(...shapes.map((s) => s.minY));
+  const maxY = Math.max(...shapes.map((s) => s.maxY));
+  return {
+    x: minX / image.width,
+    y: minY / image.height,
+    width: (maxX - minX + 1) / image.width,
+    height: (maxY - minY + 1) / image.height,
+  };
+}
+
+/** The candidates where the layout says the gauge sits; all of them when none does. */
+function lookingFirstAt<T>(candidates: T[], boxOf: (c: T) => ScanBox, at: ScanBox | undefined): T[] {
+  if (!at) return candidates;
+  const placed = candidates.filter((c) => overlaps(boxOf(c), at));
+  return placed.length > 0 ? placed : candidates;
+}
+
 /** Counts a bar gauge's lit bars in one frame. */
-function readBarFrame(plane: ScanLumaPlane, barCount: number): GaugeFrameReading {
+function readBarFrame(
+  plane: ScanLumaPlane,
+  barCount: number,
+  layout: GaugeLayout | undefined
+): GaugeFrameReading {
   const factor = Math.max(1, Math.round(plane.width / 160));
   const image = smoothed(plane, factor);
   const panel = percentile(plane.data, 0.5);
@@ -430,18 +469,20 @@ function readBarFrame(plane: ScanLumaPlane, barCount: number): GaugeFrameReading
   // A gauge's bars are evenly lit inside; a row of digits isn't (their
   // strokes and holes only blur into blocks when shrunk).
   let best: { run: BarRun; patches: Patch[]; spread: number } | null = null;
-  for (const run of findBarRuns(image, barCount)) {
+  const runs = lookingFirstAt(
+    findBarRuns(image, barCount),
+    (run) => fractionBox(run.bars, image),
+    layout?.box
+  );
+  for (const run of runs) {
     const patches = run.bars.map((bar) => shapePatch(plane, bar, factor));
     const spread = average(patches.map((p) => p.spread));
     if (!best || spread < best.spread) best = { run, patches, spread };
   }
   if (!best || best.spread > 0.25 * range + 2 * noise) return { found: false };
 
-  const lit = classify(
-    best.patches.map((p) => p.mean),
-    panel,
-    brightest
-  );
+  const levels = best.patches.map((p) => (p.mean - panel) / range);
+  const lit = classify(levels, layout);
   const marks = lit.filter(Boolean).length;
   const { bars } = best.run;
   const gaps = bars.slice(1).map((bar, i) => gapPatch(plane, best.run, bars[i]!, bar, factor));
@@ -449,10 +490,15 @@ function readBarFrame(plane: ScanLumaPlane, barCount: number): GaugeFrameReading
   const noisy = noise > 0.12 * range;
   const glowing = (shape: Shape) => shapePatch(plane, shape, factor).mean - panel >= 0.5 * range;
   const reserve = marks === 0 && lowFuelLightByBars(best.run, glowing);
+  const litLevels = levels.filter((_, i) => lit[i]);
+  const unlitLevels = levels.filter((_, i) => !lit[i]);
   return {
     found: true,
     value: reserve ? "reserve" : marks,
     sure: !glare && !noisy && fromOneEnd(lit),
+    box: fractionBox(bars, image),
+    ...(litLevels.length > 0 ? { lit: average(litLevels) } : {}),
+    ...(unlitLevels.length > 0 ? { unlit: average(unlitLevels) } : {}),
   };
 }
 
@@ -488,12 +534,13 @@ function smoothed(plane: ScanLumaPlane, factor: number): Image {
 }
 
 /**
- * Which bars are lit. Two clear brightness levels split lit from unlit; one
- * level is lit when it's near the cluster's brightest (the odometer's digits
- * are lit whenever the ignition is), unlit otherwise.
+ * Which bars are lit, from their levels (0 the panel, 1 the cluster's
+ * brightest). Two clear brightness levels split lit from unlit. One level
+ * alone is whichever of the layout's learned lit and unlit levels it is
+ * nearer; with none learned, lit when it's near the cluster's brightest (the
+ * odometer's digits are lit whenever the ignition is), unlit otherwise.
  */
-function classify(levels: readonly number[], panel: number, brightest: number): boolean[] {
-  const range = Math.max(1, brightest - panel);
+function classify(levels: readonly number[], layout: GaugeLayout | undefined): boolean[] {
   const sorted = [...levels].sort((a, b) => a - b);
   let gap = 0;
   let split = Infinity;
@@ -504,8 +551,12 @@ function classify(levels: readonly number[], panel: number, brightest: number): 
       split = (sorted[i]! + sorted[i - 1]!) / 2;
     }
   }
-  if (gap >= 0.25 * range) return levels.map((level) => level > split);
-  const lit = average(levels) - panel >= 0.5 * range;
+  if (gap >= 0.25) return levels.map((level) => level > split);
+  const level = average(levels);
+  const lit =
+    layout?.lit !== undefined && layout.unlit !== undefined
+      ? Math.abs(level - layout.lit) < Math.abs(level - layout.unlit)
+      : level >= 0.5;
   return levels.map(() => lit);
 }
 
@@ -659,7 +710,7 @@ function needleFraction({ pivot, marks, needle }: Dial): { fraction: number; e: 
 }
 
 /** Reads a needle gauge in eighths in one frame. */
-function readNeedleFrame(plane: ScanLumaPlane): GaugeFrameReading {
+function readNeedleFrame(plane: ScanLumaPlane, layout: GaugeLayout | undefined): GaugeFrameReading {
   const factor = Math.max(1, Math.round(plane.width / 160));
   const image = smoothed(plane, factor);
   const scale = Math.min(image.width, image.height);
@@ -668,11 +719,15 @@ function readNeedleFrame(plane: ScanLumaPlane): GaugeFrameReading {
   const noisy = noiseOf(plane) > 0.12 * range;
   for (const mask of masksOf(image)) {
     const shapes = shapesOf(mask, image.width, image.height);
-    let best: Dial | null = null;
+    const dials: Dial[] = [];
     for (const shape of shapes) {
       const needle = needleOf(shape, scale);
       const dial = needle && dialOf(needle, shapes);
-      if (dial && (!best || dial.marks.length > best.marks.length)) best = dial;
+      if (dial) dials.push(dial);
+    }
+    let best: Dial | null = null;
+    for (const dial of lookingFirstAt(dials, (d) => fractionBox([d.needle.shape], image), layout?.box)) {
+      if (!best || dial.marks.length > best.marks.length) best = dial;
     }
     const read = best && needleFraction(best);
     if (!best || !read) continue;
@@ -694,7 +749,12 @@ function readNeedleFrame(plane: ScanLumaPlane): GaugeFrameReading {
           distance({ x: shape.cx, y: shape.cy }, read.e) <= 0.6 * radius &&
           shapePatch(plane, shape, factor).mean - panel >= 0.5 * range
       );
-    return { found: true, value: reserve ? "reserve" : marks, sure: !noisy };
+    return {
+      found: true,
+      value: reserve ? "reserve" : marks,
+      sure: !noisy,
+      box: fractionBox([dial.needle.shape, ...dial.marks], image),
+    };
   }
   return { found: false };
 }
@@ -705,31 +765,51 @@ function readNeedleFrame(plane: ScanLumaPlane): GaugeFrameReading {
 /** Each frame's reading, kept so a live capture reads each frame once. */
 const frameReadings = new WeakMap<ScanLumaPlane, Map<string, GaugeFrameReading>>();
 
-function readFrame(luma: ScanLumaPlane, gauge: Gauge): GaugeFrameReading {
-  const key = gauge.type === "bars" ? `bars:${gauge.barCount}` : "needle";
+function readFrame(
+  luma: ScanLumaPlane,
+  gauge: Gauge,
+  layout: GaugeLayout | undefined
+): GaugeFrameReading {
+  const shape = gauge.type === "bars" ? `bars:${gauge.barCount}` : "needle";
+  const key = layout ? `${shape}@${JSON.stringify(layout)}` : shape;
   let readings = frameReadings.get(luma);
   if (!readings) frameReadings.set(luma, (readings = new Map()));
   let reading = readings.get(key);
   if (!reading) {
-    reading = gauge.type === "bars" ? readBarFrame(luma, gauge.barCount) : readNeedleFrame(luma);
+    reading =
+      gauge.type === "bars"
+        ? readBarFrame(luma, gauge.barCount, layout)
+        : readNeedleFrame(luma, layout);
     readings.set(key, reading);
   }
   return reading;
 }
 
+type FoundReading = Extract<GaugeFrameReading, { found: true }>;
+
+function foundReadings(
+  lumas: readonly (ScanLumaPlane | undefined)[],
+  gauge: Gauge,
+  layout: GaugeLayout | undefined
+): FoundReading[] {
+  return lumas
+    .filter((luma): luma is ScanLumaPlane => luma !== undefined)
+    .map((luma) => readFrame(luma, gauge, layout))
+    .filter((r): r is FoundReading => r.found);
+}
+
 /**
  * The Gauge Reading across a capture's frames, for the Vehicle's gauge: the
  * marks most frames agree on, or Reserve when the last bar blinks, lit in
- * some frames and dark in others.
+ * some frames and dark in others. A Dashboard Layout says where to look
+ * first, and how its lit and unlit bars look.
  */
 export function readGauge(
   lumas: readonly (ScanLumaPlane | undefined)[],
-  gauge: Gauge
+  gauge: Gauge,
+  layout?: GaugeLayout | null
 ): ScanGaugeReading {
-  const readings = lumas
-    .filter((luma): luma is ScanLumaPlane => luma !== undefined)
-    .map((luma) => readFrame(luma, gauge))
-    .filter((r): r is Extract<GaugeFrameReading, { found: true }> => r.found);
+  const readings = foundReadings(lumas, gauge, layout ?? undefined);
   if (readings.length === 0) return NOT_FOUND;
 
   const seen = new Set(readings.map((r) => r.value));
@@ -754,4 +834,26 @@ export function readGauge(
   // Trusted when the frames agree, give or take a stray one, and each was clear.
   const agreed = (counts.get(winner) ?? 0) / readings.length >= 2 / 3;
   return { status: agreed && allSure ? "read" : "unsure", value: winner };
+}
+
+/**
+ * What a capture learned of the gauge for the Dashboard Layout: where it sat
+ * in the latest frame that found it, and its lit and unlit bars' brightness
+ * across the frames; null when no frame found it.
+ */
+export function gaugeLayoutOf(
+  lumas: readonly (ScanLumaPlane | undefined)[],
+  gauge: Gauge,
+  layout?: GaugeLayout | null
+): GaugeLayout | null {
+  const readings = foundReadings(lumas, gauge, layout ?? undefined);
+  const latest = readings[readings.length - 1];
+  if (!latest) return null;
+  const lits = readings.flatMap((r) => (r.lit === undefined ? [] : [r.lit]));
+  const unlits = readings.flatMap((r) => (r.unlit === undefined ? [] : [r.unlit]));
+  return {
+    box: latest.box,
+    ...(lits.length > 0 ? { lit: average(lits) } : {}),
+    ...(unlits.length > 0 ? { unlit: average(unlits) } : {}),
+  };
 }

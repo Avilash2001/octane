@@ -36,6 +36,7 @@ describe("fillUpFormReducer", () => {
       notes: "",
       scanTags: {},
       photos: {},
+      layoutCandidate: null,
     });
   });
 
@@ -59,6 +60,7 @@ describe("fillUpFormReducer", () => {
       notes: "Tyres checked",
       scanTags: {},
       photos: {},
+      layoutCandidate: null,
     });
   });
 
@@ -237,5 +239,41 @@ describe("fillUpFormReducer", () => {
       newFillUpForm()
     );
     assert.deepEqual(JSON.parse(JSON.stringify(form)), form);
+  });
+});
+
+describe("fillUpFormReducer: the Dashboard Layout candidate", () => {
+  const ODOMETER_BOX = { x: 130, y: 240, width: 150, height: 60 };
+  const scanned = fillUpFormReducer(newFillUpForm(), {
+    type: "scanRead",
+    slot: "dashboard",
+    photoUri: "file:///cache/dashboard.jpg",
+    fields: { odometer: { status: "read", value: "18520" } },
+    gauge: { status: "read", value: 3 },
+    layout: { vehicleId: "veh-1", layout: { odometer: ODOMETER_BOX } },
+  });
+
+  it("keeps a Dashboard Photo's layout with the odometer and Gauge Reading it read", () => {
+    assert.deepEqual(scanned.layoutCandidate, {
+      vehicleId: "veh-1",
+      layout: { odometer: ODOMETER_BOX },
+      odometer: "18520",
+      gaugeReading: 3,
+    });
+  });
+
+  it("keeps it through a Pump Photo", () => {
+    const form = fillUpFormReducer(scanned, {
+      type: "scanRead",
+      slot: "pump",
+      photoUri: "file:///cache/pump.jpg",
+      fields: { fuel: { status: "read", value: "4.48" }, cost: { status: "read", value: "500" } },
+    });
+    assert.deepEqual(form.layoutCandidate, scanned.layoutCandidate);
+  });
+
+  it("drops it when the rider picks another Vehicle: the photo wasn't this one's", () => {
+    const form = fillUpFormReducer(scanned, { type: "vehicleSelected", vehicleId: "veh-2" });
+    assert.equal(form.layoutCandidate, null);
   });
 });

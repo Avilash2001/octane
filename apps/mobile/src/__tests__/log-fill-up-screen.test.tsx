@@ -1113,6 +1113,123 @@ describe("Log Fill-Up — pump-fast flow", () => {
       });
     });
 
+    describe("Dashboard Layout", () => {
+      const LAYOUT_KEY = "scan:dashboard_layout:veh-1";
+      const BARS: Vehicle = { ...CRETA, gauge: { type: "bars", barCount: 5 } };
+      // The Creta was last filled at 18,000 km; the odometer is on the third line.
+      const STEADY_DASHBOARD = [1, 2, 3].map(() =>
+        dashboardFrame(["10:45", "28°C"], ["TRIP", "A", "520.4"], ["ODO", "18520", "km"])
+      );
+      /** Where `frameOf` draws "18520": after "ODO" on the third line. */
+      const ODOMETER_BOX = { x: 130, y: 240, width: 150, height: 60 };
+
+      async function scanDashboardOf(
+        vehicle: Vehicle,
+        frames: readonly ScanFrame[],
+        meta: Record<string, string> = {}
+      ) {
+        const seed = { vehicles: [vehicle], fillUps: [PREVIOUS], meta };
+        const storage = createMemoryStorageAdapter(seed);
+        await renderLogFillUp(seed, storage, createFakeScanPort({ frames }));
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        // Steady frames snap by themselves; others wait for the shutter.
+        await waitFor(() => {
+          expect(
+            screen.queryByTestId("scan-shutter") ??
+              screen.queryByTestId("scan-slot-dashboard-thumbnail")
+          ).toBeTruthy();
+        });
+        const shutter = screen.queryByTestId("scan-shutter");
+        if (shutter) await fireEvent.press(shutter);
+        await waitFor(() => {
+          expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+          expect(screen.getByTestId("scan-slot-dashboard-thumbnail")).toBeTruthy();
+        });
+        return storage;
+      }
+
+      async function sealWithPumpValues() {
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+      }
+
+      async function storedLayout(storage: OctaneStorageAdapter) {
+        const raw = await storage.getMetaValue(LAYOUT_KEY);
+        return raw ? JSON.parse(raw) : null;
+      }
+
+      it("learns where the odometer sits from a Scan sealed unchanged, on this phone only", async () => {
+        const storage = await scanDashboardOf(CRETA, STEADY_DASHBOARD);
+        await sealWithPumpValues();
+
+        await waitFor(async () => {
+          expect(await storedLayout(storage)).toEqual({ odometer: ODOMETER_BOX });
+        });
+        // Kept beside the Vehicle, never on it: the Vehicle record is what syncs.
+        expect(await storage.loadAllVehicles()).toEqual([CRETA]);
+      });
+
+      it("learns nothing from a Scan whose odometer the rider corrected", async () => {
+        const storage = await scanDashboardOf(CRETA, STEADY_DASHBOARD);
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18521");
+        await sealWithPumpValues();
+
+        expect(await storedLayout(storage)).toBeNull();
+      });
+
+      it("learns the gauge too, when its Gauge Reading is sealed unchanged", async () => {
+        const frames = [1, 2, 3].map(() => ({
+          ...dashboardFrame(["ODO", "18520", "km"]),
+          luma: barGaugeLuma({ barCount: 5, lit: 3 }),
+        }));
+        const storage = await scanDashboardOf(BARS, frames);
+        await sealWithPumpValues();
+
+        await waitFor(async () => {
+          expect(await storedLayout(storage)).toMatchObject({
+            odometer: { x: 130, y: 0, width: 150, height: 60 },
+            gauge: { box: expect.any(Object), lit: expect.any(Number), unlit: expect.any(Number) },
+          });
+        });
+      });
+
+      it("learns nothing from a Scan whose Gauge Reading the rider corrected", async () => {
+        const frames = [1, 2, 3].map(() => ({
+          ...dashboardFrame(["ODO", "18520", "km"]),
+          luma: barGaugeLuma({ barCount: 5, lit: 3 }),
+        }));
+        const storage = await scanDashboardOf(BARS, frames);
+        await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+        await sealWithPumpValues();
+
+        expect(await storedLayout(storage)).toBeNull();
+      });
+
+      it("reads the next Scan where the learned layout says the odometer sits", async () => {
+        // The odometer (18620) and an unlabelled trip meter (18100) both fit above 18,000.
+        const frames = [1, 2, 3].map(() =>
+          dashboardFrame(["10:45"], ["18620", "km"], ["18100"])
+        );
+        const learned = JSON.stringify({ odometer: { x: 0, y: 120, width: 150, height: 60 } });
+
+        await scanDashboardOf(CRETA, frames, { [LAYOUT_KEY]: learned });
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18620");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+      });
+
+      it("can't tell the same odometer apart before a layout is learned", async () => {
+        const frames = [1, 2, 3].map(() =>
+          dashboardFrame(["10:45"], ["18620", "km"], ["18100"])
+        );
+        await scanDashboardOf(CRETA, frames);
+        expect(tag("odometer")).toHaveTextContent("Check this");
+      });
+    });
+
     describe("the odometer picks the Vehicle", () => {
       // The Creta (selected) was last filled at 18,000 km, the Activa at 4,200 km.
       const ACTIVA: Vehicle = {
