@@ -15,7 +15,10 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddFillUpScreen from "../app/add-fillup";
 import { createFixedLocationPort } from "../services/location-port";
 import { createFakeScanPort, type ScanPort } from "../services/scan-port";
-import { createMemoryStorageAdapter } from "../services/storage-shared";
+import {
+  createMemoryStorageAdapter,
+  type OctaneStorageAdapter,
+} from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { dashboardFrame, pumpFrame } from "./scan-frames";
@@ -44,6 +47,8 @@ const PREVIOUS: FillUp = {
   createdAt: "2026-01-10T10:00:00.000Z",
   updatedAt: "2026-01-10T10:00:00.000Z",
 };
+
+const HOUR_MS = 60 * 60 * 1000;
 
 const SAFE_AREA_METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
@@ -674,28 +679,6 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(port.livePhotos()).toEqual([]);
     });
 
-    it("deletes the photo when the sheet is closed without sealing", async () => {
-      const port = createFakeScanPort({ frames: STEADY_PUMP });
-      await renderWithScan(port);
-      await scanPump();
-
-      await fireEvent.press(screen.getByTestId("close-log-fill-up"));
-      await waitFor(() => {
-        expect(port.livePhotos()).toEqual([]);
-      });
-    });
-
-    it("deletes the photo when the sheet goes away", async () => {
-      const port = createFakeScanPort({ frames: STEADY_PUMP });
-      await renderWithScan(port);
-      await scanPump();
-
-      await screen.unmount();
-      await waitFor(() => {
-        expect(port.livePhotos()).toEqual([]);
-      });
-    });
-
     it("deletes a photo taken again in the same slot", async () => {
       const port = createFakeScanPort({ frames: STEADY_PUMP });
       await renderWithScan(port);
@@ -703,6 +686,143 @@ describe("Log Fill-Up — pump-fast flow", () => {
       await scanPump();
       await waitFor(() => {
         expect(port.livePhotos()).toHaveLength(1);
+      });
+    });
+
+    describe("Fill-Up Draft", () => {
+      /** The sheet goes away (swiped down, app killed) and Log Fill-Up opens again. */
+      async function reopen(storage: OctaneStorageAdapter, port: ScanPort) {
+        await screen.unmount();
+        await renderLogFillUp(SEED, storage, port);
+      }
+
+      it("keeps the form across a reopen once the first photo is read", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("4.48");
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("fuel")).toHaveTextContent("Scanned");
+        expect(screen.getByTestId("scan-slot-pump-thumbnail")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+        expect(port.livePhotos()).toHaveLength(1);
+      });
+
+      it("carries the Dashboard Photo across the fuelling to the Pump Photo, then seals both", async () => {
+        const dashboard = [1, 2, 3].map(() => dashboardFrame(["ODO", "18520", "km"]));
+        const port = createFakeScanPort({ sessions: [dashboard, STEADY_PUMP] });
+        const storage = await renderWithScan(port);
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await screen.findByTestId("scan-slot-dashboard-thumbnail");
+
+        // The app is killed while the rider fuels.
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        await scanPump();
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+
+        const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+        expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+      });
+
+      it("keeps the draft and its photo when the sheet is closed", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+
+        await fireEvent.press(screen.getByTestId("close-log-fill-up"));
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+        expect(port.livePhotos()).toHaveLength(1);
+      });
+
+      it("starts over on Discard draft, deleting its photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+
+        await fireEvent.press(screen.getByRole("button", { name: "Discard draft" }));
+
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+        expect(tag("cost")).toBeNull();
+        expect(screen.queryByTestId("scan-slot-pump-thumbnail")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+      });
+
+      it("expires 3 hours after it started, deleting its photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await screen.unmount();
+
+        const startedAt = Date.now();
+        const clock = jest.spyOn(Date, "now");
+        try {
+          clock.mockReturnValue(startedAt + 2 * HOUR_MS);
+          await renderLogFillUp(SEED, storage, port);
+          expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+          await screen.unmount();
+
+          clock.mockReturnValue(startedAt + 3 * HOUR_MS + 60_000);
+          await renderLogFillUp(SEED, storage, port);
+          expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+          expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+          await waitFor(() => {
+            expect(port.livePhotos()).toEqual([]);
+          });
+        } finally {
+          clock.mockRestore();
+        }
+      });
+
+      it("ends when the Fill-Up is sealed", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanPump();
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        await waitFor(() => {
+          expect(port.livePhotos()).toEqual([]);
+        });
+
+        await reopen(storage, port);
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("");
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("");
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
+      });
+
+      it("is not started by typing alone", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+
+        await reopen(storage, port);
+
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("");
+        expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
       });
     });
 

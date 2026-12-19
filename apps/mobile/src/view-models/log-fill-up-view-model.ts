@@ -190,6 +190,8 @@ export type FillUpFormAction =
   | { type: "daysAgoSet"; daysAgo: number }
   | { type: "stationNameTyped"; text: string }
   | { type: "notesTyped"; text: string }
+  /** Back to a blank form: the Fill-Up Draft it held has ended. */
+  | { type: "formCleared" }
   /** A Scan photo was taken in `slot` and read into the fields it found. */
   | {
       type: "scanRead";
@@ -257,6 +259,8 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       return { ...form, stationName: action.text };
     case "notesTyped":
       return { ...form, notes: action.text };
+    case "formCleared":
+      return newFillUpForm();
     case "scanRead":
       return applyScan(form, action);
   }
