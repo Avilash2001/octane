@@ -20,7 +20,8 @@
       "bundleIdentifier": "com.octane.fueltracker",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
-        "NSLocationWhenInUseUsageDescription": "Octane uses your approximate location to look up current local fuel prices for your selected fuel grade."
+        "NSLocationWhenInUseUsageDescription": "Octane uses your approximate location to look up current local fuel prices for your selected fuel grade.",
+        "NSCameraUsageDescription": "Octane uses the camera only when you tap a Scan photo slot, to read your pump display and dashboard. Photos are read on your phone and deleted, never uploaded."
       }
     },
     "android": {
@@ -31,7 +32,8 @@
         "backgroundColor": "#070709"
       },
       "permissions": [
-        "android.permission.ACCESS_COARSE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.CAMERA"
       ],
       "blockedPermissions": [
         "android.permission.ACCESS_FINE_LOCATION"
@@ -51,6 +53,31 @@
           "locationWhenInUsePermission": "Octane uses your approximate location to compare your pump price against current local fuel prices."
         }
       ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26,
+            "extraProguardRules": "# Nitro passes kotlin.ULong across JNI (VisionCamera frames, ML Kit text recognition).\n-keep class kotlin.ULong { <init>(long); long unbox-impl(); }\n"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Octane opens your photos only when you pick a Scan photo from the gallery. Photos are read on your phone and deleted, never uploaded.",
+          "cameraPermission": "Octane uses the camera only when you tap a Scan photo slot, to read your pump display and dashboard. Photos are read on your phone and deleted, never uploaded.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "react-native-vision-camera-ocr-plus",
+        {
+          "disableTranslate": true,
+          "disableNonLatinTextRecognition": true
+        }
+      ],
+      "./plugins/app-shortcuts",
       "expo-font",
       [
         "expo-splash-screen",

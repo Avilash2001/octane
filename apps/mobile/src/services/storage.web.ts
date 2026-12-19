@@ -2,6 +2,7 @@ import type { FillUp, Vehicle } from "@octane/core";
 
 import {
   ACTIVE_VEHICLE_META_KEY,
+  SCAN_META_PREFIX,
   keepLocalChangeMarker,
   type RecordIds,
 } from "./storage-shared";
@@ -89,6 +90,9 @@ export async function eraseAll(): Promise<void> {
   storage.removeItem(WEB_FILLUPS_KEY);
   const meta = readWebJson<Record<string, string>>(WEB_META_KEY, {});
   delete meta[ACTIVE_VEHICLE_META_KEY];
+  for (const key of Object.keys(meta)) {
+    if (key.startsWith(SCAN_META_PREFIX)) delete meta[key];
+  }
   storage.setItem(WEB_META_KEY, JSON.stringify(meta));
 }
 

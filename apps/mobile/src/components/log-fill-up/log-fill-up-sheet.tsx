@@ -4,14 +4,12 @@ import {
   getFuelVariantMeta,
   type FillUp,
   type FuelEstimate,
-  type FuelVariantId,
-  type FullFill,
-  type GaugeReading,
+  type Gauge,
 } from "@octane/core";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -24,23 +22,47 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FillUpDetails } from "@/components/log-fill-up/fill-up-details";
+import { FillUpDraftBar } from "@/components/log-fill-up/fill-up-draft-bar";
+import { GaugeQuestion } from "@/components/log-fill-up/gauge-question";
 import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
+import { ScanCamera, type ScanCapture } from "@/components/log-fill-up/scan-camera";
+import { SCAN_SLOT_COPY, ScanSlots } from "@/components/log-fill-up/scan-slots";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
+import { layoutToLearn } from "@/scan/dashboard-layout";
+import { readGauge } from "@/scan/gauge";
+import { readScan, type ScanFrame, type ScanPhotoKind } from "@/scan/scan-reader";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
+import { deleteScanPhotos } from "@/services/scan-port";
+import {
+  fillUpDraftAfter,
+  fillUpDraftExpiresAtMs,
+  isFillUpDraftLive,
+  startFillUpDraft,
+  type FillUpDraft,
+} from "@/view-models/fill-up-draft";
+import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
   fillUpBefore,
+  fillUpFormOf,
+  fillUpFormReducer,
+  firstFieldToCheck,
   gaugeRowMarks,
-  inputsOfFillUp,
+  newFillUpForm,
+  nextEmptySlot,
   prefillFullFill,
+  scanContextFor,
+  scanReadOf,
+  scanSlotValues,
   validateFillUpInputs,
+  type FillUpField,
   type FillUpInputs,
 } from "@/view-models/log-fill-up-view-model";
 
@@ -49,8 +71,6 @@ const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
   label: meta.shortLabel,
   dotColor: fuelVariantTone(meta.id),
 }));
-
-const EMPTY_INPUTS: FillUpInputs = { fuel: "", cost: "", odometer: "" };
 
 const closeFillUpSheet = () => closeSheet("/(tabs)");
 
@@ -104,13 +124,20 @@ function LoadingSheet() {
 /**
  * Log Fill-Up: pump-fast entry with a live readout and a Peak-End verdict
  * (spec #1). Given a `fillUpId` it edits that past Fill-Up instead, in place.
+ * `scanOnOpen` (the Scan Fill-Up shortcut) opens it on the camera.
  */
-export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
+export function LogFillUpSheet({
+  fillUpId,
+  scanOnOpen = false,
+}: {
+  fillUpId?: string;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { isHydrated, vehicles, fillUps } = useOctaneStore();
 
   if (!isHydrated) return <LoadingSheet />;
-  if (fillUpId === undefined) return <FillUpForm />;
+  if (fillUpId === undefined) return <FillUpForm scanOnOpen={scanOnOpen} />;
 
   const editing = fillUps.find((f) => f.id === fillUpId && !f.deletedAt);
   const vehicle = editing ? vehicles.find((v) => v.id === editing.vehicleId) : undefined;
@@ -140,7 +167,13 @@ export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
   );
 }
 
-function FillUpForm({ editing }: { editing?: FillUp }) {
+function FillUpForm({
+  editing,
+  scanOnOpen = false,
+}: {
+  editing?: FillUp;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const {
     vehicles,
@@ -150,48 +183,120 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     localQuotes,
     addFillUp,
     updateFillUp,
+    setVehicleGauge,
+    scanPort,
+    fillUpDraft: storedDraft,
+    saveFillUpDraft,
+    endFillUpDraft,
+    dashboardLayouts,
+    saveDashboardLayout,
   } = useOctaneStore();
+  // Edit Fill-Up never touches the Fill-Up Draft.
+  const draft = editing ? null : storedDraft;
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
-    editing?.vehicleId ?? null
+  // Opened for logging, a live Fill-Up Draft carries on where it left off.
+  const [restored] = useState<FillUpDraft | null>(() =>
+    draft && isFillUpDraftLive(draft, Date.now()) ? draft : null
   );
+  const [form, dispatch] = useReducer(fillUpFormReducer, editing, (fillUp) =>
+    fillUp ? fillUpFormOf(fillUp) : restored?.form ?? newFillUpForm()
+  );
+  const { inputs, fullFillAnswer, gaugeReading, daysAgo, stationName, notes } = form;
   const vehicle =
-    vehicles.find((v) => v.id === selectedVehicleId) ??
+    vehicles.find((v) => v.id === form.vehicleId) ??
     activeVehicle ??
     vehicles[0] ??
     null;
+  const fuelVariant =
+    form.fuelVariantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
 
-  // Null follows the Vehicle's preferred grade; a pill tap overrides it.
-  const [variantOverride, setVariantOverride] = useState<FuelVariantId | null>(
-    editing?.fuelVariant ?? null
-  );
-  const fuelVariant = variantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
-
-  const [inputs, setInputs] = useState<FillUpInputs>(() =>
-    editing ? inputsOfFillUp(editing) : EMPTY_INPUTS
-  );
-  // The rider's own Tank full answer; null shows (and when logging, saves) the guess.
-  const [fullFillAnswer, setFullFillAnswer] = useState<FullFill | null>(
-    editing?.fullFill ?? null
-  );
-  const [gaugeReading, setGaugeReading] = useState<GaugeReading | null>(
-    editing?.gaugeReading ?? null
-  );
   const [submitted, setSubmitted] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [daysAgo, setDaysAgo] = useState(0);
   // Anchors backfill day labels (stable across re-renders).
   const [openedAtMs] = useState(() => Date.now());
-  const [stationName, setStationName] = useState(editing?.stationName ?? "");
-  const [notes, setNotes] = useState(editing?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [sealed, setSealed] = useState<SealedFillUp | null>(null);
 
   // Synchronous in-flight guard: `saving` only disables the button after a re-render.
   const sealingRef = useRef(false);
+  const fuelRef = useRef<TextInputInstance>(null);
   const costRef = useRef<TextInputInstance>(null);
   const odometerRef = useRef<TextInputInstance>(null);
+
+  // Scan is for logging; Edit Fill-Up never offers it.
+  const scanOffered = !editing && scanPort.available;
+  const [camera, setCamera] = useState<ScanPhotoKind | null>(null);
+  const [cameraDenied, setCameraDenied] = useState(false);
+  // Bumped by each Scan, so its "Check this" focus runs once on the new values.
+  const [scanCount, setScanCount] = useState(0);
+  // Set when a Dashboard Photo's odometer picked another Vehicle.
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
+  // The Dashboard Photo's live frames, to read its gauge once the rider names
+  // it; gone after a reopen, when the cached photo is read again instead.
+  const dashboardFramesRef = useRef<{ photoUri: string; frames: readonly ScanFrame[] } | null>(
+    null
+  );
+  const [gaugeSaving, setGaugeSaving] = useState(false);
+
+  // Photos live in the private cache only as long as the Fill-Up Draft
+  // (ADR 0005): photos no draft holds go when the form closes, any way at
+  // all, swiped down included.
+  const latestRef = useRef({ photos: form.photos, drafted: draft !== null, mounted: true });
+  useEffect(() => {
+    latestRef.current = { ...latestRef.current, photos: form.photos, drafted: draft !== null };
+  }, [form.photos, draft]);
+  useEffect(
+    () => () => {
+      latestRef.current.mounted = false;
+      if (!latestRef.current.drafted) deleteScanPhotos(scanPort, latestRef.current.photos);
+    },
+    [scanPort]
+  );
+
+  // A draft that expired before this open ends now, photos and all.
+  useEffect(() => {
+    if (draft && !restored) void endFillUpDraft();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Set while this form holds a draft; one that ends elsewhere (expiry, Erase
+  // Data, its Vehicle archived) clears the form with it.
+  const holdsDraftRef = useRef(restored !== null);
+  useEffect(() => {
+    if (draft) {
+      holdsDraftRef.current = true;
+    } else if (holdsDraftRef.current) {
+      holdsDraftRef.current = false;
+      dispatch({ type: "formCleared" });
+    }
+  }, [draft]);
+
+  // Every change to a drafted form is kept, for the Vehicle it is now on: a
+  // Vehicle switch keeps the one draft, tied to the new Vehicle.
+  const draftVehicleId = vehicle?.id ?? null;
+  useEffect(() => {
+    if (!draft || !holdsDraftRef.current || !draftVehicleId) return;
+    void saveFillUpDraft(fillUpDraftAfter(draft, { ...form, vehicleId: draftVehicleId }));
+  }, [form]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Seal or Discard draft: this form ends its own draft, photos and all. */
+  const endDraft = () => {
+    holdsDraftRef.current = false;
+    if (draft) void endFillUpDraft();
+    else deleteScanPhotos(scanPort, form.photos);
+  };
+
+  useEffect(() => {
+    if (scanCount === 0) return;
+    const refs: Record<FillUpField, React.RefObject<TextInputInstance | null>> = {
+      fuel: fuelRef,
+      cost: costRef,
+      odometer: odometerRef,
+    };
+    const field = firstFieldToCheck(form);
+    if (field) refs[field].current?.focus();
+    // Only a new Scan moves focus, not the typing that follows it.
+  }, [scanCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const previousFillUp = useMemo(
     () =>
@@ -203,6 +308,21 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     [editing, fillUps, vehicle, allVehicleAnalytics]
   );
   const quote = localQuotes[fuelVariant];
+  /** What a Scan photo taken at `atMs` is read against, from the camera or the gallery alike. */
+  const scanContextAt = (atMs: number) =>
+    vehicle
+      ? scanContextFor({
+          vehicle,
+          vehicles,
+          fillUps,
+          benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
+          dashboardLayouts,
+          atMs,
+        })
+      : null;
+
+  // The live camera reads what is in front of it now.
+  const cameraContext = camera ? scanContextAt(openedAtMs) : null;
 
   const readout = useMemo(
     () =>
@@ -221,16 +341,125 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const fullFillGuessed = editing !== undefined && fullFillAnswer === null;
   const copy = editing ? EDIT_COPY : LOG_COPY;
   const gaugeMarks = gaugeRowMarks(vehicle?.gauge);
+  // A Dashboard Photo of a Vehicle with no gauge set asks for it in place of the picker.
+  const gaugeQuestionPhoto =
+    !editing && !form.gaugeQuestionSkipped ? form.photos.dashboard : undefined;
   const validation = validateFillUpInputs(inputs, { submitted, ...validationOptions });
 
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
-    setInputs((prev) => ({ ...prev, [field]: text }));
+    dispatch({ type: "inputTyped", field, text });
 
-  const handleSelectVehicle = (vehicleId: string) => {
-    setSelectedVehicleId(vehicleId);
-    setVariantOverride(null);
-    // Marks belong to the last Vehicle's gauge.
-    setGaugeReading(null);
+  const openCamera = async (slot: ScanPhotoKind) => {
+    // The first slot tap is the only place Octane asks for the camera.
+    let status = await scanPort.getPermissionStatus();
+    if (status !== "granted") status = await scanPort.requestPermission();
+    setCameraDenied(status !== "granted");
+    if (status === "granted") setCamera(slot);
+  };
+
+  // The Scan Fill-Up shortcut opens on the camera, as if the rider tapped the
+  // Dashboard slot, or a live Fill-Up Draft's next empty slot.
+  useEffect(() => {
+    const slot = nextEmptySlot(form.photos);
+    if (!scanOnOpen || !scanOffered || !vehicle || !slot) return;
+    // openCamera sets state only once the permission check has resolved.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void openCamera(slot);
+  }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** `takenAtMs` is a gallery photo's taken-at time; a camera photo has none. */
+  const onCaptured = (
+    tapped: ScanPhotoKind,
+    { photoUri, reading, frames }: ScanCapture,
+    takenAtMs: number | null = null
+  ) => {
+    // The camera closes after each photo, so the rider can pocket the phone.
+    setCamera(null);
+    if (!vehicle) return;
+    // A photo taken in the wrong slot is used for the one it shows.
+    const scanRead = scanReadOf(
+      tapped,
+      { photoUri, reading },
+      { vehicleId: vehicle.id, takenAtMs, openedAtMs }
+    );
+    const replaced = form.photos[scanRead.slot];
+    if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
+    if (scanRead.slot === "dashboard") {
+      const matched = scanRead.switchesVehicle
+        ? vehicles.find((v) => v.id === scanRead.vehicleId)
+        : undefined;
+      setSwitchedTo(matched?.name ?? null);
+      dashboardFramesRef.current = { photoUri, frames };
+    }
+    dispatch(scanRead);
+    setScanCount((count) => count + 1);
+    // The first photo read starts the Fill-Up Draft; typing alone never does.
+    if (!draft) {
+      const started = startFillUpDraft(form, scanRead, { nowMs: Date.now(), takenAtMs });
+      if (started) void saveFillUpDraft(started);
+    }
+  };
+
+  /**
+   * The inline gauge answer: saved to the Vehicle, then the gauge is read
+   * from the same Dashboard Photo (its live frames, or the cached photo
+   * again after a reopen).
+   */
+  const answerGauge = async (gauge: Gauge) => {
+    if (!vehicle || gaugeSaving) return;
+    setGaugeSaving(true);
+    try {
+      await setVehicleGauge(vehicle.id, gauge);
+      const photoUri = form.photos.dashboard;
+      if (!photoUri) return;
+      const live = dashboardFramesRef.current;
+      const frames =
+        live?.photoUri === photoUri
+          ? live.frames
+          : await scanPort.readPhoto(photoUri).catch(() => null);
+      if (!frames || !latestRef.current.mounted) return;
+      dispatch({
+        type: "scanRead",
+        slot: "dashboard",
+        photoUri,
+        fields: {},
+        gauge: readGauge(
+          frames.map((frame) => frame.luma),
+          gauge,
+          dashboardLayouts[vehicle.id]?.gauge
+        ),
+      });
+    } catch {
+      // Not saved: the question stays, to answer again.
+    } finally {
+      if (latestRef.current.mounted) setGaugeSaving(false);
+    }
+  };
+
+  /** Backfilling: a slot's photo picked from the gallery and read as a still. */
+  const importPhoto = async (slot: ScanPhotoKind) => {
+    const picked = await scanPort.importPhoto().catch(() => null);
+    if (!picked) return;
+    // Read against the Fill-Ups logged before the photo was taken.
+    const context = scanContextAt(picked.takenAtMs ?? openedAtMs);
+    if (!latestRef.current.mounted || !context) {
+      // The sheet closed while the picker was open: nothing holds the copy.
+      void scanPort.deletePhoto(picked.uri);
+      return;
+    }
+    const reading = readScan(picked.frames, context);
+    onCaptured(slot, { photoUri: picked.uri, reading, frames: picked.frames }, picked.takenAtMs);
+  };
+
+  const closeForm = () => {
+    // A Fill-Up Draft keeps its photos until it ends.
+    if (!draft) deleteScanPhotos(scanPort, form.photos);
+    closeFillUpSheet();
+  };
+
+  const discardDraft = () => {
+    endDraft();
+    dispatch({ type: "formCleared" });
   };
 
   const handleSave = async () => {
@@ -269,6 +498,15 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         fullFill: fullFillShown,
         gaugeReading,
       });
+      // A Dashboard Photo sealed as it was read teaches its Vehicle's layout.
+      const learned = layoutToLearn(form.layoutCandidate, {
+        vehicleId: vehicle.id,
+        odometer: inputs.odometer,
+        gaugeReading,
+      });
+      if (learned) void saveDashboardLayout(vehicle.id, learned);
+      // Sealed: the draft and its photos have done their job.
+      endDraft();
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -351,7 +589,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           title={copy.title}
           closeTestID={copy.closeTestID}
           closeLabel={copy.closeLabel}
-          onClose={closeFillUpSheet}
+          onClose={closeForm}
         />
       </View>
       <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
@@ -366,14 +604,43 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           gap: 18,
         }}
       >
+        {scanOffered ? (
+          <ScanSlots
+            photos={form.photos}
+            values={scanSlotValues(form, vehicle)}
+            cameraDenied={cameraDenied}
+            onOpenCamera={(slot) => void openCamera(slot)}
+            onImport={(slot) => void importPhoto(slot)}
+            onOpenSettings={() => void scanPort.openSettings()}
+          />
+        ) : null}
+        {draft ? (
+          <FillUpDraftBar
+            expiresAtMs={fillUpDraftExpiresAtMs(draft)}
+            onDiscard={discardDraft}
+          />
+        ) : null}
+
         {!editing && vehicles.length > 1 ? (
           <SelectorPills
             accessibilityLabel="Vehicle"
             testIDPrefix="fill-up-vehicle"
             options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
             selectedId={vehicle.id}
-            onSelect={handleSelectVehicle}
+            onSelect={(vehicleId) => {
+              setSwitchedTo(null);
+              dispatch({ type: "vehicleSelected", vehicleId });
+            }}
           />
+        ) : null}
+        {switchedTo ? (
+          <Text
+            testID="fill-up-vehicle-switched"
+            accessibilityLiveRegion="polite"
+            style={[typography.subhead, { color: obsidian.ivoryMuted, paddingHorizontal: 20 }]}
+          >
+            {`Switched to ${switchedTo}: odometer matches`}
+          </Text>
         ) : null}
 
         <SelectorPills
@@ -381,20 +648,21 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           testIDPrefix="fuel-variant-pill"
           options={FUEL_VARIANT_OPTIONS}
           selectedId={fuelVariant}
-          onSelect={setVariantOverride}
+          onSelect={(fuelVariant) => dispatch({ type: "fuelVariantSelected", fuelVariant })}
         />
 
         <View style={{ paddingHorizontal: 20, gap: 12 }}>
           <View style={{ flexDirection: "row", gap: 12 }}>
             <PumpInput
               testID="fill-up-input-fuel"
+              inputRef={fuelRef}
               label="Fuel"
               unit={vehicle.volumeUnit}
               value={inputs.fuel}
               onChangeText={setInput("fuel")}
               placeholder="35.0"
               error={validation.errors.fuel}
-              autoFocus={!editing}
+              scanTag={form.scanTags.fuel}
               onSubmitEditing={() => costRef.current?.focus()}
             />
             <PumpInput
@@ -406,6 +674,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               onChangeText={setInput("cost")}
               placeholder="3500"
               error={validation.errors.cost}
+              scanTag={form.scanTags.cost}
               onSubmitEditing={() => odometerRef.current?.focus()}
             />
           </View>
@@ -420,6 +689,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               previousFillUp ? String(Math.round(previousFillUp.odometer)) : "25800"
             }
             error={validation.errors.odometer}
+            scanTag={form.scanTags.odometer}
             returnKeyType="done"
           />
         </View>
@@ -428,10 +698,23 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           <TankFullToggle
             value={fullFillShown}
             guessed={fullFillGuessed}
-            onChange={setFullFillAnswer}
+            onChange={(fullFill) => dispatch({ type: "fullFillAnswered", fullFill })}
           />
           {gaugeMarks ? (
-            <GaugeRow marks={gaugeMarks} value={gaugeReading} onChange={setGaugeReading} />
+            <GaugeRow
+              marks={gaugeMarks}
+              value={gaugeReading}
+              onChange={(reading) => dispatch({ type: "gaugeReadingSet", gaugeReading: reading })}
+              scanTag={form.scanTags.gauge}
+              photoUri={form.photos.dashboard}
+            />
+          ) : gaugeQuestionPhoto ? (
+            <GaugeQuestion
+              photoUri={gaugeQuestionPhoto}
+              saving={gaugeSaving}
+              onAnswer={(gauge) => void answerGauge(gauge)}
+              onSkip={() => dispatch({ type: "gaugeQuestionSkipped" })}
+            />
           ) : null}
         </View>
 
@@ -444,14 +727,15 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               : {
                   kind: "backfill",
                   daysAgo,
-                  onDaysAgoChange: setDaysAgo,
+                  onDaysAgoChange: (days) => dispatch({ type: "daysAgoSet", daysAgo: days }),
                   referenceMs: openedAtMs,
+                  fromPhoto: form.dateFromPhoto !== null,
                 }
           }
           stationName={stationName}
-          onStationNameChange={setStationName}
+          onStationNameChange={(text) => dispatch({ type: "stationNameTyped", text })}
           notes={notes}
-          onNotesChange={setNotes}
+          onNotesChange={(text) => dispatch({ type: "notesTyped", text })}
         />
       </ScrollView>
 
@@ -483,6 +767,16 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           onPress={() => void handleSave()}
         />
       </View>
+
+      {camera && cameraContext ? (
+        <ScanCamera
+          port={scanPort}
+          guide={SCAN_SLOT_COPY[camera].guide}
+          context={cameraContext}
+          onCaptured={(capture) => onCaptured(camera, capture)}
+          onClose={() => setCamera(null)}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

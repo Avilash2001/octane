@@ -7,6 +7,7 @@ Octane — Fuel & Mileage Tracker ("Octane", "we", "our", or "the app"), publish
 ## 1. Local-First Data (No Account Required)
 - You can use all core features of Octane without creating an account or signing in.
 - Vehicles, Fill-Ups (fuel added, cost, odometer, fuel variant, timestamps, and optional station name and notes), and analytics are stored locally on your device using SQLite (or browser `localStorage` on Web).
+- **Scan photos:** when you Scan a pump display or dashboard to fill in a Fill-Up, the photos are read on your phone and deleted, never uploaded. They are never saved to your gallery, stored with your Fill-Ups, or synced, and Octane collects no photos.
 
 ## 2. Approximate Location (Optional)
 - If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices. You can pick your city by hand instead.

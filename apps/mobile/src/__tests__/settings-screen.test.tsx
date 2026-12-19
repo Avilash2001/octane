@@ -8,11 +8,15 @@ import {
   waitFor,
   within,
 } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
-import { Alert, type AlertButton } from "react-native";
+import { Alert, type AlertButton, Linking } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
+import InsightsScreen from "../app/(tabs)/analytics";
+import AddFillUpScreen from "../app/add-fillup";
 import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
 import SyncProfileScreen from "../app/sync-profile";
@@ -20,13 +24,16 @@ import {
   createFixedLocationPort,
   type LocationPort,
 } from "../services/location-port";
+import { createFakeScanPort, type ScanPort } from "../services/scan-port";
 import {
   buildSampleGarage,
   createMemoryStorageAdapter,
+  FILL_UP_DRAFT_META_KEY,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
+import { pumpFrame } from "./scan-frames";
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -83,26 +90,31 @@ async function renderWithStore(
     locationPort = createFixedLocationPort({
       location: { countryCode: "IN", regionLabel: `${city}, IN` },
     }),
+    scanPort,
   }: {
     signedInAs?: string;
     city?: string;
     storage?: OctaneStorageAdapter;
     supabase?: ReturnType<typeof fakeSignedInSupabase> | null;
     locationPort?: LocationPort;
+    scanPort?: ScanPort;
   } = {}
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
-      <OctaneStoreProvider
-        storage={storage}
-        supabaseClient={supabase as never}
-        supabaseConfigured={Boolean(supabase)}
-        locationPort={locationPort}
-        bundledRateSheet={RATE_SHEET_10_DEC}
-      >
-        {ui}
-      </OctaneStoreProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <OctaneStoreProvider
+          storage={storage}
+          supabaseClient={supabase as never}
+          supabaseConfigured={Boolean(supabase)}
+          locationPort={locationPort}
+          bundledRateSheet={RATE_SHEET_10_DEC}
+          scanPort={scanPort}
+        >
+          {ui}
+        </OctaneStoreProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -144,21 +156,43 @@ describe("Settings", () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
-  describe("from the Garage header", () => {
-    it("opens Settings from a gear in the Garage header", async () => {
-      await renderWithStore(<GarageScreen />);
-      const gear = await screen.findByRole("button", { name: "Open Settings" });
+  describe("from the tab header", () => {
+    const TABS: [string, () => React.ReactElement][] = [
+      ["Overview", () => <OverviewScreen />],
+      ["Insights", () => <InsightsScreen />],
+      ["Garage", () => <GarageScreen />],
+    ];
 
-      await fireEvent.press(gear);
+    it.each(TABS)(
+      "opens Settings from the one gear in the %s header's top row, after the pills",
+      async (_tab, tabScreen) => {
+        await renderWithStore(tabScreen());
+        const gear = await screen.findByRole("button", { name: "Open Settings" });
 
-      expect(router.push).toHaveBeenCalledWith("/settings");
-    });
+        expect(screen.getAllByRole("button", { name: "Open Settings" })).toHaveLength(1);
+        const topRow = within(screen.getByTestId("tab-header-top-row"));
+        const rowButtons = topRow.getAllByRole("button").map((b) => b.props.accessibilityLabel);
+        expect(rowButtons).toEqual([
+          expect.stringMatching(/^Open Benchmark Selector/),
+          expect.stringMatching(/^Open Sync Profile/),
+          "Open Settings",
+        ]);
 
-    it("keeps the title, summary and status pills alongside the gear", async () => {
+        await fireEvent.press(gear);
+
+        expect(router.push).toHaveBeenCalledWith("/settings");
+        expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it("keeps the Garage title, summary and status pills, with no gear by the title", async () => {
       await renderWithStore(<GarageScreen />);
       await screen.findByRole("button", { name: "Open Settings" });
 
       expect(screen.getByRole("header", { name: "Garage" })).toBeTruthy();
+      expect(
+        within(screen.getByTestId("tab-header-title-row")).queryByRole("button")
+      ).toBeNull();
       expect(screen.getByTestId("garage-summary")).toHaveTextContent(
         "Collector Vault • 1 Vehicle • 0 Fill-Ups"
       );
@@ -304,6 +338,82 @@ describe("Settings", () => {
     });
   });
 
+  describe("About", () => {
+    const ABOUT_ROWS = [
+      ["Star Octane on GitHub", "https://github.com/Avilash2001/octane"],
+      ["Follow on GitHub", "https://github.com/Avilash2001"],
+      ["avilash.org", "https://avilash.org"],
+      ["Report a bug or share an idea", "https://github.com/Avilash2001/octane/issues/new/choose"],
+      ["Contribute", "https://github.com/Avilash2001/octane"],
+    ] as const;
+
+    beforeEach(() => {
+      jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    });
+
+    it("sits between App and Danger Zone", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const sections = screen.getAllByRole("header").map((header) => header.props.children);
+      expect(sections.slice(-3)).toEqual(["App", "About", "Danger Zone"]);
+    });
+
+    it("lists its five rows in order", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const rows = screen.getAllByTestId(/^settings-about-/);
+      expect(rows.map((r) => within(r).getAllByText(/./)[0]!.props.children)).toEqual(
+        ABOUT_ROWS.map(([label]) => label)
+      );
+    });
+
+    it.each(ABOUT_ROWS)("opens %s in the browser", async (label, url) => {
+      await renderWithStore(<SettingsScreen />);
+
+      await fireEvent.press(
+        screen.getByRole("button", { name: new RegExp(`^${label.replace(".", "\\.")}\\.`) })
+      );
+
+      expect(Linking.openURL).toHaveBeenCalledTimes(1);
+      expect(Linking.openURL).toHaveBeenCalledWith(url);
+    });
+
+    it("shows the link to copy when the browser won't open", async () => {
+      jest.mocked(Linking.openURL).mockRejectedValue(new Error("No app handles this URL"));
+      await renderWithStore(<SettingsScreen />);
+      expect(screen.queryByTestId("settings-about-fallback")).toBeNull();
+
+      await fireEvent.press(
+        screen.getByRole("button", { name: /^Report a bug or share an idea\./ })
+      );
+
+      const fallback = await screen.findByTestId("settings-about-fallback");
+      expect(fallback).toHaveTextContent(/Couldn't open your browser/);
+      const link = within(fallback).getByText(
+        "https://github.com/Avilash2001/octane/issues/new/choose"
+      );
+      expect(link.props.selectable).toBe(true);
+    });
+
+    it("offers no tip, donation or payment link", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const moneyWords = /coffee|\btips?\b|donat|sponsor|patreon|ko-?fi|paypal|\bpay\b/i;
+      expect(screen.queryAllByText(moneyWords)).toEqual([]);
+      expect(screen.queryAllByRole("button", { name: moneyWords })).toEqual([]);
+    });
+
+    it("invites contributions", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      expect(
+        row("settings-about-contribute").getByText(
+          "Octane is open source. Pull requests are welcome."
+        )
+      ).toBeTruthy();
+    });
+  });
+
   describe("Erase Data", () => {
     const SECOND_VEHICLE: Vehicle = {
       ...VEHICLE,
@@ -432,6 +542,80 @@ describe("Settings", () => {
       });
       expect(await storage.loadAllVehicles()).toEqual([]);
       expect(await storage.loadAllFillUps()).toEqual([]);
+    });
+
+    describe("Scan's device-only state", () => {
+      const LAYOUT_KEYS = ["scan:dashboard_layout:veh-1", "scan:dashboard_layout:veh-2"];
+
+      function garageWithLayouts() {
+        const storage = garageWithData();
+        for (const key of LAYOUT_KEYS) void storage.setMetaValue(key, '{"odometer":[0,0,1,1]}');
+        return storage;
+      }
+
+      /** Takes a Pump Photo on Log Fill-Up, which starts a Fill-Up Draft. */
+      async function startDraft() {
+        await fireEvent.press(await screen.findByTestId("scan-slot-pump"));
+        await fireEvent.press(await screen.findByTestId("scan-shutter"));
+        await screen.findByTestId("scan-slot-pump-thumbnail");
+        expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
+      }
+
+      it("is erased by Erase Data: the Fill-Up Draft, its photos and every Dashboard Layout", async () => {
+        const storage = garageWithLayouts();
+        const port = createFakeScanPort({
+          frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+        });
+        await renderWithStore(
+          <>
+            <AddFillUpScreen />
+            <SettingsScreen />
+          </>,
+          { storage, scanPort: port }
+        );
+        await startDraft();
+        expect(port.livePhotos()).toHaveLength(1);
+
+        await pressEraseData();
+        await pressAlertButton("Erase");
+
+        await waitFor(() => {
+          expect(router.dismissTo).toHaveBeenCalledWith("/(tabs)");
+        });
+        expect(screen.queryByRole("button", { name: "Discard Fill-Up Draft" })).toBeNull();
+        expect(port.livePhotos()).toEqual([]);
+        expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeFalsy();
+        for (const key of LAYOUT_KEYS) {
+          expect(await storage.getMetaValue(key)).toBeNull();
+        }
+      });
+
+      it("is kept when signing out", async () => {
+        const storage = garageWithLayouts();
+        const port = createFakeScanPort({
+          frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+        });
+        await renderWithStore(
+          <>
+            <AddFillUpScreen />
+            <SyncProfileScreen />
+          </>,
+          { storage, scanPort: port, signedInAs: "driver@octane.app" }
+        );
+        await startDraft();
+
+        await fireEvent.press(
+          await screen.findByRole("button", { name: "Sign Out (Keep Local Data)" })
+        );
+        await screen.findByRole("button", { name: "Sign In & Enable Sync" });
+
+        expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
+        expect(port.livePhotos()).toHaveLength(1);
+        expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeTruthy();
+        for (const key of LAYOUT_KEYS) {
+          expect(await storage.getMetaValue(key)).toBe('{"odometer":[0,0,1,1]}');
+        }
+      });
     });
 
     describe("signed in", () => {

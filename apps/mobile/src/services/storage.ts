@@ -10,7 +10,11 @@ import {
 } from "@octane/core";
 import * as SQLite from "expo-sqlite";
 
-import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
+import {
+  ACTIVE_VEHICLE_META_KEY,
+  SCAN_META_PREFIX,
+  type RecordIds,
+} from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
@@ -363,6 +367,10 @@ export async function eraseAll(): Promise<void> {
     await db.runAsync("DELETE FROM vehicles");
     await db.runAsync("DELETE FROM sync_meta WHERE key = ?", [
       ACTIVE_VEHICLE_META_KEY,
+    ]);
+    await db.runAsync("DELETE FROM sync_meta WHERE substr(key, 1, ?) = ?", [
+      SCAN_META_PREFIX.length,
+      SCAN_META_PREFIX,
     ]);
   });
 }

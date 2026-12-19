@@ -27,8 +27,9 @@ export interface OctaneStorageAdapter {
   setMetaValue: (key: string, value: string) => Promise<void>;
   /**
    * Erase Data on this phone: hard-deletes every Vehicle and Fill-Up row
-   * (archived and deleted ones too) and the active-vehicle choice. Every other
-   * setting stays, such as the Benchmark City and the last-synced time.
+   * (archived and deleted ones too), the active-vehicle choice and Scan's
+   * device-only state (every `SCAN_META_PREFIX` key). Every other setting
+   * stays, such as the Benchmark City and the last-synced time.
    */
   eraseAll: () => Promise<void>;
   /**
@@ -41,6 +42,21 @@ export interface OctaneStorageAdapter {
 
 /** Meta key for the Vehicle the user last focused. */
 export const ACTIVE_VEHICLE_META_KEY = "active_vehicle_id";
+
+/**
+ * Scan's device-only state lives in meta keys with this prefix: the Fill-Up
+ * Draft and every Dashboard Layout (e.g. `scan:dashboard_layout:<vehicleId>`).
+ * Meta never syncs, and Erase Data clears every key here; signing out doesn't.
+ */
+export const SCAN_META_PREFIX = "scan:";
+
+/** Meta key for this phone's one Fill-Up Draft (JSON); empty means none. */
+export const FILL_UP_DRAFT_META_KEY = `${SCAN_META_PREFIX}fill_up_draft`;
+
+/** Meta key for one Vehicle's Dashboard Layout (JSON); empty means none. */
+export function dashboardLayoutMetaKey(vehicleId: string): string {
+  return `${SCAN_META_PREFIX}dashboard_layout:${vehicleId}`;
+}
 
 /**
  * The record to store over `stored`: one with no Local Change Marker (pulled
@@ -112,6 +128,9 @@ export function createMemoryStorageAdapter(seed?: {
       vehiclesMap.clear();
       fillUpsMap.clear();
       metaMap.delete(ACTIVE_VEHICLE_META_KEY);
+      for (const key of [...metaMap.keys()]) {
+        if (key.startsWith(SCAN_META_PREFIX)) metaMap.delete(key);
+      }
     },
     async eraseRecords({ vehicleIds, fillUpIds }) {
       for (const id of fillUpIds) fillUpsMap.delete(id);

@@ -6,6 +6,7 @@ import React from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import EditFillUpScreen from "../app/edit-fillup";
 import { createFixedLocationPort } from "../services/location-port";
+import { createFakeScanPort } from "../services/scan-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 
@@ -82,6 +83,7 @@ async function renderEditFillUp(fillUpId: string) {
         locationPort={createFixedLocationPort({
           location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
+        scanPort={createFakeScanPort()}
       >
         <EditFillUpScreen />
       </OctaneStoreProvider>
@@ -122,6 +124,13 @@ describe("Edit Fill-Up", () => {
     expect(state("fill-up-tank-full")).toMatchObject({ checked: true });
     expect(state("fill-up-gauge-mark-1")).toMatchObject({ selected: true });
     expect(screen.queryByTestId("peak-end-verdict")).toBeNull();
+  });
+
+  it("offers no Scan photo slots: Scan is for logging", async () => {
+    await renderEditFillUp("fill-2");
+    await screen.findByText("Edit Fill-Up");
+    expect(screen.queryByTestId("scan-slot-pump")).toBeNull();
+    expect(screen.queryByTestId("scan-slot-dashboard")).toBeNull();
   });
 
   it("saves the changed values in place and closes", async () => {

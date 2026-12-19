@@ -227,6 +227,32 @@ describe("Garage — Collector Vault", () => {
     expect(stored.find((v) => v.id === "veh-2")?.deletedAt).toBeTruthy();
   });
 
+  it("removes an archived Vehicle's Dashboard Layout, and keeps the others'", async () => {
+    const layout = JSON.stringify({ odometer: { x: 0.13, y: 0.24, width: 0.15, height: 0.06 } });
+    const storage = createMemoryStorageAdapter({
+      vehicles: VEHICLES,
+      meta: {
+        "scan:dashboard_layout:veh-1": layout,
+        "scan:dashboard_layout:veh-2": layout,
+      },
+    });
+    await renderGarage(undefined, storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("vault-pass-veh-2")).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Archive Himalayan 450" }));
+    await pressAlertButton("Archive");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("vault-pass-veh-2")).toBeNull();
+    });
+    await waitFor(async () => {
+      expect(await storage.getMetaValue("scan:dashboard_layout:veh-2")).toBeFalsy();
+    });
+    expect(await storage.getMetaValue("scan:dashboard_layout:veh-1")).toBe(layout);
+  });
+
   it("keeps the Vehicle when the archive is cancelled", async () => {
     await renderPopulated();
     await fireEvent.press(screen.getByRole("button", { name: "Archive Daily Creta" }));
@@ -325,12 +351,23 @@ describe("Garage — Tank Capacity nudge", () => {
   it("asks a Vehicle saved before Octane asked for its capacity and gauge", async () => {
     await renderPopulated(UNCAPPED);
     expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
+    expect(nudge().getByText(/Tank Capacity and fuel gauge/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("capacity-nudge-add"));
     expect(router.push).toHaveBeenCalledWith({
       pathname: "/edit-vehicle",
       params: { vehicleId: "veh-1" },
     });
+  });
+
+  it("asks only for the Tank Capacity once the Vehicle has a gauge", async () => {
+    // Named on a Dashboard Photo, which answers only the nudge's gauge question.
+    await renderPopulated(
+      UNCAPPED.map((v) => (v.id === "veh-1" ? { ...v, gauge: { type: "needle" } } : v))
+    );
+    expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
+    expect(nudge().getByText(/Tank Capacity/)).toBeTruthy();
+    expect(nudge().queryByText(/gauge/i)).toBeNull();
   });
 
   it("never returns for a Vehicle once dismissed", async () => {

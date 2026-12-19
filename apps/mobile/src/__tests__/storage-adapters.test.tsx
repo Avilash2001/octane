@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { FillUp, Vehicle } from "@octane/core";
 import {
   createMemoryStorageAdapter,
+  FILL_UP_DRAFT_META_KEY,
+  SCAN_META_PREFIX,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
 
@@ -143,6 +145,19 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
       expect(await storage.getMetaValue("last_synced_at")).toBe(
         "2026-04-01T00:00:00.000Z"
       );
+    });
+
+    it("clears Scan's device-only state: the Fill-Up Draft and every Dashboard Layout", async () => {
+      await storage.setMetaValue(FILL_UP_DRAFT_META_KEY, '{"startedAt":1}');
+      await storage.setMetaValue(`${SCAN_META_PREFIX}dashboard_layout:veh-1`, "{}");
+      await storage.setMetaValue(`${SCAN_META_PREFIX}dashboard_layout:veh-2`, "{}");
+
+      await storage.eraseAll();
+
+      expect(await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)).toBeNull();
+      expect(await storage.getMetaValue(`${SCAN_META_PREFIX}dashboard_layout:veh-1`)).toBeNull();
+      expect(await storage.getMetaValue(`${SCAN_META_PREFIX}dashboard_layout:veh-2`)).toBeNull();
+      expect(await storage.getMetaValue("benchmark_city")).toBe("Pune");
     });
 
     it("leaves storage ready for new Vehicles and Fill-Ups", async () => {

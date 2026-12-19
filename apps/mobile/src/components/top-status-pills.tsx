@@ -14,7 +14,8 @@ export interface TopStatusPillsProps {
 
 /**
  * Compact header status pills: the location pill opens the Benchmark Selector
- * sheet (city override + GPS refresh), then the Sync Profile pill as the rightmost (top-right) element that opens the sheet.
+ * sheet (city override + GPS refresh), then the Sync Profile pill that opens
+ * its sheet (the tab header's Settings gear follows it).
  * Each pill satisfies >= 44x44pt effective touch area via hitSlop.
  */
 export function TopStatusPills({
@@ -28,7 +29,7 @@ export function TopStatusPills({
   const cityLabel = locationLabel.split(",")[0]?.trim() || locationLabel;
 
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, minWidth: 0 }}>
       <Pressable
         testID="location-benchmark-pill"
         accessibilityRole="button"
@@ -41,6 +42,8 @@ export function TopStatusPills({
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={({ pressed }) => ({
+          // On a narrow phone this pill gives up width first: the city truncates.
+          flexShrink: 1,
           minHeight: 34,
           minWidth: 44,
           paddingHorizontal: 11,
@@ -61,6 +64,7 @@ export function TopStatusPills({
             fontFamily: fonts.mono,
             fontSize: 11,
             color: obsidian.ivoryMuted,
+            flexShrink: 1,
             maxWidth: 96,
           }}
         >
@@ -87,6 +91,7 @@ export function TopStatusPills({
         }}
         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         style={({ pressed }) => ({
+          flexShrink: 0,
           minHeight: 34,
           minWidth: 44,
           paddingHorizontal: 12,
