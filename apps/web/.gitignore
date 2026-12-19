@@ -1,0 +1,3 @@
+.astro/
+# The tests' own builds of the site (test/built-site.ts)
+.built-site/

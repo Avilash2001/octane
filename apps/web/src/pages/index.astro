@@ -1,0 +1,65 @@
+---
+// The landing page (spec #63): one long page that tells Octane's story in the
+// spec's order. Each chapter lives in its own folder under src/chapters. To add
+// one, replace its placeholder comment below (one import, one line).
+import BaseLayout from "../layouts/BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import Story from "../components/Story.astro";
+import { headline, site } from "../content/site.ts";
+
+import HeroChapter from "../chapters/hero/HeroChapter.astro";
+
+// The letter (#67)
+
+// The four pillars (#68)
+
+// Sharper with every fill, and the Peak-End verdict (#69)
+
+// Your turn at the pump (#70)
+
+// Today's prices (#71)
+
+// N things Octane does (#73, #74)
+
+// New in 0.4.0: Scan, Building now and Later (#72)
+
+// Shipped (#75)
+
+// Build it with me, and the closing call to action (#76)
+---
+
+<BaseLayout title={`${site.name}: ${site.secondaryLine} \u00b7 ${headline}`} description={site.subline} path="/">
+  {/* The intro (#66) */}
+
+  {/* The ambient layer: gauge dial and film grain (#77) */}
+
+  <SiteHeader home="#top" />
+  <main id="main">
+    {/* The pinned story: one phone on stage, each chapter names the screen it shows. */}
+    <Story>
+      {/* The phone stage (#66), in the "stage" slot */}
+
+      <HeroChapter />
+
+      {/* The letter (#67) */}
+
+      {/* The four pillars (#68) */}
+
+      {/* Sharper with every fill, and the Peak-End verdict (#69) */}
+    </Story>
+
+    {/* Your turn at the pump (#70) */}
+
+    {/* Today's prices (#71) */}
+
+    {/* N things Octane does (#73, #74) */}
+
+    {/* New in 0.4.0: Scan, Building now and Later (#72) */}
+
+    {/* Shipped (#75) */}
+
+    {/* Build it with me, and the closing call to action (#76) */}
+  </main>
+  <SiteFooter />
+</BaseLayout>

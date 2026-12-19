@@ -1,0 +1,46 @@
+---
+// One chapter of the pinned story. It names the phone screen to show while it
+// is in view (data-screen), and holds its text in a panel: on desktop a
+// full-height chapter with its text centred in the text column, on phones a
+// block that takes only the room its text needs (stories 76c–76d).
+//
+// A chapter tunes its spacing by setting custom properties on its own class,
+// never by overriding these rules (equal specificity would leave the winner
+// to stylesheet order):
+//   --chapter-min-height  desktop height (default 100vh)
+//   --chapter-pad-top, --chapter-pad-bottom  phone spacing (default 30px)
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"section"> {
+  /** The phone screen this chapter shows, e.g. "overview". */
+  screen: string;
+}
+
+const { screen, class: className, ...attributes } = Astro.props;
+---
+
+<section class:list={["chapter", className]} data-screen={screen} {...attributes}>
+  <div class="chapter__panel">
+    <slot />
+  </div>
+</section>
+
+<style>
+  .chapter {
+    position: relative;
+    padding: var(--chapter-pad-top, 30px) var(--gut) var(--chapter-pad-bottom, 30px);
+  }
+
+  @media (min-width: 900px) {
+    .chapter {
+      min-height: var(--chapter-min-height, 100vh);
+      display: flex;
+      align-items: center;
+      padding: 0;
+    }
+    .chapter__panel {
+      width: 100%;
+      max-width: 640px;
+    }
+  }
+</style>

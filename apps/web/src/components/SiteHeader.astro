@@ -1,0 +1,33 @@
+---
+// The fixed bar at the top of every page: the wordmark, home or back to top.
+// It fades into the canvas so the story scrolls under it.
+import Wordmark from "./Wordmark.astro";
+
+interface Props {
+  /** Where the wordmark leads: "#top" on the landing page, "/" elsewhere. */
+  home?: string;
+}
+
+const { home = "/" } = Astro.props;
+---
+
+<header class="site-header">
+  <a class="site-header__home" href={home}><Wordmark /></a>
+  <slot />
+</header>
+
+<style>
+  .site-header {
+    position: fixed;
+    inset: 0 0 auto 0;
+    z-index: 30;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px var(--gut) 30px;
+    background: linear-gradient(var(--canvas) 55%, rgba(7, 7, 9, 0.7) 75%, transparent);
+  }
+  .site-header__home {
+    text-decoration: none;
+  }
+</style>

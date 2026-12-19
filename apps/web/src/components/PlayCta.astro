@@ -1,0 +1,140 @@
+---
+// The call to action, decided by the launch setting (spec #63, stories 55–57):
+// - before production: a "Coming to Google Play" badge that is not a link (so
+//   nobody lands on "item not found"), with a smaller "Join the closed test"
+// - in production: "Get it on Google Play", with "Rate it on Google Play"
+import { launchStage, type LaunchStage } from "../site/launch.ts";
+import { links } from "../site/links.ts";
+
+interface Props {
+  class?: string;
+}
+
+interface CallToAction {
+  /** The badge's small line; the big line is always "Google Play". */
+  badge: string;
+  /** Where the badge leads; without one it is a plain badge, not a link. */
+  badgeHref?: string;
+  /** The smaller link beside it. */
+  link: { label: string; href: string };
+}
+
+const CALLS_TO_ACTION: Record<LaunchStage, CallToAction> = {
+  "before-production": {
+    badge: "Coming to",
+    link: { label: "Join the closed test", href: links.closedTest },
+  },
+  "in-production": {
+    badge: "Get it on",
+    badgeHref: links.playStore,
+    link: { label: "Rate it on Google Play", href: links.playStore },
+  },
+};
+
+const { class: className } = Astro.props;
+const cta = CALLS_TO_ACTION[launchStage()];
+// Champagne marks the one primary action (DESIGN.md, "The One Gold Thread
+// Rule"): the closed-test link before production, the store badge after.
+const BadgeTag = cta.badgeHref ? "a" : "p";
+---
+
+<div class:list={["play-cta", { "play-cta--live": cta.badgeHref }, className]}>
+  <BadgeTag class="play-badge" href={cta.badgeHref}>
+    <svg class="play-badge__logo" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
+      <path d="M1.2 1.1 12.3 12 1.2 22.9c-.3-.3-.5-.8-.5-1.4V2.5c0-.6.2-1.1.5-1.4Z" fill="#DFC07C"></path>
+      <path d="m15.9 8.4-3.6 3.6 3.6 3.6 4.1-2.3c1.2-.7 1.2-1.9 0-2.6l-4.1-2.3Z" fill="#F3D999"></path>
+      <path d="M15.9 15.6 12.3 12 1.2 22.9c.4.4 1.1.5 1.8.1l12.9-7.4Z" fill="#7E6431"></path>
+      <path d="M15.9 8.4 3 1c-.7-.4-1.4-.3-1.8.1L12.3 12l3.6-3.6Z" fill="#A39E93"></path>
+    </svg>
+    <span class="play-badge__text">
+      <span class="play-badge__small">{cta.badge}</span>{" "}
+      <span class="play-badge__big">Google Play</span>
+    </span>
+  </BadgeTag>
+  <a class="play-cta__link" href={cta.link.href}>
+    <span>{cta.link.label}</span>
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+      <path d="M3 11 11 3M5 3h6v6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+    </svg>
+  </a>
+</div>
+
+<style>
+  .play-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 22px;
+  }
+  @media (max-width: 899px) {
+    .play-cta {
+      gap: 12px 18px;
+    }
+  }
+
+  .play-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 20px 0 16px;
+    border-radius: var(--r-button);
+    border: 1px solid var(--hair-bright);
+    background: var(--surface);
+    color: var(--ivory);
+    text-decoration: none;
+  }
+  .play-badge__logo {
+    flex: none;
+  }
+  .play-badge__text {
+    display: grid;
+    gap: 2px;
+  }
+  .play-badge__small {
+    font: 700 9px/1 var(--f-mono);
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .play-badge__big {
+    font: 700 17px/1 var(--f-sans);
+    letter-spacing: -0.2px;
+  }
+
+  .play-cta__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font: 600 14px/1.2 var(--f-sans);
+    color: var(--champ);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(223, 192, 124, 0.35);
+    transition: border-color var(--t-base) var(--ease-out);
+  }
+  .play-cta__link:hover {
+    border-bottom-color: var(--champ);
+  }
+
+  /* In production the store badge is the primary action: it takes the
+     champagne edge, and the rating link steps back to ivory. */
+  .play-cta--live .play-badge {
+    border-color: rgba(223, 192, 124, 0.55);
+    transition: border-color var(--t-base) var(--ease-out);
+  }
+  .play-cta--live .play-badge:hover {
+    border-color: var(--champ);
+  }
+  .play-cta--live .play-cta__link {
+    color: var(--ivory);
+    border-bottom-color: var(--hair-bright);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .play-cta--live .play-badge,
+    .play-cta__link {
+      transition: none;
+    }
+  }
+</style>

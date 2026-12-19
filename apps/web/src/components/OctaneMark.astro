@@ -1,0 +1,36 @@
+---
+// The Octane mark: a gilded octagon, the gauge sweep and the fuel drop, as the
+// app draws it (apps/mobile/src/components/octane-logo.tsx). Decorative: the
+// name always sits beside it in text.
+import { uniqueId } from "../site/ids.ts";
+
+interface Props {
+  size?: number;
+  class?: string;
+}
+
+const { size = 34, class: className } = Astro.props;
+const gild = uniqueId("octane-gild");
+const drop = uniqueId("octane-drop");
+---
+
+<svg class:list={["octane-mark", className]} width={size} height={size} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id={gild} x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3D999"></stop>
+      <stop offset="0.55" stop-color="#DFC07C"></stop>
+      <stop offset="1" stop-color="#7E6431"></stop>
+    </linearGradient>
+    <linearGradient id={drop} x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F3D999"></stop>
+      <stop offset="1" stop-color="#DFC07C"></stop>
+    </linearGradient>
+  </defs>
+  <polygon class="octane-mark__octagon" points="21,4 43,4 60,21 60,43 43,60 21,60 4,43 4,21" fill="#121216" stroke={`url(#${gild})`} stroke-width="2.5" pathLength="1"></polygon>
+  <path class="octane-mark__sweep" d="M 16 42 A 19 19 0 1 1 46 18" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="2.5" stroke-linecap="round" pathLength="1"></path>
+  <path class="octane-mark__arc" d="M 48 21 A 19 19 0 0 1 48 43" fill="none" stroke="#DFC07C" stroke-width="3" stroke-linecap="round" pathLength="1"></path>
+  <path class="octane-mark__drop" d="M 32 18 C 32 18 42 29 42 36 A 10 10 0 1 1 22 36 C 22 29 32 18 32 18 Z" fill={`url(#${drop})`}></path>
+  <path class="octane-mark__needle" d="M 27 41 L 46 21" stroke="#121216" stroke-width="4" stroke-linecap="round"></path>
+  <path class="octane-mark__needle" d="M 28 40 L 46 21" stroke="#F5F1E8" stroke-width="1.8" stroke-linecap="round"></path>
+  <circle cx="32" cy="36" r="2.2" fill="#121216"></circle>
+</svg>

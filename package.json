@@ -11,6 +11,8 @@
     "mobile:aab": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest build -p android --profile production",
     "mobile:submit:internal": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest submit -p android --profile internal",
     "mobile:submit:prod": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest submit -p android --profile production",
+    "web": "pnpm --filter @octane/web dev",
+    "web:build": "pnpm --filter @octane/web build",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint"

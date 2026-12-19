@@ -1,0 +1,52 @@
+---
+// The footer on every page (spec #63, stories 60–62): the essentials one tap
+// away, the maker's credit, and the plain statement that the site sets no
+// cookies (there is nothing to consent to, so there is no banner).
+import Wordmark from "./Wordmark.astro";
+import { links } from "../site/links.ts";
+---
+
+<footer class="site-footer">
+  <Wordmark />
+  <nav class="site-footer__nav" aria-label="Footer">
+    <a href={links.privacy}>Privacy policy</a>
+    <a href={links.deleteAccount}>Account Deletion</a>
+    <a href={links.repo}>GitHub</a>
+    <a href={links.coffee}>Buy me a coffee</a>
+  </nav>
+  <p class="site-footer__fine t-caption">
+    <span>Designed and built by <a href={links.ownerSite}>Avilash Ghosh</a></span>
+    <span>This site sets no cookies.</span>
+  </p>
+</footer>
+
+<style>
+  .site-footer {
+    display: grid;
+    gap: 22px;
+    padding: 48px var(--gut) 96px;
+    border-top: 1px solid var(--hair);
+  }
+  .site-footer__nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 26px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .site-footer__nav a {
+    padding: 8px 0;
+    text-decoration: none;
+  }
+  .site-footer__nav a:hover {
+    color: var(--ivory);
+  }
+  /* Muted rather than subtle ivory: 11px text needs the stronger contrast. */
+  .site-footer__fine {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 26px;
+    justify-content: space-between;
+    color: var(--muted);
+  }
+</style>
