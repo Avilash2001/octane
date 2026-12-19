@@ -28,6 +28,7 @@ const VEHICLES: Vehicle[] = [
     volumeUnit: "L",
     currency: "INR",
     defaultFuelVariant: "petrol_normal",
+    tankCapacity: 50,
     accentColor: "#DFC07C",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -146,7 +147,7 @@ describe("Garage — Collector Vault", () => {
     expect(pass("veh-1").getByTestId("vehicle-pass-veh-1-finish")).toHaveTextContent(
       "Obsidian Brass"
     );
-    expect(pass("veh-1").getByText("13.0")).toBeTruthy();
+    expect(pass("veh-1").getByText("10–21")).toBeTruthy();
     expect(pass("veh-1").getByText("km/L")).toBeTruthy();
     expect(pass("veh-1").getByTestId("vehicle-pass-veh-1-odometer")).toHaveTextContent(
       "18,520 km"

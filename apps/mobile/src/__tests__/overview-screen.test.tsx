@@ -29,6 +29,7 @@ const VEHICLES: Vehicle[] = [
     volumeUnit: "L",
     currency: "INR",
     defaultFuelVariant: "petrol_normal",
+    tankCapacity: 50,
     accentColor: "#F59E0B",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
@@ -195,14 +196,20 @@ describe("Overview — Vault Deck", () => {
   });
 
   describe("Vehicle Pass carousel", () => {
-    it("shows each Vehicle Pass with Fuel Variant, economy and latest odometer", async () => {
+    it("shows each Vehicle Pass with Fuel Variant, Economy Range and latest odometer", async () => {
       await renderPopulated();
 
       const creta = within(screen.getByTestId("vehicle-pass-veh-1"));
       expect(creta.getByText("Daily Creta")).toBeTruthy();
       expect(creta.getByText("Petrol")).toBeTruthy();
-      expect(creta.getByText("13.0")).toBeTruthy();
+      // Two ₹ top-ups into a 50 L tank, 520 km apart: 25–50 L burned.
+      expect(creta.getByText("10–21")).toBeTruthy();
       expect(creta.getByText("km/L")).toBeTruthy();
+      expect(creta.getByText("learning · 2 fills")).toBeTruthy();
+
+      // No Tank Capacity and a single Fill-Up: nothing honest to show yet.
+      const himalayan = within(screen.getByTestId("vehicle-pass-veh-2"));
+      expect(himalayan.getByText("—")).toBeTruthy();
       expect(creta.getByText("18,520 km")).toBeTruthy();
       expect(creta.getByText(/ ago$/)).toBeTruthy();
     });

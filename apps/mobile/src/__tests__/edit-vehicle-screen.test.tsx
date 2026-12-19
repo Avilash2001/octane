@@ -168,14 +168,17 @@ describe("Edit Vehicle", () => {
   it("previews the pass with the Vehicle's own stats", async () => {
     await renderLoaded();
     const preview = within(screen.getByTestId("add-vehicle-preview"));
-    expect(preview.getByText("13.0")).toBeTruthy();
+    // The draft carries no Tank Capacity yet, and two ₹ top-ups alone give
+    // no honest Economy Range.
+    expect(preview.getByText("—")).toBeTruthy();
+    expect(preview.getByText("km/L")).toBeTruthy();
     expect(preview.getByText("2 Fill-Ups")).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("unit-preset-imperial"));
 
     // The same drive in miles and gallons.
-    expect(preview.getByText("30.6")).toBeTruthy();
     expect(preview.getByText("MPG")).toBeTruthy();
+    expect(preview.getByText("2 Fill-Ups")).toBeTruthy();
   });
 
   it("saves every edited detail, marked as changed on this phone", async () => {
