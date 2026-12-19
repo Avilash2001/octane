@@ -73,6 +73,8 @@ export interface FillUpLedgerRowModel {
   intervalEconomyLabel: string | null;
   /** Otherwise the distance since the previous Fill-Up, e.g. "+520 km". */
   intervalDistanceLabel: string | null;
+  /** The Interval as a screen reader says it, e.g. "520 km since the last Fill-Up". */
+  intervalAccessibilityLabel: string;
   /** Local calendar day, YYYY-MM-DD. */
   dateLabel: string;
   /** Date stamp parts, e.g. "11" and "Dec". */
@@ -228,7 +230,7 @@ export function buildTelemetryStrip(
 function costPerDistanceLabel(vehicle: Vehicle, analytics: VehicleAnalytics): string {
   const { stage } = analytics.fuelEstimate;
   const middle = analytics.averageCostPerDistance;
-  const span = analytics.costPerDistanceRange;
+  const span = analytics.costPerDistanceSpan;
   if (stage === "narrow" && middle !== null) {
     return formatCurrency(middle, vehicle.currency, 2);
   }
@@ -255,6 +257,7 @@ export function buildFillUpLedger(
       const variant = getFuelVariantMeta(f.fuelVariant);
       const interval = intervalByFillUpId.get(f.id);
       const economy = interval?.fuelEconomy ?? null;
+      const distance = interval ? formatOdometer(interval.distanceDelta, vehicle) : "";
       const unitPrice = pumpUnitPrice(f.totalCost, f.fuelAmount);
       const stamp = dateStampParts(f.loggedAt);
       return {
@@ -271,9 +274,13 @@ export function buildFillUpLedger(
         intervalEconomyLabel:
           economy !== null ? `${economy.toFixed(1)} ${economyUnit}` : null,
         intervalDistanceLabel:
-          interval && economy === null
-            ? `+${formatOdometer(interval.distanceDelta, vehicle)}`
-            : null,
+          interval && economy === null ? `+${distance}` : null,
+        intervalAccessibilityLabel:
+          economy !== null
+            ? `Interval economy ${economy.toFixed(1)} ${economyUnit}`
+            : interval
+              ? `${distance} since the last Fill-Up`
+              : "first Fill-Up",
         dateLabel: formatLocalDate(f.loggedAt),
         dayOfMonthLabel: stamp.day,
         monthLabel: stamp.month,

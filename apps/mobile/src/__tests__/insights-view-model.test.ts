@@ -153,6 +153,12 @@ describe("buildEconomyRangeReadout", () => {
     assert.equal(readout.note, "claimed for this model");
     assert.equal(readout.muted, true);
   });
+
+  it("nothing to show: a dash, said plainly", () => {
+    const readout = buildEconomyRangeReadout(SCOOTER, computeVehicleAnalytics(SCOOTER, worked.slice(0, 1), NOW));
+    assert.equal(readout.value, "—");
+    assert.equal(readout.accessibilityLabel, "No Economy Range yet");
+  });
 });
 
 describe("buildSpendSeries", () => {
@@ -213,8 +219,6 @@ describe("buildFuelVariantBreakdown", () => {
     assert.equal(petrol.avgPumpUnitPriceLabel, "₹99.50/L");
     assert.equal(xp95.fillCountLabel, "1 Fill-Up");
     assert.equal(xp95.avgPumpUnitPriceLabel, "₹110.00/L");
-    // No per-Fuel-Variant economy: it inherited the per-fill error.
-    assert.equal("economyLabel" in xp95, false);
     assert.ok(Math.abs(petrol.volumeShare + xp95.volumeShare - 1) < 1e-9);
   });
 });

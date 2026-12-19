@@ -24,7 +24,7 @@ import {
   formatElapsed,
 } from "./units.ts";
 
-const NO_ECONOMY = { fuelEconomy: null, lPer100Km: null, kmPerLiter: null, mpg: null };
+const NULL_ECONOMY_METRICS = { fuelEconomy: null, lPer100Km: null, kmPerLiter: null, mpg: null };
 
 /** Live Fill-Ups in tank order: odometer, then time, then id (as the fuel estimate orders them). */
 function sortFillUpsAsc(fillUps: FillUp[]): FillUp[] {
@@ -81,7 +81,7 @@ export function computeIntervals(
           vehicle.distanceUnit,
           vehicle.volumeUnit
         )
-      : NO_ECONOMY;
+      : NULL_ECONOMY_METRICS;
 
     const costPerDistance =
       exact && distanceDelta > 0 ? curr.totalCost / distanceDelta : null;
@@ -140,6 +140,12 @@ function monthLabelFromKey(monthKey: string): string {
   return `${monthNames[idx] ?? month} '${(year ?? "").slice(2)}`;
 }
 
+/** Spend over litres (or gallons) across these Fill-Ups; null with no fuel. */
+function averagePrice(fills: readonly FillUp[]): number | null {
+  const fuel = fills.reduce((sum, f) => sum + f.fuelAmount, 0);
+  return fuel > 0 ? fills.reduce((sum, f) => sum + f.totalCost, 0) / fuel : null;
+}
+
 function avg(values: number[]): number | null {
   if (values.length === 0) return null;
   return values.reduce((acc, v) => acc + v, 0) / values.length;
@@ -176,18 +182,16 @@ export function computeVehicleAnalytics(
     ? Math.max(0, now.getTime() - Date.parse(latestFillUp.loggedAt))
     : null;
 
-  // Cost per distance: the window's average price over the Economy Range.
+  // Cost per distance: the price of the fuel the Economy Range covers (the
+  // window's Intervals, so not its first fill) over the range itself.
+  const windowPricePerUnit = averagePrice(
+    ordered.slice(ordered.length - fuelEstimate.windowFillCount + 1)
+  );
   const range = fuelEstimate.economyRange;
-  const windowFills = ordered.slice(ordered.length - fuelEstimate.windowFillCount);
-  const windowFuel = windowFills.reduce((sum, f) => sum + f.fuelAmount, 0);
-  const windowPricePerUnit =
-    windowFuel > 0 ? windowFills.reduce((sum, f) => sum + f.totalCost, 0) / windowFuel : null;
-  const pricedRange = range && windowPricePerUnit !== null ? range : null;
-  const averageCostPerDistance = pricedRange
-    ? windowPricePerUnit! / pricedRange.middle
-    : null;
-  const costPerDistanceRange = pricedRange
-    ? { low: windowPricePerUnit! / pricedRange.high, high: windowPricePerUnit! / pricedRange.low }
+  const priced = range && windowPricePerUnit !== null ? { range, price: windowPricePerUnit } : null;
+  const averageCostPerDistance = priced ? priced.price / priced.range.middle : null;
+  const costPerDistanceSpan = priced
+    ? { low: priced.price / priced.range.high, high: priced.price / priced.range.low }
     : null;
 
   const totalSpanDays =
@@ -307,7 +311,7 @@ export function computeVehicleAnalytics(
     averagePricePerUnit,
     latestPricePerUnit,
     averageCostPerDistance,
-    costPerDistanceRange,
+    costPerDistanceSpan,
     averageCostPerDay,
     averageDaysBetweenFills,
     averageSpendPerFill,

@@ -70,12 +70,11 @@ export function CadenceSummary({ cells }: { cells: SummaryCellModel[] }) {
  * "30–50 km/L · learning · 3 fills", or the Model Profile's claim, greyed.
  */
 export function EconomyRangeReadout({ model }: { model: EconomyRangeReadoutModel }) {
-  const hasEconomy = model.value !== "--";
   return (
     <View
       testID="economy-range-readout"
       accessible
-      accessibilityLabel={hasEconomy ? model.accessibilityLabel : "No Economy Range yet"}
+      accessibilityLabel={model.accessibilityLabel}
       style={{ gap: 4 }}
     >
       <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
@@ -90,7 +89,7 @@ export function EconomyRangeReadout({ model }: { model: EconomyRangeReadoutModel
             ...TABULAR,
           }}
         >
-          {hasEconomy ? model.value : "—"}
+          {model.value}
         </Text>
         <Text style={[typography.caption, { color: model.muted ? obsidian.ivorySubtle : obsidian.emerald }]}>
           {model.unit}

@@ -100,11 +100,7 @@ function FillUpLedgerRow({
     `Pump Unit Price ${row.pumpUnitPriceLabel}`,
     `odometer ${row.odometerLabel}`,
     `total ${row.totalCostLabel}`,
-    row.intervalEconomyLabel
-      ? `Interval economy ${row.intervalEconomyLabel}`
-      : row.intervalDistanceLabel
-        ? `${row.intervalDistanceLabel.slice(1)} since the last Fill-Up`
-        : "first Fill-Up",
+    row.intervalAccessibilityLabel,
   ].join(", ");
 
   return (

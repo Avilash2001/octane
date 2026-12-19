@@ -10,6 +10,7 @@ import {
   formatElapsed,
   getFuelVariantMeta,
   matchBenchmarkCity,
+  NO_ECONOMY_LABEL,
   pricesFromRateSheet,
   type FuelVariantId,
   type IntervalMetric,
@@ -65,7 +66,7 @@ export interface SummaryCellModel {
 
 /** The Economy Range headline above the Fuel Economy chart, as the overview words it. */
 export interface EconomyRangeReadoutModel {
-  /** "42" (narrow), "30–50" (wide), "~50" (claimed) or "--". */
+  /** "42" (narrow), "30–50" (wide), "~50" (claimed) or "—" (nothing yet). */
   value: string;
   unit: string;
   /** "± 3" when narrow. */
@@ -156,6 +157,16 @@ export function buildEconomyRangeReadout(
 ): EconomyRangeReadoutModel {
   const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
   const headline = economyHeadline(analytics.fuelEstimate, claimedEconomyFor(vehicle));
+  if (headline.economyValue === NO_ECONOMY_LABEL) {
+    return {
+      value: "—",
+      unit,
+      spread: null,
+      note: null,
+      muted: true,
+      accessibilityLabel: "No Economy Range yet",
+    };
+  }
   const spoken = [
     `Economy Range ${headline.economyValue.replace("–", " to ")} ${unit}`,
     headline.economySpread,

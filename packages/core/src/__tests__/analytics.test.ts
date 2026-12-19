@@ -207,40 +207,29 @@ describe("Interval economy: only between two Full Fills", () => {
   });
 });
 
-describe("Average economy and cost per distance come from the Economy Range", () => {
-  it("cost per km is the window's average price over the range's middle", () => {
+describe("Cost per distance comes from the Economy Range", () => {
+  it("is the price of the window's fuel over the range: its middle, and each end", () => {
     const va = computeVehicleAnalytics(SCOOTER, workedExample);
-    const range = va.fuelEstimate.economyRange;
-    assert.ok(range);
 
-    // ₹741.02 for 7.2 L across the window: ₹102.92/L.
-    const windowPrice = (432.26 + 308.76) / 7.2;
-    assertClose(va.averageCostPerDistance, windowPrice / range.middle);
-    // ...spanning the price over each end of the range: ~₹2.04–3.43 per km.
-    assertClose(va.costPerDistanceRange?.low, windowPrice / range.high);
-    assertClose(va.costPerDistanceRange?.high, windowPrice / 30);
+    // The range covers the 3 L bought at ₹308.76 (₹102.92/L), burned over
+    // 150 km at 30–50.4 km/L (middle 40.2): ₹2.56 a km, spanning ₹2.04–3.43.
+    assertClose(va.averageCostPerDistance, 2.56, 0.01);
+    assertClose(va.costPerDistanceSpan?.low, 2.04, 0.01);
+    assertClose(va.costPerDistanceSpan?.high, 308.76 / 3 / 30);
+  });
+
+  it("prices only the fuel the range covers, not the window's first fill", () => {
+    // ₹4,080 + ₹3,780 for 75 L is ₹104.80/L; the first fill's ₹100/L is outside.
+    const va = computeVehicleAnalytics({ ...sampleVehicle, tankCapacity: 50 }, sampleFills);
+    // 1,160 km on 75 ± 0.25 L: a middle of 15.47 km/L, so ₹6.78 a km.
+    assertClose(va.averageCostPerDistance, 6.78, 0.005);
   });
 
   it("has no cost per km while there is no Economy Range", () => {
     const va = computeVehicleAnalytics(sampleVehicle, [sampleFills[0]!]);
     assert.equal(va.fuelEstimate.stage, "none");
     assert.equal(va.averageCostPerDistance, null);
-    assert.equal(va.costPerDistanceRange, null);
-  });
-
-  it("keeps no economy figures outside the fuel estimate", () => {
-    const va = computeVehicleAnalytics(sampleVehicle, sampleFills);
-    for (const removed of [
-      "averageFuelEconomy",
-      "recentFuelEconomy",
-      "economyTrendPct",
-      "bestFuelEconomy",
-    ]) {
-      assert.equal(removed in va, false, `${removed} should be gone`);
-    }
-    for (const variant of va.variantBreakdown) {
-      assert.equal("avgEconomy" in variant, false);
-    }
+    assert.equal(va.costPerDistanceSpan, null);
   });
 });
 

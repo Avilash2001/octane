@@ -217,10 +217,11 @@ describe("Overview — Vault Deck", () => {
     it("tapping a pass selects that Vehicle with a selection haptic and updates the strip and ledger", async () => {
       await renderPopulated();
       expect(ledgerRowIds()).toEqual(["fill-2", "fill-1"]);
-      // ₹7,600 for 75 L (₹101.33/L) over 520 km on 25–50 L (10.4–20.8 km/L): a span per km.
+      // The range covers the ₹4,000 for 40 L (₹100/L), 520 km on 25–50 L burned
+      // (10.4–20.8 km/L): a span per km.
       expect(
         within(screen.getByTestId("telemetry-costPerDistance")).getByText(
-          "₹4.87–₹9.74"
+          "₹4.81–₹9.62"
         )
       ).toBeTruthy();
 

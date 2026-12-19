@@ -223,12 +223,13 @@ export interface VehicleAnalytics {
   averagePricePerUnit: number | null;
   latestPricePerUnit: number | null;
   /**
-   * Cost per unit of distance: the Economy Range window's average price per
-   * unit over the range's middle. Null while there is no Economy Range.
+   * Cost per unit of distance: the average price per unit of the fuel the
+   * Economy Range covers (its window's Intervals) over the range's middle.
+   * Null while there is no Economy Range.
    */
   averageCostPerDistance: number | null;
   /** The same price over each end of the Economy Range (low comes from its high end). */
-  costPerDistanceRange: { low: number; high: number } | null;
+  costPerDistanceSpan: { low: number; high: number } | null;
   averageCostPerDay: number | null;
   averageDaysBetweenFills: number | null;
   averageSpendPerFill: number | null;
