@@ -34,6 +34,10 @@ export const WIDE_HALF_WIDTH_SHARE = 0.15;
 
 /** How finely the learned δ and τ are searched for. */
 const LEARNING_PRECISION = 0.0005;
+/** Chains tried while breaking one history, before it counts as unexplained. */
+const MAX_BREAK_ATTEMPTS = 64;
+/** Which way a break fails, in the order candidates are tried on a full tie. */
+const DIRECTIONS: readonly ConflictDirection[] = ["burned_more_than_held", "added_more_than_room"];
 
 interface ChainFill {
   fillUp: FillUp;
@@ -191,32 +195,25 @@ function buildLimits(
 }
 
 /**
- * The window's typical burn per distance for these δ and τ, or null when
- * nothing fits; over the chain up to fill `upTo`, with any `extra` limits.
+ * The window's typical burn per distance for these δ and τ over the chain up
+ * to fill `upTo`, or null when nothing fits.
  */
 function typicalBurn(
   chain: TankChain,
   fullFillTolerance: number,
   ridingVariation: number,
-  upTo = chain.fills.length - 1,
-  extra: readonly ParametricLimit[] = []
+  upTo = chain.fills.length - 1
 ) {
   return parameterRange(
     nodeCount(chain),
-    [...buildLimits(chain, fullFillTolerance, ridingVariation, upTo), ...extra],
+    buildLimits(chain, fullFillTolerance, ridingVariation, upTo),
     chain.windowAmount / chain.windowDistance
   );
 }
 
-/** Whether anything fits at the caps of δ and τ. */
-function fitsAtAll(
-  chain: TankChain,
-  upTo = chain.fills.length - 1,
-  extra: readonly ParametricLimit[] = []
-): boolean {
-  return (
-    typicalBurn(chain, FULL_FILL_TOLERANCE_CAP, RIDING_VARIATION_CAP, upTo, extra) !== null
-  );
+/** Whether anything fits at the caps of δ and τ, up to fill `upTo`. */
+function fitsAtAll(chain: TankChain, upTo = chain.fills.length - 1): boolean {
+  return typicalBurn(chain, FULL_FILL_TOLERANCE_CAP, RIDING_VARIATION_CAP, upTo) !== null;
 }
 
 const withBreak = (chain: TankChain, at: number, direction: ConflictDirection): TankChain => ({
@@ -225,9 +222,9 @@ const withBreak = (chain: TankChain, at: number, direction: ConflictDirection): 
 });
 
 /**
- * The last fill up to which the chain fits, searching from `from` (a fill
- * known not to fit, or past the end): −1 when even the first Interval fails.
- * A prefix that fits keeps fitting with fewer fills, so a bisection finds it.
+ * The last fill up to which the chain fits, at most `from`; 0 when even the
+ * first Interval fails. A prefix that fits keeps fitting with fewer fills, so
+ * a bisection finds it.
  */
 function fitsUpTo(chain: TankChain, from = chain.fills.length - 1): number {
   if (fitsAtAll(chain, from)) return from;
@@ -242,42 +239,75 @@ function fitsUpTo(chain: TankChain, from = chain.fills.length - 1): number {
 }
 
 /**
- * Breaks a chain that doesn't fit (ADR 0004), at the first fill where it
- * stops fitting: at the one Interval, on the one side, that lets the chain fit
- * furthest, then with the smallest Riding Variation, then the latest. Carries
- * on until the whole chain fits; null when no single break gets past some fill.
+ * Breaks a chain that doesn't fit (ADR 0004) at the first fill where it stops
+ * fitting, trying first the break that lets the chain fit furthest, then the
+ * one with the smallest Riding Variation, then the latest; and carries on.
+ * A break that leads nowhere is undone for the next one. Returns the chain
+ * unbroken when it fits, null when nothing tried within the budget fits.
  */
 function breakChain(chain: TankChain): TankChain | null {
   const last = chain.fills.length - 1;
-  let tank = chain;
-  for (let fails = fitsUpTo(tank) + 1; fails <= last; fails = fitsUpTo(tank) + 1) {
-    let best: { chain: TankChain; reach: number; ridingVariation: number } | null = null;
-    for (let at = fails; at >= 1; at--) {
+  let attempts = 0;
+  const search = (tank: TankChain): TankChain | null => {
+    const firstFailing = fitsUpTo(tank) + 1;
+    if (firstFailing > last) return tank;
+    const candidates: { chain: TankChain; at: number; reach: number; ridingVariation: number }[] = [];
+    for (let at = firstFailing; at >= 1; at--) {
       if (tank.breaks.some((b) => b.at === at)) continue;
       for (const direction of DIRECTIONS) {
         // Outside the window an Interval has no upper limit to drop.
         if (direction === "added_more_than_room" && at <= tank.windowStart) continue;
         const candidate = withBreak(tank, at, direction);
-        if (!fitsAtAll(candidate, fails)) continue;
+        if (!fitsAtAll(candidate, firstFailing)) continue;
         const reach = fitsUpTo(candidate);
-        if (best && reach < best.reach) continue;
         const ridingVariation = smallestFitting(
           RIDING_VARIATION_FLOOR,
           RIDING_VARIATION_CAP,
           (t) => typicalBurn(candidate, FULL_FILL_TOLERANCE_CAP, t, reach) !== null
         );
-        if (!best || reach > best.reach || ridingVariation < best.ridingVariation) {
-          best = { chain: candidate, reach, ridingVariation };
-        }
+        candidates.push({ chain: candidate, at, reach, ridingVariation });
       }
     }
-    if (!best) return null;
-    tank = best.chain;
-  }
-  return tank;
+    // Stable sort: on a full tie, the order they were found in (latest first).
+    candidates.sort(
+      (a, b) => b.reach - a.reach || a.ridingVariation - b.ridingVariation || b.at - a.at
+    );
+    for (const candidate of candidates) {
+      if (++attempts > MAX_BREAK_ATTEMPTS) return null;
+      const found = search(candidate.chain);
+      if (found) return found;
+    }
+    return null;
+  };
+  return search(chain);
 }
 
-const DIRECTIONS: readonly ConflictDirection[] = ["burned_more_than_held", "added_more_than_room"];
+/**
+ * The Conflicts a broken chain reports, in tank order. A mistyped odometer
+ * makes the Interval before its Fill-Up and the one after fail opposite ways:
+ * that pair is one Conflict on that Fill-Up, with the odometer first.
+ */
+function conflictsOf(
+  tank: TankChain,
+  ordered: readonly FillUp[],
+  chain: readonly ChainFill[],
+  capacityEntered: boolean
+): Conflict[] {
+  const conflicts: Conflict[] = [];
+  for (let b = 0; b < tank.breaks.length; b++) {
+    const { at, direction } = tank.breaks[b]!;
+    const next = tank.breaks[b + 1];
+    let causes = likelyCauses(direction, chain[at - 1]!, chain[at]!, capacityEntered);
+    if (next && next.at === at + 1 && next.direction !== direction) {
+      const odometer: ConflictCause =
+        direction === "burned_more_than_held" ? "odometer_too_high" : "odometer_too_low";
+      causes = [odometer, ...causes.filter((c) => c !== odometer)];
+      b++;
+    }
+    conflicts.push({ fillUpId: ordered[at]!.id, direction, likelyCauses: causes });
+  }
+  return conflicts;
+}
 
 /**
  * What usually causes a Conflict this way round at the Interval from `start`
@@ -402,22 +432,17 @@ export function computeFuelEstimate(
       }
       c.fullFill!.used = true;
     }
-    if (!fixed) for (const c of guessed) c.fullFill!.used = false;
-    tank = currentChain();
-    // Still doesn't fit: break the chain where it fails and report a Conflict.
-    if (!fitsAtAll(tank)) {
-      const broken = breakChain(tank);
-      if (!broken) return noRange();
-      tank = broken;
+    // Otherwise break the chain where it fails, reporting each break as a
+    // Conflict; only when that can't explain it either, lose every guess.
+    let broken = fixed ? currentChain() : breakChain(currentChain());
+    if (!broken) {
+      for (const c of guessed) c.fullFill!.used = false;
+      broken = breakChain(currentChain());
     }
+    if (!broken) return noRange();
+    tank = broken;
   }
-  const conflicts = tank.breaks.map(
-    ({ at, direction }): Conflict => ({
-      fillUpId: ordered[at]!.id,
-      direction,
-      likelyCauses: likelyCauses(direction, chain[at - 1]!, chain[at]!, entered !== null),
-    })
-  );
+  const conflicts = conflictsOf(tank, ordered, chain, entered !== null);
 
   const fullFillTolerance = smallestFitting(
     FULL_FILL_TOLERANCE_FLOOR,
