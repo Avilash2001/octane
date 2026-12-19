@@ -226,6 +226,37 @@ export interface GaugeCurve {
   reserveBelow: LevelSpan;
 }
 
+/** A distance, or an odometer reading, the history allows anywhere from low to high, in the Vehicle's distance unit. */
+export interface DistanceSpan {
+  low: number;
+  high: number;
+}
+
+/**
+ * Fuel Left: the fuel in the tank just after the last Fill-Up (in tank order),
+ * and what follows from it. Always worded from that fill, never as the level
+ * now: Octane only learns the odometer at a Fill-Up.
+ */
+export interface FuelLeft {
+  /** The Fill-Up it is after: the last one in tank order. */
+  afterFillUpId: string;
+  /** The tank level just after that fill, in the Vehicle's volume unit. */
+  volume: LevelSpan;
+  /** How far that lasts to empty: the volume over the Economy Range. */
+  distance: DistanceSpan;
+  /** The odometer reading where the tank should run empty. */
+  emptyAtOdometer: DistanceSpan;
+  /** The odometer reading where Reserve should come on; null without a Gauge Curve. */
+  reserveAtOdometer: DistanceSpan | null;
+  /**
+   * The Vehicle's average distance per day over the Economy Range window;
+   * null when its Fill-Ups span less than a day.
+   */
+  distancePerDay: number | null;
+  /** When the tank should run empty at that pace (ISO timestamps); null without a pace. */
+  emptyBetween: { earliest: string; latest: string } | null;
+}
+
 /**
  * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
  * from the whole history on every call.
@@ -247,6 +278,8 @@ export interface FuelEstimate {
    * Readings that fit the history; null otherwise.
    */
   gaugeCurve: GaugeCurve | null;
+  /** Fuel Left after the last fill; null at stage none or without a Tank Capacity. */
+  fuelLeft: FuelLeft | null;
 }
 
 export interface VehicleAnalytics {

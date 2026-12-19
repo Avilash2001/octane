@@ -6,6 +6,7 @@ import type {
   EconomyStage,
   FillUp,
   FuelEstimate,
+  FuelLeft,
   FullFillUse,
   GaugeCurve,
   GaugeReading,
@@ -266,6 +267,7 @@ export function computeFuelEstimate(
     effectiveTankCapacity,
     fullFills: chain.flatMap((c) => (c.fullFill ? [c.fullFill] : [])),
     gaugeCurve: null,
+    fuelLeft: null,
   });
 
   if (ordered.length < 2) return noRange();
@@ -360,7 +362,115 @@ export function computeFuelEstimate(
   const gaugeCurve = tank.gauge
     ? learnedGaugeCurve(tank, fullFillTolerance, burn, volumeScale)
     : null;
-  return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve };
+  // Fuel Left needs a Tank Capacity: without one, nothing bounds the level from above.
+  const volume = tank.capacity === null ? null : levelAfterLastFill(tank, fullFillTolerance, burn, volumeScale);
+  const fuelLeft = volume && fuelLeftFrom(volume, economyRange, gaugeCurve, ordered.slice(start));
+  return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve, fuelLeft };
+}
+
+/** Golden-section steps when finding the most a bound on the level reaches across the typical burn. */
+const LEVEL_SEARCH_STEPS = 40;
+
+/**
+ * The most a concave function reaches on [lo, hi], by golden-section search.
+ * A shortest-path bound is a minimum of lines in p, so it is concave.
+ */
+function concaveMax(f: (p: number) => number, lo: number, hi: number): number {
+  const ratio = (Math.sqrt(5) - 1) / 2;
+  let a = lo;
+  let b = hi;
+  let c = b - ratio * (b - a);
+  let d = a + ratio * (b - a);
+  let fc = f(c);
+  let fd = f(d);
+  let best = Math.max(f(lo), f(hi), fc, fd);
+  for (let step = 0; step < LEVEL_SEARCH_STEPS; step++) {
+    if (fc < fd) {
+      a = c;
+      c = d;
+      fc = fd;
+      d = a + ratio * (b - a);
+      fd = f(d);
+      best = Math.max(best, fd);
+    } else {
+      b = d;
+      d = c;
+      fd = fc;
+      c = b - ratio * (b - a);
+      fc = f(c);
+      best = Math.max(best, fc);
+    }
+  }
+  return best;
+}
+
+/**
+ * Every tank level just after the last fill that the history allows at any
+ * typical burn in the Economy Range, in the Vehicle's volume unit.
+ */
+function levelAfterLastFill(
+  tank: TankChain,
+  fullFillTolerance: number,
+  burn: { low: number; high: number },
+  volumeScale: number
+): LevelSpan {
+  const C = tank.capacity!;
+  const limits = buildLimits(tank, fullFillTolerance, RIDING_VARIATION_CAP);
+  const nodes = nodeCount(tank);
+  const room = roomAfter(tank.fills.length - 1);
+  // Most room is the lowest level; the most x[0] − room is minus the least room.
+  const mostRoom = concaveMax((p) => limitBounds(nodes, limits, p, 0, "from")[room]!, burn.low, burn.high);
+  const leastRoomNegated = concaveMax((p) => limitBounds(nodes, limits, p, 0, "to")[room]!, burn.low, burn.high);
+  return {
+    low: Math.max(0, C - mostRoom) * volumeScale,
+    high: Math.min(C, C + leastRoomNegated) * volumeScale,
+  };
+}
+
+/** Shortest span of Fill-Ups that gives an average distance per day. */
+const MIN_PACE_DAYS = 1;
+
+/** Distance over days across these Fill-Ups (tank order); null when they span less than a day. */
+function averageDistancePerDay(window: readonly FillUp[]): number | null {
+  const times = window.map((f) => Date.parse(f.loggedAt));
+  const days = (Math.max(...times) - Math.min(...times)) / MS_PER_DAY;
+  const distance = window[window.length - 1]!.odometer - window[0]!.odometer;
+  return days >= MIN_PACE_DAYS && distance > 0 ? distance / days : null;
+}
+
+/**
+ * Fuel Left from the level after the last fill: the distance it lasts over
+ * the Economy Range, the odometer for empty and (with a Gauge Curve) for
+ * Reserve, and when the tank runs dry at the window's average distance per day.
+ */
+function fuelLeftFrom(
+  volume: LevelSpan,
+  economy: EconomyRange,
+  gaugeCurve: GaugeCurve | null,
+  window: readonly FillUp[]
+): FuelLeft {
+  const last = window[window.length - 1]!;
+  const distance = { low: volume.low * economy.low, high: volume.high * economy.high };
+  const reserve = gaugeCurve?.reserveBelow ?? null;
+  const reserveAtOdometer = reserve && {
+    low: last.odometer + Math.max(0, volume.low - reserve.high) * economy.low,
+    high: last.odometer + Math.max(0, volume.high - reserve.low) * economy.high,
+  };
+
+  const distancePerDay = averageDistancePerDay(window);
+  const lastAt = Date.parse(last.loggedAt);
+  const after = (d: number) => new Date(lastAt + (d / distancePerDay!) * MS_PER_DAY).toISOString();
+
+  return {
+    afterFillUpId: last.id,
+    volume,
+    distance,
+    emptyAtOdometer: { low: last.odometer + distance.low, high: last.odometer + distance.high },
+    reserveAtOdometer,
+    distancePerDay,
+    emptyBetween:
+      distancePerDay === null ? null : { earliest: after(distance.low), latest: after(distance.high) },
+  };
 }
 
 /** The Vehicle's gauge with each Fill-Up's reading on it, or null without a gauge or a reading. */

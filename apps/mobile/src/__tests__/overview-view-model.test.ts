@@ -5,12 +5,14 @@ import {
   computeVehicleAnalytics,
   formatCurrency,
   type FuelEstimate,
+  type FuelLeft,
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
 import {
   buildFillUpLedger,
+  buildFuelLeft,
   buildTelemetryStrip,
   buildVehiclePasses,
   claimedEconomyFromModelProfile,
@@ -465,5 +467,134 @@ describe("claimedEconomyFromModelProfile", () => {
   it("feeds the none-stage headline of a Vehicle Pass", () => {
     const [pass] = buildVehiclePasses([jupiter], {}, null, claimedEconomyFromModelProfile);
     assert.equal(pass?.economyNote, "claimed for this model");
+  });
+});
+
+describe("buildFuelLeft: the overview's Fuel Left wording", () => {
+  const SCOOTER = WORKED_SCOOTER;
+  /** Monday 21 Dec 2026, local time: the coming week runs Mon–Sun. */
+  const MONDAY = new Date(2026, 11, 21, 9, 0);
+  const localIso = (day: number, hour = 12) => new Date(2026, 11, day, hour).toISOString();
+
+  const EXAMPLE: FuelLeft = {
+    afterFillUpId: "w2",
+    volume: { low: 3.63, high: 4.38 },
+    distance: { low: 151.2, high: 198.4 },
+    emptyAtOdometer: { low: 12491.2, high: 12538.4 },
+    reserveAtOdometer: null,
+    distancePerDay: 50,
+    emptyBetween: { earliest: localIso(22), latest: localIso(24) },
+  };
+
+  const wording = (fuelLeft: FuelLeft | null, vehicle: Vehicle = SCOOTER, now = MONDAY) => {
+    const analytics = computeVehicleAnalytics(vehicle, [], NOW);
+    return buildFuelLeft(
+      vehicle,
+      { ...analytics, fuelEstimate: { ...analytics.fuelEstimate, fuelLeft } },
+      now
+    );
+  };
+
+  it("words it from the last fill, as in the example", () => {
+    const model = wording(EXAMPLE)!;
+
+    assert.equal(model.title, "After your last fill");
+    assert.equal(
+      model.summary,
+      "3.6–4.4 L, good for about 150–200 km, until 12,490–12,540 on the odometer, around Tue–Thu"
+    );
+    assert.equal(model.reserveLabel, null);
+    assert.equal(
+      model.accessibilityLabel,
+      "After your last fill: 3.6–4.4 L, good for about 150–200 km, until 12,490–12,540 on the odometer, around Tue–Thu"
+    );
+  });
+
+  it("adds where Reserve should come on, once there is a Gauge Curve", () => {
+    const model = wording({ ...EXAMPLE, reserveAtOdometer: { low: 12452, high: 12507 } })!;
+
+    assert.equal(model.reserveLabel, "Reserve at about 12,450–12,510 on the odometer");
+    assert.match(model.accessibilityLabel, /Tue–Thu\. Reserve at about 12,450–12,510 on the odometer$/);
+  });
+
+  it("uses the Vehicle's units: gallons and miles", () => {
+    const pickup: Vehicle = { ...SCOOTER, distanceUnit: "mi", volumeUnit: "gal", currency: "USD" };
+    const model = wording({
+      ...EXAMPLE,
+      volume: { low: 9.04, high: 11.9 },
+      distance: { low: 226, high: 333.2 },
+      emptyAtOdometer: { low: 48226, high: 48333.2 },
+    }, pickup)!;
+
+    assert.equal(
+      model.summary,
+      "9.0–11.9 gal, good for about 220–340 mi, until 48,220–48,340 on the odometer, around Tue–Thu"
+    );
+  });
+
+  it("groups odometer digits the Indian way for a rupee Vehicle", () => {
+    const model = wording({ ...EXAMPLE, emptyAtOdometer: { low: 123451, high: 123498 } })!;
+
+    assert.match(model.summary, /until 1,23,450–1,23,500 on the odometer/);
+  });
+
+  it("collapses a span that rounds to one figure, and a single day", () => {
+    const model = wording({
+      ...EXAMPLE,
+      volume: { low: 5.06, high: 5.1 },
+      distance: { low: 231, high: 234 },
+      emptyAtOdometer: { low: 14122, high: 14124 },
+      emptyBetween: { earliest: localIso(23, 9), latest: localIso(23, 18) },
+    })!;
+
+    assert.equal(
+      model.summary,
+      "5.0–5.1 L, good for about 230–240 km, until 14,120–14,130 on the odometer, around Wed"
+    );
+    const exact = wording({ ...EXAMPLE, volume: { low: 5.1, high: 5.1 } })!;
+    assert.match(exact.summary, /^5\.1 L, /);
+  });
+
+  it("names dates instead of weekdays outside the coming week", () => {
+    const later = wording({
+      ...EXAMPLE,
+      emptyBetween: { earliest: localIso(30), latest: new Date(2027, 0, 2, 12).toISOString() },
+    })!;
+    const sameMonth = wording({
+      ...EXAMPLE,
+      emptyBetween: { earliest: localIso(3), latest: localIso(5) },
+    })!;
+
+    const fromToday = wording({
+      ...EXAMPLE,
+      emptyBetween: { earliest: localIso(21, 18), latest: localIso(23) },
+    })!;
+
+    assert.match(later.summary, /, around 30 Dec–2 Jan$/);
+    assert.match(sameMonth.summary, /, around 3–5 Dec$/);
+    assert.match(fromToday.summary, /, around 21–23 Dec$/);
+  });
+
+  it("leaves the date out without an average distance per day", () => {
+    const model = wording({ ...EXAMPLE, distancePerDay: null, emptyBetween: null })!;
+
+    assert.equal(
+      model.summary,
+      "3.6–4.4 L, good for about 150–200 km, until 12,490–12,540 on the odometer"
+    );
+  });
+
+  it("shows nothing without Fuel Left (no Tank Capacity, or stage none)", () => {
+    assert.equal(wording(null), null);
+    assert.equal(buildFuelLeft(SCOOTER, null, MONDAY), null);
+  });
+
+  it("words the worked example from real Fill-Ups", () => {
+    const analytics = computeVehicleAnalytics(WORKED_SCOOTER, WORKED_FILLS, NOW);
+
+    const model = buildFuelLeft(WORKED_SCOOTER, analytics, MONDAY)!;
+
+    // 3–5 L over 30–50 km/L, 150 km in 3 days.
+    assert.match(model.summary, /^3\.0–5\.0 L, good for about 90–260 km, until 1,240–1,410 on the odometer, around /);
   });
 });
