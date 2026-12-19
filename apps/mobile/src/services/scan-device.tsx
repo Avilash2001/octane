@@ -1,7 +1,8 @@
 /**
  * The device Scan port: VisionCamera v5 streams frames through its worklets
  * frame output, and ML Kit (bundled, Latin only, via
- * react-native-vision-camera-ocr-plus) reads the text in each. Not unit
+ * react-native-vision-camera-ocr-plus) reads the text in each, sent with a
+ * small upright luma plane of the same frame for the gauge. Not unit
  * tested, like the other device ports: jest swaps it for a fake, and web gets
  * `scan-device.web.ts`, so neither loads the native modules.
  */
@@ -14,6 +15,7 @@ import {
   useFrameOutput,
   usePhotoOutput,
   VisionCamera,
+  type Frame,
   type PermissionStatus,
 } from "react-native-vision-camera";
 import {
@@ -22,6 +24,7 @@ import {
   type TextRecognitionOptions,
 } from "react-native-vision-camera-ocr-plus";
 import { scheduleOnRN } from "react-native-worklets";
+import { sampleLuma, type PixelLayout, type SampledLuma } from "@/scan/luma-sampling";
 import type { ScanBox, ScanFrame } from "@/scan/scan-reader";
 import type {
   CameraPermissionStatus,
@@ -51,8 +54,54 @@ function boxOf(frame: { x: number; y: number; width: number; height: number } | 
   };
 }
 
-function scanFrameOf(text: RecognisedText): ScanFrame {
+/**
+ * The frame's brightness for the gauge reading: the Y plane of a YUV frame
+ * (iOS), or worked out from the RGB pixels ML Kit needs on Android. Null for
+ * a format it can't read; the gauge then goes unread, the text still counts.
+ */
+function lumaOf(frame: Frame): SampledLuma | null {
+  "worklet";
+  try {
+    const { pixelFormat, orientation } = frame;
+    if (pixelFormat.startsWith("yuv-") && pixelFormat.includes("-8-bit-") && frame.isPlanar) {
+      const plane = frame.getPlanes()[0];
+      if (!plane) return null;
+      const layout: PixelLayout = {
+        width: plane.width,
+        height: plane.height,
+        bytesPerRow: plane.bytesPerRow,
+        format: "y",
+        orientation,
+      };
+      return sampleLuma(new Uint8Array(plane.getPixelBuffer()), layout);
+    }
+    const format =
+      pixelFormat === "rgb-bgra-8-bit"
+        ? "bgra"
+        : pixelFormat === "rgb-rgba-8-bit"
+          ? "rgba"
+          : pixelFormat === "rgb-rgb-8-bit"
+            ? "rgb"
+            : null;
+    if (!format || !frame.hasPixelBuffer) return null;
+    const layout: PixelLayout = {
+      width: frame.width,
+      height: frame.height,
+      bytesPerRow: frame.bytesPerRow,
+      format,
+      orientation,
+    };
+    return sampleLuma(new Uint8Array(frame.getPixelBuffer()), layout);
+  } catch {
+    return null;
+  }
+}
+
+function scanFrameOf(text: RecognisedText, luma: SampledLuma | null): ScanFrame {
   return {
+    ...(luma
+      ? { luma: { width: luma.width, height: luma.height, data: Uint8Array.from(luma.data) } }
+      : {}),
     blocks: text.blocks.map((block) => ({
       text: block.blockText,
       box: boxOf(block.blockFrame),
@@ -79,11 +128,11 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
     // `scanText` returns ML Kit's latest finished result, so the same result
     // comes back for several frames: count each once.
     const lastResult = useRef("");
-    const deliver = useCallback((text: RecognisedText) => {
+    const deliver = useCallback((text: RecognisedText, luma: SampledLuma | null) => {
       const key = JSON.stringify(text.blocks);
       if (key === lastResult.current) return;
       lastResult.current = key;
-      onFrameRef.current(scanFrameOf(text));
+      onFrameRef.current(scanFrameOf(text, luma));
     }, []);
 
     const frameOutput = useFrameOutput({
@@ -93,7 +142,8 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
         // A throw here aborts an iOS release build: never let one out.
         try {
           const result = scanText(frame);
-          if (result.blocks.length > 0) scheduleOnRN(deliver, result);
+          // Each text reading carries the brightness of the frame it came with.
+          if (result.blocks.length > 0) scheduleOnRN(deliver, result, lumaOf(frame));
         } catch {
           // One unreadable frame; the next one is read.
         } finally {

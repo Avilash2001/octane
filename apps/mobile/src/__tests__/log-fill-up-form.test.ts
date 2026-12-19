@@ -165,6 +165,61 @@ describe("fillUpFormReducer", () => {
       assert.deepEqual(twice.photos, { pump: "file:///cache/pump-2.jpg" });
     });
 
+    describe("from a Dashboard Photo", () => {
+      const DASHBOARD_READ: FillUpFormAction = {
+        type: "scanRead",
+        slot: "dashboard",
+        photoUri: "file:///cache/dashboard-1.jpg",
+        fields: { odometer: { status: "read", value: "18520" } },
+        gauge: { status: "unsure", value: 3 },
+      };
+
+      it("presets the Gauge Reading it suggests, tagged like the other fields", () => {
+        const form = fillUpFormReducer(newFillUpForm(), DASHBOARD_READ);
+        assert.equal(form.gaugeReading, 3);
+        assert.deepEqual(form.scanTags, { odometer: "scanned", gauge: "check" });
+      });
+
+      it("suggests Reserve as the engine's own Gauge Reading", () => {
+        const form = fillUpFormReducer(newFillUpForm(), {
+          ...DASHBOARD_READ,
+          gauge: { status: "read", value: "reserve" },
+        } as FillUpFormAction);
+        assert.equal(form.gaugeReading, "reserve");
+        assert.equal(form.scanTags.gauge, "scanned");
+      });
+
+      it("drops the gauge's tag once the rider taps a reading, keeping the tap", () => {
+        const scanned = fillUpFormReducer(newFillUpForm(), DASHBOARD_READ);
+        const form = fillUpFormReducer(scanned, { type: "gaugeReadingSet", gaugeReading: 2 });
+        assert.equal(form.gaugeReading, 2);
+        assert.deepEqual(form.scanTags, { odometer: "scanned" });
+      });
+
+      it("drops the gauge's tag with the reading when another Vehicle is selected", () => {
+        const scanned = fillUpFormReducer(newFillUpForm(), DASHBOARD_READ);
+        const form = fillUpFormReducer(scanned, { type: "vehicleSelected", vehicleId: "veh-2" });
+        assert.equal(form.gaugeReading, null);
+        assert.equal(form.scanTags.gauge, undefined);
+      });
+
+      it("leaves a tapped reading alone where it couldn't read the gauge", () => {
+        const tapped = fillUpFormReducer(newFillUpForm(), { type: "gaugeReadingSet", gaugeReading: 4 });
+        const form = fillUpFormReducer(tapped, {
+          ...DASHBOARD_READ,
+          gauge: { status: "not-found" },
+        } as FillUpFormAction);
+        assert.equal(form.gaugeReading, 4);
+        assert.equal(form.scanTags.gauge, undefined);
+
+        const blank = fillUpFormReducer(newFillUpForm(), {
+          ...DASHBOARD_READ,
+          gauge: { status: "not-found" },
+        } as FillUpFormAction);
+        assert.equal(blank.scanTags.gauge, "unread");
+      });
+    });
+
     it("names the first field to check, in form order", () => {
       assert.equal(firstFieldToCheck(fillUpFormReducer(newFillUpForm(), PUMP_READ)), "cost");
       assert.equal(firstFieldToCheck(newFillUpForm()), null);

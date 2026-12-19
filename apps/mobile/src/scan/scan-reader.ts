@@ -12,7 +12,9 @@
  * the checks comes out `unsure`; anything else `not-found`.
  */
 
+import type { Gauge } from "@octane/core";
 import { readDashboardFrame, type DashboardFrameReading } from "./dashboard.ts";
+import { readGauge, type ScanGaugeReading } from "./gauge.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
@@ -67,6 +69,11 @@ export interface ScanContext {
    * against it.
    */
   lastOdometer?: number | null;
+  /**
+   * The selected Vehicle's fuel gauge; null (or absent) when it has none set,
+   * and then no Gauge Reading is suggested.
+   */
+  gauge?: Gauge | null;
 }
 
 /** What a photo shows, decided from its content, not the slot it was taken in. */
@@ -80,9 +87,16 @@ export type ScanFieldReading =
   | { status: "unsure"; value: string }
   | { status: "not-found" };
 
+export type { ScanGaugeReading } from "./gauge.ts";
+
 export interface ScanReading {
   kind: ScanPhotoKind | null;
   fields: Record<ScanField, ScanFieldReading>;
+  /**
+   * The Gauge Reading a Dashboard Photo suggests, read off the frames' luma
+   * planes; null when the Vehicle has no gauge to read.
+   */
+  gauge: ScanGaugeReading | null;
   /**
    * The same values won the vote across the last few frames and pass the
    * checks: the camera can snap.
@@ -397,6 +411,11 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
       pricePerUnit: kind === "dashboard" ? NOT_FOUND : pump.fields.pricePerUnit,
       odometer: kind === "pump" ? NOT_FOUND : dashboard.odometer,
     },
+    gauge: !context.gauge
+      ? null
+      : kind === "pump"
+        ? { status: "not-found" }
+        : readGauge(frames.map((frame) => frame.luma), context.gauge),
     steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
   };
 }

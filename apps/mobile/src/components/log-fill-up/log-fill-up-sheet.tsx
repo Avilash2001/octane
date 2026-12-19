@@ -265,10 +265,10 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields } = scanPlacement(tapped, reading);
+    const { slot, fields, gauge } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
-    dispatch({ type: "scanRead", slot, photoUri, fields });
+    dispatch({ type: "scanRead", slot, photoUri, fields, gauge });
     setScanCount((count) => count + 1);
   };
 
@@ -493,6 +493,8 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               marks={gaugeMarks}
               value={gaugeReading}
               onChange={(reading) => dispatch({ type: "gaugeReadingSet", gaugeReading: reading })}
+              scanTag={form.scanTags.gauge}
+              photoUri={form.photos.dashboard}
             />
           ) : null}
         </View>
@@ -553,6 +555,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           context={{
             benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
             lastOdometer: previousFillUp?.odometer ?? null,
+            gauge: vehicle.gauge ?? null,
           }}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}

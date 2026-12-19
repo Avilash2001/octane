@@ -128,7 +128,8 @@ function PhotoSlot({
   );
 }
 
-function FullScreenPhoto({ uri, onClose }: { uri: string; onClose: () => void }) {
+/** A Scan photo full screen, to check a field against what the display showed. */
+export function FullScreenPhoto({ uri, onClose }: { uri: string; onClose: () => void }) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
