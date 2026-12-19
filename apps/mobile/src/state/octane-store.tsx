@@ -67,9 +67,11 @@ import {
 } from "@/services/storage";
 import {
   ACTIVE_VEHICLE_META_KEY,
+  FILL_UP_DRAFT_META_KEY,
   type OctaneStorageAdapter,
 } from "@/services/storage-shared";
 import { deviceUpdater } from "@/services/updater";
+import { useFillUpDraftStore } from "@/state/fill-up-draft-store";
 import {
   canCheckForUpdate,
   UpdateDeclinedError,
@@ -77,6 +79,7 @@ import {
   type UpdaterPort,
 } from "@/services/updater-port";
 import { capacityNudgeVehicle as findCapacityNudgeVehicle } from "@/view-models/add-vehicle-view-model";
+import type { FillUpDraft } from "@/view-models/fill-up-draft";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -280,6 +283,12 @@ interface OctaneContextValue {
   dismissUpdatePill: () => void;
   /** The camera and text recognition Scan reads photos with. */
   scanPort: ScanPort;
+  /** This phone's Fill-Up Draft, if one is live. Device-only: it never syncs. */
+  fillUpDraft: FillUpDraft | null;
+  /** Starts or updates the Fill-Up Draft. */
+  saveFillUpDraft: (draft: FillUpDraft) => Promise<void>;
+  /** Ends the Fill-Up Draft (Seal, Discard draft) and deletes its photos. */
+  endFillUpDraft: () => Promise<void>;
 }
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
@@ -431,6 +440,13 @@ export function OctaneStoreProvider({
   scanPort = deviceScanPort,
 }: OctaneStoreProviderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
+  const {
+    fillUpDraft,
+    saveFillUpDraft,
+    endFillUpDraft,
+    hydrateFillUpDraft,
+    forgetFillUpDraftAfterErase,
+  } = useFillUpDraftStore(storage, scanPort);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [fillUps, setFillUps] = useState<FillUp[]>([]);
   const [activeVehicleId, setActiveVehicleId] = useState<string | null>(null);
@@ -589,6 +605,7 @@ export function OctaneStoreProvider({
         savedRetiredNudges,
         savedRateSheet,
         savedRateSheetDownloadedAt,
+        savedFillUpDraft,
         permissionStatus,
       ] = await Promise.all([
         storage.loadAllVehicles(),
@@ -600,6 +617,8 @@ export function OctaneStoreProvider({
         // An unreadable cache only costs the downloaded prices until the next download.
         storage.getMetaValue(RATE_SHEET_META_KEY).catch(() => null),
         storage.getMetaValue(RATE_SHEET_DOWNLOADED_AT_META_KEY).catch(() => null),
+        // An unreadable draft costs only the fill in progress.
+        storage.getMetaValue(FILL_UP_DRAFT_META_KEY).catch(() => null),
         locationPort.getPermissionStatus(),
       ]);
 
@@ -633,6 +652,7 @@ export function OctaneStoreProvider({
         ...new Set([...parseRetiredIds(savedRetiredNudges), ...retiredCapacityNudgesRef.current]),
       ];
       setRetiredCapacityNudges(retiredCapacityNudgesRef.current);
+      hydrateFillUpDraft(savedFillUpDraft);
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
@@ -646,7 +666,14 @@ export function OctaneStoreProvider({
     return () => {
       mounted = false;
     };
-  }, [locationPort, refreshPricesInternal, storage, applyRateSheet, bundledRateSheet]);
+  }, [
+    locationPort,
+    refreshPricesInternal,
+    storage,
+    applyRateSheet,
+    bundledRateSheet,
+    hydrateFillUpDraft,
+  ]);
 
   const lastSyncedAt =
     userId && savedLastSync?.userId === userId ? savedLastSync.at : null;
@@ -1143,13 +1170,15 @@ export function OctaneStoreProvider({
 
   /** Erase Data's local part: every Vehicle and Fill-Up on this phone. */
   const eraseLocalData = useCallback(async () => {
+    // Scan's device-only state goes with it: the Fill-Up Draft and every Dashboard Layout.
     await storage.eraseAll();
+    forgetFillUpDraftAfterErase();
     setVehicles([]);
     setFillUps([]);
     setActiveVehicleId(null);
     // Quotes may lean on the erased Fill-Ups; a failed re-price is no erase failure.
     await refreshPricesInternal(false, [], [], null).catch(() => {});
-  }, [refreshPricesInternal, storage]);
+  }, [forgetFillUpDraftAfterErase, refreshPricesInternal, storage]);
 
   const eraseData = useCallback(async () => {
     if (isSyncingRef.current) {
@@ -1565,6 +1594,9 @@ export function OctaneStoreProvider({
       applyUpdate,
       dismissUpdatePill,
       scanPort,
+      fillUpDraft,
+      saveFillUpDraft,
+      endFillUpDraft,
     }),
     [
       isHydrated,
@@ -1606,6 +1638,9 @@ export function OctaneStoreProvider({
       applyUpdate,
       dismissUpdatePill,
       scanPort,
+      fillUpDraft,
+      saveFillUpDraft,
+      endFillUpDraft,
     ]
   );
 
