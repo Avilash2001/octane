@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
-  BUNDLED_RATE_SHEET,
   formatCurrency,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type Vehicle,
 } from "@octane/core";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react-native";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
@@ -90,6 +90,7 @@ async function renderWithStore(
         supabaseClient={null}
         supabaseConfigured={false}
         locationPort={locationPort}
+        bundledRateSheet={RATE_SHEET_10_DEC}
       >
         {ui}
       </OctaneStoreProvider>
@@ -130,7 +131,7 @@ beforeEach(() => {
 function petrolBenchmark(regionLabel: string): RegExp {
   const { pricePerLiter } = resolveLocalFuelPriceQuote({
     variant: "petrol_normal",
-    rateSheet: BUNDLED_RATE_SHEET,
+    rateSheet: RATE_SHEET_10_DEC,
     countryCode: "IN",
     regionLabel,
     volumeUnit: "L",
@@ -549,7 +550,7 @@ function fakeToday(iso: string) {
   });
 }
 
-// The bundled Rate Sheet was checked on 11 Dec 2026 (00:00 UTC).
+// The store bundles the 10 Dec 2026 test sheet, checked on 11 Dec 2026 (00:00 UTC).
 const TWO_DAYS_AFTER_CHECK = "2026-12-13T09:00:00.000Z";
 const EIGHT_DAYS_AFTER_CHECK = "2026-12-19T09:00:00.000Z";
 
@@ -592,7 +593,7 @@ describe("Benchmark labels and the Prices checked line", () => {
       expect(screen.getByTestId("selector-quotes-petrol_normal")).toHaveTextContent(petrolBenchmark("Pune, IN"))
     );
 
-    const pune = BUNDLED_RATE_SHEET.cities.find((c) => c.city === "Pune")!;
+    const pune = RATE_SHEET_10_DEC.cities.find((c) => c.city === "Pune")!;
     const kindLabel = { published: "PPAC", derived: "Estimated", manual: "Checked by hand" };
     expect(sourceOf("selector-quotes", "petrol_normal")).toHaveTextContent(kindLabel[pune.petrol.kind]);
     expect(sourceOf("selector-quotes", "cng")).toHaveTextContent("Checked by hand");

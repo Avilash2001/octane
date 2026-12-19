@@ -7,7 +7,8 @@ import {
   updateRateSheet,
   type RateSheetUpdate,
 } from "../ppac-update.ts";
-import { BUNDLED_RATE_SHEET, checkRateSheet, type RateSheet } from "../rate-sheet.ts";
+import { checkRateSheet, type RateSheet } from "../rate-sheet.ts";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture.ts";
 
 /**
  * Real `pdftotext -layout` output of PPAC's metro price PDF posted 10 Dec 2026
@@ -40,9 +41,9 @@ function withTopRow(edit: (row: string) => string): string {
   return lines.join("\n");
 }
 
-/** A deep copy of the bundled sheet, edited. */
+/** A deep copy of the 10 Dec 2026 test sheet, edited. */
 function sheetWith(edit: (sheet: RateSheet) => void): RateSheet {
-  const sheet = structuredClone(BUNDLED_RATE_SHEET) as RateSheet;
+  const sheet = structuredClone(RATE_SHEET_10_DEC) as RateSheet;
   edit(sheet);
   return sheet;
 }
@@ -110,12 +111,12 @@ describe("readPpacMetroTopRow", () => {
 
 describe("updateRateSheet", () => {
   it("returns no price change for the posting date already seen, moving only checkedAt", () => {
-    assert.equal(BUNDLED_RATE_SHEET.lastPostingDate, "2026-12-10");
-    const update = updateRateSheet(BUNDLED_RATE_SHEET, REAL, NOW);
+    assert.equal(RATE_SHEET_10_DEC.lastPostingDate, "2026-12-10");
+    const update = updateRateSheet(RATE_SHEET_10_DEC, REAL, NOW);
     assert.equal(update.result, "no-price-change");
     assert.equal(update.revised, false);
     assert.ok(update.result === "no-price-change");
-    assert.deepEqual(update.sheet, { ...BUNDLED_RATE_SHEET, checkedAt: "2026-12-19T07:30:00.000Z" });
+    assert.deepEqual(update.sheet, { ...RATE_SHEET_10_DEC, checkedAt: "2026-12-19T07:30:00.000Z" });
   });
 
   it("returns no price change for a later posting with the same prices, moving lastPostingDate", () => {
@@ -132,7 +133,7 @@ describe("updateRateSheet", () => {
 
   describe("on a revision", () => {
     // Before the fourth May 2026 hike: Delhi ₹99.51 / ₹92.49. Pune was already
-    // Derived; Bengaluru and the rest are Manual, as in the bundled sheet.
+    // Derived; Bengaluru and the rest are Manual, as in the 10 Dec 2026 sheet.
     const previous = sheetWith((s) => {
       s.lastPostingDate = "2026-05-24";
       const metros = {
@@ -210,15 +211,15 @@ describe("updateRateSheet", () => {
   });
 
   describe("the 60-day Manual Rate flag", () => {
-    // Every bundled CNG price is Manual, set 11 Dec 2026.
+    // Every CNG price in the 10 Dec 2026 sheet is Manual, set 11 Dec 2026.
     it("is clear at 60 days", () => {
-      const update = updateRateSheet(BUNDLED_RATE_SHEET, REAL, new Date("2027-02-09T23:59:00Z"));
+      const update = updateRateSheet(RATE_SHEET_10_DEC, REAL, new Date("2027-02-09T23:59:00Z"));
       assert.equal(update.result, "no-price-change");
       assert.equal(update.manualRateOverdue, false);
     });
 
     it("is set once a Manual Rate is more than 60 days old", () => {
-      const update = updateRateSheet(BUNDLED_RATE_SHEET, REAL, new Date("2027-02-10T07:30:00Z"));
+      const update = updateRateSheet(RATE_SHEET_10_DEC, REAL, new Date("2027-02-10T07:30:00Z"));
       assert.equal(update.result, "no-price-change");
       assert.equal(update.manualRateOverdue, true);
     });
@@ -237,7 +238,7 @@ describe("updateRateSheet", () => {
     });
 
     it("comes back with a fail-closed result too, from the previous sheet", () => {
-      const update = updateRateSheet(BUNDLED_RATE_SHEET, "", new Date("2027-02-10T07:30:00Z"));
+      const update = updateRateSheet(RATE_SHEET_10_DEC, "", new Date("2027-02-10T07:30:00Z"));
       assertFailClosed(update, "no-top-row");
       assert.equal(update.manualRateOverdue, true);
     });

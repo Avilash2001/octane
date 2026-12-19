@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { BUNDLED_RATE_SHEET, type RateSheet, type Vehicle } from "@octane/core";
+import type { RateSheet, Vehicle } from "@octane/core";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { act, render, screen, waitFor } from "@testing-library/react-native";
 import React, { useEffect } from "react";
 import { AppState, Text, type AppStateStatus } from "react-native";
@@ -14,7 +15,9 @@ import { OctaneStoreProvider, useOctaneStore } from "../state/octane-store";
 const HOUR = 3_600_000;
 const LAUNCH = Date.parse("2026-12-19T08:00:00.000Z");
 const BENGALURU = { countryCode: "IN", regionLabel: "Bengaluru, IN" };
-const BUNDLED_PETROL = cityPetrol(BUNDLED_RATE_SHEET);
+/** The Bundled Rate Sheet these tests give the store: fixed, so the daily price update can't move it. */
+const BUNDLED = RATE_SHEET_10_DEC;
+const BUNDLED_PETROL = cityPetrol(BUNDLED);
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -34,7 +37,7 @@ function cityPetrol(sheet: RateSheet): number {
 
 /** The bundled sheet, checked at `checkedAt`, with Bengaluru petrol at `petrol`. */
 function sheetWith(checkedAt: string, petrol: number): RateSheet {
-  const copy = JSON.parse(JSON.stringify(BUNDLED_RATE_SHEET)) as RateSheet;
+  const copy = JSON.parse(JSON.stringify(BUNDLED)) as RateSheet;
   copy.checkedAt = checkedAt;
   copy.cities.find((c) => c.city === "Bengaluru")!.petrol.value = petrol;
   return copy;
@@ -95,6 +98,7 @@ async function launch(
       supabaseConfigured={false}
       locationPort={locationPort}
       rateSheetPort={port}
+      bundledRateSheet={BUNDLED}
     >
       <Probe />
     </OctaneStoreProvider>
@@ -151,7 +155,7 @@ describe("Rate Sheet download", () => {
 
     expect(port.downloads).toBe(1);
     expectBenchmark(BUNDLED_PETROL);
-    expect(screen.getByTestId("checked")).toHaveTextContent(BUNDLED_RATE_SHEET.checkedAt);
+    expect(screen.getByTestId("checked")).toHaveTextContent(BUNDLED.checkedAt);
     expect(screen.getByTestId("hydrated")).toHaveTextContent("true");
   });
 
@@ -227,7 +231,7 @@ describe("Rate Sheet download", () => {
     await settle();
 
     expectBenchmark(BUNDLED_PETROL);
-    expect(screen.getByTestId("checked")).toHaveTextContent(BUNDLED_RATE_SHEET.checkedAt);
+    expect(screen.getByTestId("checked")).toHaveTextContent(BUNDLED.checkedAt);
   });
 
   it.each([

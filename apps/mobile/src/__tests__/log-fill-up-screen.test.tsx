@@ -15,6 +15,7 @@ import AddFillUpScreen from "../app/add-fillup";
 import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -62,6 +63,7 @@ async function renderLogFillUp(
         locationPort={createFixedLocationPort({
           location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
+        bundledRateSheet={RATE_SHEET_10_DEC}
       >
         <AddFillUpScreen />
       </OctaneStoreProvider>
@@ -292,7 +294,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
     });
 
     it("stores the Rate Sheet benchmark in India, not the average of recent Fill-Ups", async () => {
-      // ₹100/L two days ago: the own-Fill-Up average would set ₹100, not Bengaluru's ₹111.68.
+      // ₹100/L two days ago: the own-Fill-Up average would set ₹100, not Bengaluru's ₹111.68 in the test sheet.
       const recent: FillUp = {
         ...PREVIOUS,
         loggedAt: new Date(Date.now() - 2 * 86_400_000).toISOString(),

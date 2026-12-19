@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  BUNDLED_RATE_SHEET,
   computeFuelEstimate,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture.ts";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
@@ -151,7 +151,7 @@ describe("buildLiveReadout", () => {
   it("benchmarks against the Benchmark City's current pump rate", () => {
     const delhiPetrol = resolveLocalFuelPriceQuote({
       variant: "petrol_normal",
-      rateSheet: BUNDLED_RATE_SHEET,
+      rateSheet: RATE_SHEET_10_DEC,
       countryCode: "IN",
       regionLabel: "Delhi, IN",
       volumeUnit: "L",
