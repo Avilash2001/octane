@@ -25,6 +25,12 @@ Enter just 3 numbers at the pump:
 
 Octane automatically records the timestamp and computes elapsed time between fill-ups, distance driven, real fuel economy (km/L, L/100km, or MPG), cost per km, and daily fuel burn.
 
+SCAN: SNAP TWO PHOTOS INSTEAD OF TYPING
+• Snap your dashboard on arrival: Octane reads the odometer and the fuel gauge.
+• Snap the pump when it stops: Octane reads the litres and the amount, and cross-checks them against the price per litre.
+• Check anything flagged, then Seal. Photos are read on your phone, never uploaded, and deleted once the fill-up is logged.
+• Works offline, even from a photo in your gallery.
+
 BUILT FOR INDIA & GLOBAL DRIVERS
 • Track authentic Indian fuel grades: Petrol (Normal), XP95 / Speed / Power 95, XP100 / Power 100, Diesel, XtraGreen / Turbojet Diesel, CNG, and E20.
 • Compare your pump rate against city-level Indian benchmarks (Delhi, Mumbai, Bengaluru, Chennai, Hyderabad, Kolkata, Pune, Ahmedabad, Jaipur, Chandigarh, Kochi, Lucknow, Gurugram, Noida) using optional GPS detection or manual city selection.
