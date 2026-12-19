@@ -69,6 +69,7 @@
           "disableNonLatinTextRecognition": true
         }
       ],
+      "./plugins/app-shortcuts",
       "expo-font",
       [
         "expo-splash-screen",

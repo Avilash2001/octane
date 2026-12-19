@@ -48,6 +48,7 @@ import {
   firstFieldToCheck,
   gaugeRowMarks,
   newFillUpForm,
+  nextEmptySlot,
   prefillFullFill,
   scanPlacement,
   validateFillUpInputs,
@@ -119,13 +120,20 @@ function LoadingSheet() {
 /**
  * Log Fill-Up: pump-fast entry with a live readout and a Peak-End verdict
  * (spec #1). Given a `fillUpId` it edits that past Fill-Up instead, in place.
+ * `scanOnOpen` (the Scan Fill-Up shortcut) opens it on the camera.
  */
-export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
+export function LogFillUpSheet({
+  fillUpId,
+  scanOnOpen = false,
+}: {
+  fillUpId?: string;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { isHydrated, vehicles, fillUps } = useOctaneStore();
 
   if (!isHydrated) return <LoadingSheet />;
-  if (fillUpId === undefined) return <FillUpForm />;
+  if (fillUpId === undefined) return <FillUpForm scanOnOpen={scanOnOpen} />;
 
   const editing = fillUps.find((f) => f.id === fillUpId && !f.deletedAt);
   const vehicle = editing ? vehicles.find((v) => v.id === editing.vehicleId) : undefined;
@@ -155,7 +163,13 @@ export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
   );
 }
 
-function FillUpForm({ editing }: { editing?: FillUp }) {
+function FillUpForm({
+  editing,
+  scanOnOpen = false,
+}: {
+  editing?: FillUp;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const {
     vehicles,
@@ -320,6 +334,16 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     setCameraDenied(status !== "granted");
     if (status === "granted") setCamera(slot);
   };
+
+  // The Scan Fill-Up shortcut opens on the camera, as if the rider tapped the
+  // Dashboard slot, or a live Fill-Up Draft's next empty slot.
+  useEffect(() => {
+    const slot = nextEmptySlot(form.photos);
+    if (!scanOnOpen || !scanOffered || !vehicle || !slot) return;
+    // openCamera sets state only once the permission check has resolved.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void openCamera(slot);
+  }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onCaptured = (tapped: ScanSlot, { photoUri, reading }: ScanCapture) => {
     // The camera closes after each photo, so the rider can pocket the phone.
