@@ -27,6 +27,21 @@ export function boot() {
     gsap.ticker.lagSmoothing(0);
   }
   initPasses();
+  // PROTOTYPE review aid: ?shot=<px or CSS selector>&shotoff=<px> scrolls there after load.
+  const q = new URLSearchParams(location.search);
+  const shot = q.get("shot");
+  if (shot) {
+    document.fonts.ready.then(() =>
+      window.setTimeout(() => {
+        const off = Number(q.get("shotoff") ?? 0);
+        const el = /^[0-9]+$/.test(shot) ? null : document.querySelector<HTMLElement>(shot);
+        const y = (el ? el.getBoundingClientRect().top + window.scrollY : Number(shot)) + off;
+        if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+        else window.scrollTo(0, y);
+        ScrollTrigger.update();
+      }, 600),
+    );
+  }
   return lenis;
 }
 

@@ -249,3 +249,7 @@ html.rm .neo:hover .neo__face {
   transform: none;
   opacity: 0.86;
 }
+
+[hidden] {
+  display: none !important;
+}

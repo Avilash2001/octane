@@ -51,16 +51,39 @@ const stepCopy = [
             <div class="b-row"><span class="b-row__d"><b>8</b>DEC</span><i style="background:#DFC07C"></i><span class="b-row__m"><b>35.2 L</b> <em>PETROL</em><small>19,930 km · ₹102.56/L</small></span><span class="b-row__r"><b>₹3,610</b><small>15.6 km/L</small></span></div>
           </section>
 
-          <!-- Insights: the letter's questions -->
-          <section class="b-scr" data-scr="insights">
+          <!-- Insights: answers the letter's three questions -->
+          <section class="b-scr b-scr--insights" data-scr="insights">
             <h3 class="b-scr__title">Insights</h3>
-            <p class="b-lbl">Fuel Variant breakdown</p>
-            <div class="b-variant"><i style="background:#DFC07C"></i><span><b>Petrol</b><small>12 fills · ₹102.44/L</small></span><span class="b-variant__r"><b>15.6</b><small>km/L</small></span></div>
-            <div class="b-variant"><i style="background:#E2A06E"></i><span><b>XP95 / Speed</b><small>3 fills · ₹109.61/L</small></span><span class="b-variant__r"><b>16.2</b><small>km/L</small></span></div>
-            <div class="b-verdict-line">XP95 returned <b>+0.6 km/L</b> for <b>+₹7.17/L</b>. Petrol is the better deal.</div>
-            <p class="b-lbl">Cost per km</p>
-            <svg class="b-chart" viewBox="0 0 280 110" preserveAspectRatio="none"><defs><linearGradient id="bchart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(223,192,124,.35)"/><stop offset="1" stop-color="rgba(223,192,124,0)"/></linearGradient></defs><path d="M0 70 C 30 60 50 80 80 64 S 130 40 160 52 S 220 30 280 38 L280 110 L0 110Z" fill="url(#bchart)"/><path d="M0 70 C 30 60 50 80 80 64 S 130 40 160 52 S 220 30 280 38" fill="none" stroke="#DFC07C" stroke-width="2"/><line x1="160" y1="0" x2="160" y2="110" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 3"/><circle cx="160" cy="52" r="4" fill="#F5F1E8"/></svg>
-            <p class="b-chart__read">16 Nov · <b>₹6.52 / km</b></p>
+            <div class="b-hl" data-hl="returns">
+              <p class="b-lbl">Daily Creta · Economy Range</p>
+              <p class="b-hero-metric">15.7<small>km/L</small><span class="b-hl__pm">± 0.8</span></p>
+            </div>
+            <div class="b-hl" data-hl="spend">
+              <div class="b-hl__row"><p class="b-lbl">Cost per km</p><b>₹6.69</b></div>
+              <svg class="b-chart" viewBox="0 0 280 74" preserveAspectRatio="none"><defs><linearGradient id="bchart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(223,192,124,.35)"/><stop offset="1" stop-color="rgba(223,192,124,0)"/></linearGradient></defs><path d="M0 48 C 30 40 50 56 80 44 S 130 24 160 34 S 220 18 280 24 L280 74 L0 74Z" fill="url(#bchart)"/><path d="M0 48 C 30 40 50 56 80 44 S 130 24 160 34 S 220 18 280 24" fill="none" stroke="#DFC07C" stroke-width="2"/><line x1="160" y1="0" x2="160" y2="74" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 3"/><circle cx="160" cy="34" r="4" fill="#F5F1E8"/></svg>
+              <p class="b-chart__read">₹15,010 across 4 Fill-Ups · 16 Nov <b>₹6.52 / km</b></p>
+            </div>
+            <div class="b-hl" data-hl="fuel">
+              <p class="b-lbl">Fuel Variant breakdown</p>
+              <div class="b-variant"><i style="background:#DFC07C"></i><span><b>Petrol</b><small>12 fills · ₹102.44/L</small></span><span class="b-variant__r"><b>15.6</b><small>km/L</small></span></div>
+              <div class="b-variant"><i style="background:#E2A06E"></i><span><b>XP95 / Speed</b><small>3 fills · ₹109.61/L</small></span><span class="b-variant__r"><b>16.2</b><small>km/L</small></span></div>
+              <div class="b-verdict-line">XP95 returned <b>+0.6 km/L</b> for <b>+₹7.17/L</b>. Petrol is the better deal.</div>
+            </div>
+          </section>
+
+          <!-- The maker -->
+          <section class="b-scr b-scr--maker" data-scr="maker">
+            <div class="b-maker">
+              <span class="b-maker__glow"></span>
+              <OctaneMark size={92} id="b-maker" />
+              <p class="b-maker__name">Octane</p>
+              <p class="b-maker__sub">Fuel &amp; Mileage Tracker</p>
+            </div>
+            <div class="b-maker__foot">
+              <p class="b-lbl">Made in Kolkata by</p>
+              <p class="b-maker__by">Avilash Ghosh</p>
+              <div class="b-maker__chips"><span class="b-pill">Free</span><span class="b-pill">MIT</span><span class="b-pill">No account</span><span class="b-pill">On your phone</span></div>
+            </div>
           </section>
 
           <!-- Pillar: Yours -->
@@ -151,8 +174,21 @@ const stepCopy = [
       <section class="b-ch b-ch--letter" data-screen="insights" aria-labelledby="b-letter-h">
         <div class="b-ch__panel">
           <h2 id="b-letter-h" class="sr-only">A letter from the person who built Octane</h2>
-          {letter.paragraphs.map((p, i) => <p class:list={["b-letter__p", { "b-letter__p--lead": i === 0 }]}>{p}</p>)}
-          <div class="b-sign" data-b-sign><Signature /><p><strong>{letter.name}</strong>, {letter.city}</p></div>
+          <p class="b-dateline"><OctaneMark size={22} id="b-lh" /><span class="t-micro">Kolkata · December 2026</span></p>
+          <p class="b-lead" data-b-words>I like knowing exactly where my things stand. <mark data-hl="returns">What my vehicle really returns on a litre.</mark> <mark data-hl="spend">What I actually spend on fuel.</mark> <mark data-hl="fuel">Whether a different fuel is worth the extra, or just a better story.</mark></p>
+        </div>
+      </section>
+
+      <section class="b-ch b-ch--letter2" data-screen="maker" aria-label="The letter, continued">
+        <div class="b-ch__panel">
+          {letter.paragraphs.slice(1).map((p) => <p class="b-letter__p" data-b-line>{p}</p>)}
+          <div class="b-sign" data-b-sign>
+            <Signature />
+            <div class="b-sign__who">
+              <span class="b-sign__name">{letter.name}</span>
+              <span class="t-micro">Software developer and designer · {letter.city}</span>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -205,7 +241,7 @@ const stepCopy = [
       </div>
       <div class="b-demo__fields">
         <label class="b-in"><span class="b-lbl">Fuel</span><input inputmode="decimal" name="fuel" value="8.2" autocomplete="off" /><em>L</em></label>
-        <label class="b-in"><span class="b-lbl">Cost</span><input inputmode="decimal" name="cost" value="" placeholder="864.36" autocomplete="off" /><em>INR</em></label>
+        <label class="b-in"><span class="b-lbl">Cost</span><input inputmode="decimal" name="cost" value="864.36" autocomplete="off" /><em>INR</em></label>
         <label class="b-in b-in--wide"><span class="b-lbl">Odometer</span><input inputmode="numeric" name="odo" value="13729" autocomplete="off" /><em>km</em></label>
       </div>
       <label class="b-toggle"><input type="checkbox" name="full" data-d-full /><span class="b-toggle__track"></span><span>Tank full <em class="muted" data-d-guess></em></span></label>
@@ -217,30 +253,86 @@ const stepCopy = [
     </form>
   </section>
 
-  <!-- EVERYTHING: grouped tabs, ledger rows -->
+  <!-- EVERYTHING: a feature explorer, each group with a rebuilt slice of the app -->
   <section class="b-features" aria-labelledby="b-features-h">
     <div class="b-features__head">
-      <h2 id="b-features-h" class="b-sec-h t-display">All {featureCount} things it&nbsp;does.</h2>
-      <p class="b-features__p">Grouped the way you meet them. Each links to the issue where it was specced.</p>
+      <h2 id="b-features-h" class="b-count">
+        <span class="b-count__n t-display" data-b-count={featureCount}>{featureCount}</span>
+        <span class="b-count__t">things Octane does</span>
+      </h2>
+      <p class="b-features__p">Seven groups, all shipped in 0.3.0. Every one links to the GitHub issue where it was specced, so you can check it exists.</p>
     </div>
-    <div class="b-tabs" data-b-tabs>
-      <div class="b-tabs__list" role="tablist" aria-label="Feature groups">
+    <div class="b-explorer" data-b-tabs>
+      <div class="b-explorer__list" role="tablist" aria-label="Feature groups" aria-orientation="vertical">
         {featureGroups.map((g, i) => (
-          <button role="tab" id={`b-tab-${i}`} aria-controls={`b-panel-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1} class="b-tab">
-            <span class="b-tab__n t-mono">{g.features.length}</span>{g.title}
+          <button role="tab" id={`b-tab-${i}`} aria-controls={`b-panel-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1} class="b-gtab">
+            <span class="b-gtab__t">{g.title}</span>
+            <span class="b-gtab__n t-mono">{String(g.features.length).padStart(2, "0")}</span>
           </button>
         ))}
       </div>
-      <div class="b-tabs__panels">
+      <div class="b-explorer__panels">
         {featureGroups.map((g, i) => (
-          <div role="tabpanel" id={`b-panel-${i}`} aria-labelledby={`b-tab-${i}`} hidden={i !== 0} class="b-panel">
-            {g.features.map((f) => (
-              <div class="b-feat">
-                <span class="b-feat__name">{f.name}</span>
-                <span class="b-feat__detail">{f.detail}</span>
-                <a class="b-feat__ref t-mono" href={issue(f.issue)}>#{f.issue}</a>
-              </div>
-            ))}
+          <div role="tabpanel" id={`b-panel-${i}`} aria-labelledby={`b-tab-${i}`} hidden={i !== 0} class="b-gpanel" tabindex="0">
+            <div class="vg" aria-hidden="true">
+              {i === 0 && (
+                <div class="vg-log">
+                  <div class="vg-readout"><span class="b-lbl">Pump unit price</span><b class="vg-big champ">₹101.51<small>/L</small></b><span class="vg-mono emerald">0.9% below Kolkata</span></div>
+                  <div class="vg-fields"><span><em>Fuel</em><b>35.8</b><i>L</i></span><span><em>Cost</em><b>3634</b><i>INR</i></span><span class="vg-fields__wide"><em>Odometer</em><b>20415</b><i>km</i></span></div>
+                </div>
+              )}
+              {i === 1 && (
+                <div class="vg-engine">
+                  <div><span class="b-lbl">Economy Range</span><b class="vg-big">42<small>km/L ± 3</small></b></div>
+                  <div class="vg-band"><span></span>{[20, 30, 40, 50, 60].map((t) => <i style={`--x:${pct(t)}%`}>{t}</i>)}</div>
+                  <div class="vg-split"><span><em class="b-lbl">Fuel Left</em><b>3.1–4.0 L</b></span><span><em class="b-lbl">Reserve near</em><b>13,610 km</b></span></div>
+                </div>
+              )}
+              {i === 2 && (
+                <div class="vg-garage">
+                  {[["#221D15","#141210","#DFC07C","Obsidian Brass"],["#23262E","#15171D","#CBD5E1","Brushed Titanium"],["#10241E","#0B1714","#34D399","British Racing"],["#131D2E","#0D131F","#7DD3FC","Cobalt Carbon"],["#271419","#170D11","#FDA4AF","Crimson Satin"]].map(([a, b2, acc, name], n) => (
+                    <span class="vg-chip" style={`--a:${a};--b:${b2};--acc:${acc};--n:${n}`}><em>{name}</em><b>{["15.7","11.2","29.0","42","14.8"][n]}</b></span>
+                  ))}
+                </div>
+              )}
+              {i === 3 && (
+                <div class="vg-insights">
+                  <div class="vg-insights__top"><span class="b-lbl">Cost per km</span><b class="vg-big">₹6.52<small>/ km</small></b><span class="vg-mono muted">16 Nov · drag to read</span></div>
+                  <svg viewBox="0 0 400 90" preserveAspectRatio="none"><path d="M0 60 C 40 50 70 72 110 56 S 180 30 220 42 S 300 22 400 28 L400 90 L0 90Z" fill="rgba(223,192,124,.14)"/><path d="M0 60 C 40 50 70 72 110 56 S 180 30 220 42 S 300 22 400 28" fill="none" stroke="#DFC07C" stroke-width="2"/><line x1="220" y1="0" x2="220" y2="90" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 3"/><circle cx="220" cy="42" r="5" fill="#F5F1E8"/></svg>
+                </div>
+              )}
+              {i === 4 && (
+                <div class="vg-prices">
+                  {[["Kolkata","₹105.41","PPAC","emerald"],["Delhi","₹94.77","PPAC","emerald"],["India (Avg)","₹101.20","Estimated","sky"]].map(([c, v, l, t]) => (
+                    <div class="vg-price"><span>{c}</span><b>{v}<small>/L</small></b><em class={t}>{l}</em></div>
+                  ))}
+                  <p class="vg-mono muted">Prices checked 19 Dec 2026</p>
+                </div>
+              )}
+              {i === 5 && (
+                <div class="vg-privacy">
+                  <div class="vg-pills"><span class="b-pill"><i class="dot champ"></i>Local</span><span class="b-pill">Sync off</span><span class="b-pill">Approximate location</span></div>
+                  <div class="vg-erase"><b>Erase Data</b><span>From this phone, the cloud and every synced phone.</span></div>
+                </div>
+              )}
+              {i === 6 && (
+                <div class="vg-polish">
+                  <span class="vg-update"><i class="dot champ"></i>Update ready · Restart</span>
+                  <span class="neo vg-neo"><span class="neo__face">Seal Fill-Up</span></span>
+                  <span class="vg-mono muted">Reduce Motion respected everywhere</span>
+                </div>
+              )}
+              <span class="vg-tag t-micro">Rebuilt from the app · sample data</span>
+            </div>
+            <ul class="b-frows">
+              {g.features.map((f) => (
+                <li class="b-frow">
+                  <span class="b-frow__name">{f.name}</span>
+                  <span class="b-frow__detail">{f.detail}</span>
+                  <a class="b-frow__ref t-mono" href={issue(f.issue)} aria-label={`${f.name}: issue ${f.issue}`}>#{f.issue}</a>
+                </li>
+              ))}
+            </ul>
           </div>
         ))}
       </div>
@@ -311,7 +403,7 @@ const stepCopy = [
 </main>
 
 <script>
-  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo } from "../motion";
+  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo, rollNumber } from "../motion";
   import { rangeSteps } from "../content";
 
   const root = document.querySelector<HTMLElement>(".v-b");
@@ -327,8 +419,9 @@ const stepCopy = [
     const phone = root.querySelector<HTMLElement>("[data-b-phone]")!;
     const fit = () => {
       const h = window.innerHeight;
-      const s = isDesktop() ? Math.min(1, (h - 80) / 740) : Math.min(0.78, (h * 0.56) / 740, (window.innerWidth - 40) / 340);
+      const s = isDesktop() ? Math.min(1, (h - 96) / 740) : Math.min(0.86, (h - 110) / 740, (window.innerWidth - 48) / 340);
       root.style.setProperty("--ps", String(s));
+      root.style.setProperty("--pb", `${Math.round(78 + 740 * s)}px`);
     };
     fit();
     window.addEventListener("resize", fit);
@@ -363,10 +456,13 @@ const stepCopy = [
     step(0);
 
     root.querySelectorAll<HTMLElement>(".b-ch").forEach((ch) => {
+      // Desktop: a chapter is live while its text crosses the middle of the screen.
+      // Phone: while its gap (where the phone shows the new screen) scrolls in.
+      const desk = isDesktop();
       ScrollTrigger.create({
-        trigger: ch,
-        start: "top 55%",
-        end: "bottom 55%",
+        trigger: desk ? ch.querySelector(".b-ch__panel")! : ch,
+        start: desk ? "top 68%" : "top 60%",
+        end: desk ? "bottom 32%" : "bottom 60%",
         onToggle: (self) => {
           if (!self.isActive) return;
           show(ch.dataset.screen!);
@@ -379,6 +475,38 @@ const stepCopy = [
     document.fonts.ready.then(() => {
       const sig = root.querySelector<SVGElement>("[data-signature]");
       if (sig) drawSignature(sig, root.querySelector("[data-b-sign]")!);
+
+      /* ---- Letter: the three questions light up, and the phone answers each ---- */
+      const insights = root.querySelector<HTMLElement>('[data-scr="insights"]')!;
+      const marks = [...root.querySelectorAll<HTMLElement>(".b-lead mark")];
+      if (!rm) {
+        const lead = root.querySelector<HTMLElement>("[data-b-words]")!;
+        const words = new SplitText(lead, { type: "words" });
+        gsap.fromTo(words.words, { opacity: 0.18 }, {
+          opacity: 1, ease: "none", stagger: 0.1,
+          scrollTrigger: { trigger: lead, start: isDesktop() ? "top 62%" : "top 85%", end: isDesktop() ? "+=" + window.innerHeight * 0.7 : "bottom 55%", scrub: true },
+        });
+        marks.forEach((m, i) => {
+          ScrollTrigger.create({
+            trigger: lead,
+            start: () => (isDesktop() ? `top+=${(i + 1) * 0.2 * window.innerHeight} 62%` : `top+=${(i + 1) * 0.22 * lead.offsetHeight} 70%`),
+            onEnter: () => { m.classList.add("is-lit"); insights.dataset.hlOn = m.dataset.hl; },
+            onLeaveBack: () => {
+              m.classList.remove("is-lit");
+              if (i === 0) delete insights.dataset.hlOn; else insights.dataset.hlOn = marks[i - 1].dataset.hl;
+            },
+          });
+        });
+        root.querySelectorAll<HTMLElement>("[data-b-line]").forEach((el) =>
+          gsap.from(el, { autoAlpha: 0, y: 18, duration: 1, ease: "expo.out", scrollTrigger: { trigger: el, start: "top 85%" } }),
+        );
+      } else {
+        marks.forEach((m) => m.classList.add("is-lit"));
+      }
+
+      /* ---- The feature count rolls like an odometer ---- */
+      const count = root.querySelector<HTMLElement>("[data-b-count]");
+      if (count) ScrollTrigger.create({ trigger: count, start: "top 85%", once: true, onEnter: () => rollNumber(count, Number(count.dataset.bCount), { duration: 1.6 }) });
       if (!rm) {
         const split = new SplitText(root.querySelector("[data-b-split]")!, { type: "lines", mask: "lines" });
         gsap.set(split.lines, { yPercent: 105 });
@@ -471,7 +599,11 @@ const stepCopy = [
 <style>
   .v-b {
     --pad: clamp(20px, 5vw, 72px);
+    --maxw: 1280px;
+    /* One container for the whole page: content sits in a centred 1280px column. */
+    --gut: max(var(--pad), calc((100vw - var(--maxw)) / 2));
     --ps: 1;
+    --pb: 600px;
   }
   .v-b .muted { color: var(--muted); }
   .v-b .champ { color: var(--champ); }
@@ -482,8 +614,9 @@ const stepCopy = [
   .b-top {
     position: fixed; inset: 0 0 auto 0; z-index: 30;
     display: flex; justify-content: space-between; align-items: center;
-    padding: 18px var(--pad);
-    background: linear-gradient(var(--canvas) 30%, transparent);
+    padding: 18px var(--gut);
+    background: linear-gradient(var(--canvas) 55%, rgba(7,7,9,.7) 75%, transparent);
+    padding-bottom: 30px;
   }
   .b-top__home { text-decoration: none; }
   .b-top__cta { font: 700 12px/1 var(--f-sans); letter-spacing: .9px; text-transform: uppercase; text-decoration: none; color: var(--champ); padding: 13px 16px; border-radius: 999px; border: 1px solid rgba(223,192,124,.4); }
@@ -492,10 +625,10 @@ const stepCopy = [
   .b-story { position: relative; display: grid; }
   .b-stage {
     position: sticky; top: 0; height: 100svh; z-index: 0;
-    grid-area: 1 / 1; display: grid; place-items: start center;
-    padding-top: 74px; pointer-events: none; perspective: 1600px;
+    grid-area: 1 / 1; display: grid; justify-items: center; align-content: start;
+    padding-top: 78px; pointer-events: none; perspective: 1600px;
   }
-  .b-stage__glow { position: absolute; inset: 10% 0 auto; height: 70%; background: radial-gradient(40% 50% at 50% 40%, rgba(223,192,124,.10), transparent 70%); }
+  .b-stage__glow { position: absolute; inset: 6% 0 auto; height: 70%; background: radial-gradient(42% 46% at 50% 40%, rgba(223,192,124,.10), transparent 70%); }
   .b-chapters { grid-area: 1 / 1; position: relative; z-index: 1; }
 
   .b-phone {
@@ -597,6 +730,27 @@ const stepCopy = [
   .b-ledger .b-row.is-in { opacity: 1; transform: none; max-height: 60px; padding: 8px 0; border-bottom-color: var(--hair); }
   .b-scr--sheet { justify-content: center; padding-inline: 14px; }
   .b-sealed { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+  /* Insights highlights, driven by the letter */
+  .b-hl { padding: 12px; margin: 0 -12px; border-radius: 16px; border: 1px solid transparent; transition: opacity 500ms var(--ease-out), border-color 500ms, background 500ms; display: grid; gap: 8px; }
+  .b-scr--insights { gap: 6px; }
+  .b-scr--insights[data-hl-on] .b-hl { opacity: .32; }
+  .b-scr--insights[data-hl-on="returns"] [data-hl="returns"],
+  .b-scr--insights[data-hl-on="spend"] [data-hl="spend"],
+  .b-scr--insights[data-hl-on="fuel"] [data-hl="fuel"] { opacity: 1; border-color: rgba(223,192,124,.45); background: rgba(223,192,124,.06); }
+  .b-hl__pm { font: 700 14px/1 var(--f-mono); color: var(--champ); margin-left: 4px; }
+  .b-hl__row { display: flex; justify-content: space-between; align-items: baseline; }
+  .b-hl__row b { font: 700 22px/1 var(--f-display); }
+  .b-scr--insights .b-chart { height: 74px; }
+  /* The maker screen */
+  .b-scr--maker { justify-content: space-between; padding-bottom: 28px; }
+  .b-maker { position: relative; display: grid; justify-items: center; gap: 10px; padding-top: 110px; }
+  .b-maker__glow { position: absolute; top: 40px; left: 50%; width: 300px; height: 300px; margin-left: -150px; border-radius: 50%; background: radial-gradient(closest-side, rgba(223,192,124,.22), transparent 75%); }
+  .b-maker :global(.octane-mark) { position: relative; }
+  .b-maker__name { position: relative; margin-top: 14px; font: 700 15px/1 var(--f-mono); letter-spacing: 7px; text-transform: uppercase; padding-left: 7px; }
+  .b-maker__sub { position: relative; font-size: 12px; color: var(--muted); }
+  .b-maker__foot { display: grid; justify-items: center; gap: 8px; text-align: center; }
+  .b-maker__by { font: 700 24px/1.1 var(--f-display); }
+  .b-maker__chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 8px; }
   .b-sealed__check { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--champ); color: var(--ink); }
   .b-sealed__h { font: 700 26px/1.1 var(--f-display); }
   .b-sealed__note { font-size: 14px; color: var(--muted); padding-bottom: 14px; border-bottom: 1px solid var(--hair); }
@@ -604,46 +758,81 @@ const stepCopy = [
   .b-sealed__save { font: 700 22px/1 var(--f-sans); margin-top: 6px; }
   .b-sealed__fine { font-size: 12.5px; }
 
-  /* chapters */
-  .b-ch { min-height: 100svh; display: flex; align-items: flex-end; padding: 0 var(--pad) 8svh; }
-  .b-ch--step, .b-ch--range-intro { min-height: 70svh; }
-  .b-ch__panel { width: 100%; padding: 30px 0 0; background: linear-gradient(transparent, var(--canvas) 22%); position: relative; }
-  .b-ch__panel::before { content: ""; position: absolute; inset: -60px calc(-1 * var(--pad)) 0; background: linear-gradient(transparent, var(--canvas) 34%); z-index: -1; }
-  .b-h1 { font-size: clamp(3.1rem, 5.6vw, 5.4rem); letter-spacing: -0.04em; line-height: .95; }
-  .b-sub { margin-top: 20px; max-width: 42ch; font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.6; color: var(--muted); }
-  .b-ch--hero :global(.play-cta) { margin-top: 28px; }
-  .b-letter__p { font-size: 16px; line-height: 1.65; margin-top: 1em; max-width: 34rem; }
-  .b-letter__p--lead { font: 700 clamp(1.4rem, 2.6vw, 2.2rem)/1.2 var(--f-display); letter-spacing: -0.02em; margin-top: 0; }
-  .b-sign { margin-top: 22px; }
-  .b-sign :global(.signature) { width: 170px; }
-  .b-sign p { margin-top: 8px; font-size: 14px; color: var(--muted); }
-  .b-sign strong { color: var(--ivory); }
-  .b-fig { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-  .b-fig .t-display { font-size: clamp(4rem, 9vw, 7.5rem); line-height: .85; letter-spacing: -0.05em; }
+  /* ---------- Chapters ----------
+     Phone: each chapter is a gap where the phone shows its new screen, then a
+     sheet (the app's own bottom-sheet) slides up over it carrying the story.
+     Desktop: text in a wide left column, the phone sticky in the right one. */
+  .b-ch { position: relative; padding: 0 12px; }
+  .b-ch::before { content: ""; display: block; height: 62svh; }
+  .b-ch--hero::before { height: min(calc(var(--pb) - 150px), 44svh); }
+  .b-ch--letter2::before, .b-ch--step::before { height: 52svh; }
+  .b-ch__panel {
+    position: relative; padding: 14px 22px 34px; border-radius: 28px;
+    background: linear-gradient(180deg, #131317, #0d0d10);
+    border: 1px solid var(--hair-bright);
+    box-shadow: 0 -24px 60px rgba(0,0,0,.7), 0 30px 60px rgba(0,0,0,.6);
+  }
+  .b-ch__panel::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 22px; border-radius: 2px; background: var(--hair-bright); }
+  .b-ch--hero .b-ch__panel { padding-bottom: 30px; }
+
+  .b-h1 { font-size: clamp(2.9rem, 12.5vw, 5.6rem); letter-spacing: -0.04em; line-height: .95; }
+  .b-sub { margin-top: 20px; max-width: 46ch; font-size: clamp(1rem, 1.25vw, 1.3rem); line-height: 1.6; color: var(--muted); }
+  .b-ch--hero :global(.play-cta) { margin-top: 26px; }
+
+  /* Letter */
+  .b-dateline { display: flex; align-items: center; gap: 12px; color: var(--muted); margin-bottom: 22px; }
+  .b-lead { font: 700 clamp(1.65rem, 3.1vw, 2.85rem)/1.2 var(--f-display); letter-spacing: -0.02em; text-wrap: pretty; }
+  .b-lead mark {
+    color: inherit; background: linear-gradient(var(--champ), var(--champ)) 0 100% / 0% 2px no-repeat;
+    padding-bottom: 2px; transition: background-size 900ms var(--ease-expo);
+  }
+  .b-lead mark.is-lit { background-size: 100% 2px; }
+  :global(html.rm) .b-lead mark { background-size: 100% 2px; transition: none; }
+  .b-letter__p { font-size: clamp(1.05rem, 1.3vw, 1.35rem); line-height: 1.7; margin-top: 1.15em; max-width: 36rem; text-wrap: pretty; }
+  .b-letter__p:first-child { margin-top: 0; }
+  .b-sign { margin-top: 34px; padding-top: 22px; border-top: 1px solid var(--hair); display: grid; gap: 10px; max-width: 36rem; }
+  .b-sign :global(.signature) { width: 230px; }
+  .b-sign__who { display: grid; gap: 6px; }
+  .b-sign__name { font: 700 1.4rem/1.1 var(--f-display); }
+  .b-sign__who .t-micro { color: var(--subtle); }
+
+  /* Pillars */
+  .b-fig { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+  .b-fig .t-display { font-size: clamp(3.8rem, 9vw, 7.5rem); line-height: .85; letter-spacing: -0.05em; }
+  .b-ch--pillar:nth-of-type(4) .b-fig .t-display { color: var(--champ); }
   .b-fig .t-micro { color: var(--muted); }
-  .b-ch__h { margin-top: 18px; font: 700 clamp(1.6rem, 2.8vw, 2.4rem)/1.1 var(--f-display); letter-spacing: -0.02em; }
-  .b-ch__h--big { font-size: clamp(2.4rem, 5vw, 4.4rem); margin: 0 0 20px; }
-  .b-claims { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 9px; max-width: 46ch; }
-  .b-claims li { padding-left: 20px; position: relative; color: var(--muted); line-height: 1.5; }
-  .b-claims li::before { content: ""; position: absolute; left: 0; top: .7em; width: 9px; height: 1px; background: var(--champ); }
-  .b-step { display: grid; gap: 12px; max-width: 34ch; font: 700 clamp(1.3rem, 2.2vw, 1.9rem)/1.25 var(--f-display); letter-spacing: -0.015em; }
+  .b-ch__h { margin-top: 16px; font: 700 clamp(1.6rem, 2.8vw, 2.5rem)/1.1 var(--f-display); letter-spacing: -0.02em; }
+  .b-ch__h--big { font-size: clamp(2.3rem, 5vw, 4.4rem); margin: 0 0 20px; }
+  .b-claims { list-style: none; margin: 22px 0 0; padding: 0; max-width: 54ch; border-top: 1px solid var(--hair); }
+  .b-claims li { padding: 13px 0 13px 24px; position: relative; color: var(--muted); line-height: 1.5; font-size: clamp(15px, 1.05vw, 18px); border-bottom: 1px solid var(--hair); }
+  .b-claims li::before { content: ""; position: absolute; left: 0; top: 1.45em; width: 10px; height: 1px; background: var(--champ); }
+  .b-step { display: grid; gap: 14px; max-width: 28ch; font: 700 clamp(1.35rem, 2.4vw, 2.5rem)/1.2 var(--f-display); letter-spacing: -0.015em; }
   .b-step .t-micro { color: var(--champ); letter-spacing: 1.6px; }
 
   @media (min-width: 900px) {
-    .b-story { grid-template-columns: 1fr 1fr; }
-    .b-stage { grid-area: 1 / 2; place-items: center; padding-top: 0; align-content: center; }
+    .b-story {
+      grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
+      column-gap: clamp(48px, 6vw, 120px);
+      padding-inline: var(--gut);
+    }
+    .b-stage { grid-area: 1 / 2; align-content: center; padding-top: 40px; }
     .b-chapters { grid-area: 1 / 1; }
-    .b-ch { align-items: center; padding: 0 0 0 var(--pad); }
-    .b-ch--step, .b-ch--range-intro { min-height: 80vh; }
-    .b-ch__panel { background: none; padding: 0; max-width: 560px; }
+    .b-ch { min-height: 100vh; display: flex; align-items: center; padding: 0; }
+    .b-ch::before { display: none; }
+    .b-ch--step, .b-ch--range-intro { min-height: 78vh; }
+    .b-ch--letter { min-height: 140vh; }
+    .b-ch--letter2 { min-height: 120vh; }
+    .b-ch__panel { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0; width: 100%; max-width: 640px; }
     .b-ch__panel::before { display: none; }
-    .b-ch:not(.b-ch--hero) .b-ch__panel { opacity: .28; transition: opacity 500ms; }
+    .b-ch:not(.b-ch--hero) .b-ch__panel { opacity: .22; transition: opacity 600ms var(--ease-out); }
     .b-ch.is-active .b-ch__panel { opacity: 1; }
-    .b-letter__p { font-size: 17px; }
+    :global(html.rm) .b-ch .b-ch__panel { opacity: 1; }
+    .b-h1 { font-size: clamp(3.4rem, 5.4vw, 5.8rem); }
+    .b-ch--letter .b-ch__panel { position: sticky; top: 22vh; align-self: flex-start; margin-top: 22vh; }
   }
 
   /* ---------- Try ---------- */
-  .b-try { display: grid; gap: 40px; padding: clamp(100px, 14vw, 180px) var(--pad); border-top: 1px solid var(--hair); }
+  .b-try { display: grid; gap: 40px; padding: clamp(100px, 14vw, 180px) var(--gut); border-top: 1px solid var(--hair); }
   .b-try__p { margin-top: 18px; max-width: 46ch; color: var(--muted); line-height: 1.6; font-size: 17px; }
   .b-try__fine { margin-top: 14px; color: var(--subtle); }
   .b-demo { width: min(100%, 440px); display: grid; gap: 16px; padding: 24px; border-radius: 28px; background: var(--elevated); border: 1px solid var(--hair-bright); box-shadow: 0 30px 80px -30px rgba(0,0,0,.9); }
@@ -652,7 +841,7 @@ const stepCopy = [
   .b-demo__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .b-in { display: grid; gap: 8px; position: relative; }
   .b-in--wide { grid-column: 1 / -1; }
-  .b-in input { width: 100%; height: 60px; padding: 0 46px 0 16px; border-radius: 16px; border: 1px solid var(--hair-bright); background: var(--surface); color: var(--ivory); font: 700 24px/1 var(--f-mono); font-variant-numeric: tabular-nums; caret-color: var(--champ); }
+  .b-in input { width: 100%; height: 60px; padding: 0 42px 0 14px; border-radius: 16px; border: 1px solid var(--hair-bright); background: var(--surface); color: var(--ivory); font: 700 clamp(19px, 5.2vw, 24px)/1 var(--f-mono); font-variant-numeric: tabular-nums; caret-color: var(--champ); }
   .b-in input::placeholder { color: var(--subtle); }
   .b-in input:focus { outline: none; border-color: var(--champ); }
   .b-in em { position: absolute; right: 16px; bottom: 22px; font: 500 11px/1 var(--f-mono); font-style: normal; color: var(--muted); }
@@ -673,33 +862,106 @@ const stepCopy = [
     .b-demo { justify-self: center; }
   }
 
-  /* ---------- Features (tabs) ---------- */
-  .b-features { padding: clamp(100px, 12vw, 160px) var(--pad); border-top: 1px solid var(--hair); }
-  .b-features__p { margin-top: 14px; color: var(--muted); max-width: 46ch; }
-  .b-tabs { display: grid; gap: 28px; margin-top: 48px; }
-  .b-tabs__list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); }
-  .b-tab { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hair-bright); font: 600 14px/1.2 var(--f-sans); color: var(--muted); white-space: nowrap; }
-  .b-tab__n { font-size: 11px; color: var(--subtle); }
-  .b-tab[aria-selected="true"] { background: var(--champ-soft); border-color: var(--champ); color: var(--ivory); }
-  .b-tab[aria-selected="true"] .b-tab__n { color: var(--champ); }
-  .b-tab:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
-  .b-feat { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 18px 0; border-bottom: 1px solid var(--hair); }
-  .b-feat__name { font: 700 17px/1.3 var(--f-sans); }
-  .b-feat__detail { color: var(--muted); line-height: 1.5; }
-  .b-feat__ref { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; color: var(--subtle); text-decoration: none; }
-  .b-feat__ref:hover { color: var(--champ); }
+  /* ---------- Features: explorer ---------- */
+  .b-features { padding: clamp(100px, 12vw, 170px) var(--gut); border-top: 1px solid var(--hair); background: radial-gradient(50% 40% at 80% 10%, rgba(223,192,124,.05), transparent 70%); }
+  .b-features__head { display: grid; gap: 18px; }
+  .b-count { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 20px; }
+  .b-count__n { font-size: clamp(6rem, 18vw, 13rem); line-height: .8; letter-spacing: -0.06em; color: var(--champ); }
+  .b-count__t { font: 700 clamp(1.9rem, 4vw, 3.6rem)/1 var(--f-display); letter-spacing: -0.03em; }
+  .b-features__p { color: var(--muted); max-width: 48ch; line-height: 1.6; font-size: 16.5px; }
+
+  .b-explorer { display: grid; gap: 22px; margin-top: clamp(40px, 6vw, 80px); }
+  .b-explorer__list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--gut)); padding: 2px var(--gut) 6px; }
+  .b-gtab { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hair-bright); font: 600 14px/1.2 var(--f-sans); color: var(--muted); white-space: nowrap; transition: color 220ms, background 220ms, border-color 220ms; }
+  .b-gtab__n { font-size: 11px; color: var(--subtle); }
+  .b-gtab[aria-selected="true"] { background: var(--champ-soft); border-color: var(--champ); color: var(--ivory); }
+  .b-gtab[aria-selected="true"] .b-gtab__n { color: var(--champ); }
+  .b-gtab:hover { color: var(--ivory); }
+  .b-gtab:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
+  .b-gpanel:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 8px; border-radius: 22px; }
+
+  .vg {
+    position: relative; overflow: hidden; min-height: 200px; padding: 26px 24px 44px; border-radius: 22px;
+    background: radial-gradient(80% 120% at 90% 0%, rgba(223,192,124,.10), transparent 60%), linear-gradient(160deg, #16161b, #0c0c0f);
+    border: 1px solid var(--hair-bright);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 30px 70px -30px rgba(0,0,0,.9);
+    display: grid; align-content: center;
+  }
+  .vg-tag { position: absolute; left: 24px; bottom: 16px; color: var(--subtle); letter-spacing: 1.4px; font-size: 9px; }
+  .vg-big { display: inline-flex; align-items: baseline; gap: 6px; font: 700 clamp(2.4rem, 5vw, 3.4rem)/1 var(--f-display); letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
+  .vg-big small { font: 700 13px/1 var(--f-mono); color: var(--muted); letter-spacing: 1px; }
+  .vg-mono { font: 500 12px/1.4 var(--f-mono); }
+  .vg-log { display: grid; gap: 22px; }
+  .vg-readout { display: grid; gap: 8px; }
+  .vg-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .vg-fields > span { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 54px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--hair-bright); background: var(--surface); position: relative; }
+  .vg-fields em { position: absolute; top: -8px; left: 12px; padding: 0 6px; background: #121216; font: 700 8.5px/1.4 var(--f-mono); letter-spacing: 1.4px; text-transform: uppercase; font-style: normal; color: var(--subtle); }
+  .vg-fields b { font: 700 20px/1 var(--f-mono); }
+  .vg-fields i { font: 500 10px/1 var(--f-mono); font-style: normal; color: var(--muted); }
+  .vg-fields__wide { grid-column: 1 / -1; }
+  .vg-engine { display: grid; gap: 18px; }
+  .vg-band { position: relative; height: 36px; border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); margin-bottom: 14px; }
+  .vg-band span { position: absolute; top: 5px; bottom: 5px; left: 47.5%; width: 15%; border-radius: 7px; background: rgba(223,192,124,.32); border: 1px solid rgba(243,217,153,.7); }
+  .vg-band i { position: absolute; top: calc(100% + 6px); left: var(--x); transform: translateX(-50%); font: 500 9.5px/1 var(--f-mono); font-style: normal; color: var(--subtle); }
+  .vg-split { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--hair); padding-top: 14px; }
+  .vg-split span { display: grid; gap: 6px; }
+  .vg-split span + span { padding-left: 14px; border-left: 1px solid var(--hair); }
+  .vg-split b { font: 700 16px/1 var(--f-mono); }
+  .vg-garage { display: flex; justify-content: center; height: 150px; position: relative; }
+  .vg-chip {
+    position: absolute; top: 8px; left: 50%; width: min(58%, 260px); aspect-ratio: 1.6; border-radius: 16px; padding: 14px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    background: radial-gradient(70% 90% at 88% 14%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), linear-gradient(135deg, var(--a), var(--b));
+    border: 1px solid var(--hair-bright); box-shadow: 0 14px 30px rgba(0,0,0,.6);
+    transform: translateX(calc(-50% + (var(--n) - 2) * 21%)) rotate(calc((var(--n) - 2) * 6deg)); transform-origin: 50% 140%;
+    z-index: calc(5 - var(--n));
+  }
+  .vg-chip em { font: 700 8.5px/1 var(--f-mono); letter-spacing: 1.4px; text-transform: uppercase; font-style: normal; color: var(--acc); }
+  .vg-chip b { font: 700 28px/1 var(--f-display); }
+  .vg-insights { display: grid; gap: 12px; }
+  .vg-insights__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
+  .vg-insights__top .b-lbl { width: 100%; }
+  .vg-insights svg { width: 100%; height: 90px; }
+  .vg-prices { display: grid; gap: 0; }
+  .vg-price { display: grid; grid-template-columns: 1fr auto 92px; gap: 14px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
+  .vg-price b { font: 700 16px/1 var(--f-mono); }
+  .vg-price small { color: var(--muted); font-size: 10px; }
+  .vg-price em { justify-self: end; font: 500 10.5px/1 var(--f-mono); font-style: normal; padding: 5px 8px; border-radius: 99px; border: 1px solid currentColor; }
+  .vg-prices .vg-mono { margin-top: 12px; }
+  .vg-privacy { display: grid; gap: 18px; }
+  .vg-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .vg-pills .b-pill { font-size: 11px; padding: 8px 12px; }
+  .vg-erase { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(248,113,113,.3); background: rgba(248,113,113,.07); }
+  .vg-erase b { color: var(--crimson); font-size: 15px; }
+  .vg-erase span { color: var(--muted); font-size: 13px; }
+  .vg-polish { display: grid; justify-items: start; gap: 18px; }
+  .vg-update { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 99px; background: var(--raised); border: 1px solid rgba(223,192,124,.45); font: 600 13px/1 var(--f-sans); }
+  .vg-neo .neo__face { min-height: 46px; }
+
+  .b-frows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
+  .b-frow { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 6px 16px; padding: 18px 0; border-bottom: 1px solid var(--hair); }
+  .b-frow__name { font: 700 16.5px/1.3 var(--f-sans); }
+  .b-frow__detail { grid-column: 1; color: var(--muted); line-height: 1.55; font-size: 15px; }
+  .b-frow__ref { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; color: var(--subtle); text-decoration: none; padding: 2px 0 10px 10px; }
+  .b-frow__ref:hover { color: var(--champ); }
+
   @media (min-width: 900px) {
-    .b-features__head { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
-    .b-tabs { grid-template-columns: 320px 1fr; gap: 64px; }
-    .b-tabs__list { flex-direction: column; margin: 0; padding: 0; overflow: visible; }
-    .b-tab { border-radius: 14px; white-space: normal; min-height: 52px; }
-    .b-feat { grid-template-columns: 220px 1fr auto; align-items: baseline; }
-    .b-feat__detail { grid-column: 2; grid-row: 1; }
-    .b-feat__ref { grid-column: 3; grid-row: 1; }
+    .b-features__head { grid-template-columns: auto 1fr; align-items: end; column-gap: 64px; }
+    .b-features__p { justify-self: end; text-align: left; }
+    .b-explorer { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: clamp(40px, 5vw, 88px); align-items: start; }
+    .b-explorer__list { position: sticky; top: 96px; flex-direction: column; gap: 0; margin: 0; padding: 0; overflow: visible; border-top: 1px solid var(--hair-bright); }
+    .b-gtab { display: flex; justify-content: space-between; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; min-height: 64px; padding: 0 4px 0 18px; font: 700 1.2rem/1.2 var(--f-display); white-space: normal; position: relative; }
+    .b-gtab::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--champ); transform: scale(0); transition: transform 360ms var(--ease-expo); }
+    .b-gtab[aria-selected="true"] { background: none; color: var(--ivory); }
+    .b-gtab[aria-selected="true"]::before { transform: scale(1); }
+    .b-gtab__n { font-size: 12px; }
+    .vg { min-height: 240px; padding: 32px 36px 48px; }
+    .vg-tag { left: 36px; }
+    .b-frows { grid-template-columns: 1fr 1fr; column-gap: 48px; }
   }
 
   /* ---------- Now ---------- */
-  .b-now { display: grid; gap: 48px; padding: clamp(100px, 12vw, 160px) var(--pad); border-top: 1px solid var(--hair); }
+  .b-now { display: grid; gap: 48px; padding: clamp(100px, 12vw, 160px) var(--gut); border-top: 1px solid var(--hair); }
   .b-now__stage { display: grid; justify-items: center; }
   .b-phone--scan { --ps: .9; }
   .b-phone__screen--cam { background: radial-gradient(120% 80% at 50% 40%, #1b1a17, #070709); display: grid; align-content: center; padding: 14px; }
@@ -715,8 +977,8 @@ const stepCopy = [
 
   /* ---------- Shipped (rail) ---------- */
   .b-shipped { padding: clamp(100px, 12vw, 160px) 0; border-top: 1px solid var(--hair); }
-  .b-shipped .b-sec-h { padding-inline: var(--pad); }
-  .b-rail { list-style: none; margin: 48px 0 0; padding: 0 var(--pad) 12px; display: grid; grid-auto-flow: column; grid-auto-columns: min(78vw, 340px); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: thin; }
+  .b-shipped .b-sec-h { padding-inline: var(--gut); }
+  .b-rail { list-style: none; margin: 48px 0 0; padding: 0 var(--gut) 12px; display: grid; grid-auto-flow: column; grid-auto-columns: min(78vw, 340px); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gut); scrollbar-width: thin; }
   .b-rail__item { scroll-snap-align: start; display: grid; align-content: start; gap: 10px; padding: 28px 28px 8px 0; margin-right: 28px; border-top: 1px solid var(--champ-shadow); position: relative; }
   .b-rail__item::before { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--champ); }
   .b-rail__ver .t-display { font-size: 2.8rem; }
@@ -726,7 +988,7 @@ const stepCopy = [
   .b-rail:focus-visible { outline-offset: -2px; }
 
   /* ---------- Close ---------- */
-  .b-close { display: grid; gap: 64px; padding: clamp(100px, 12vw, 180px) var(--pad); border-top: 1px solid var(--hair); background: radial-gradient(50% 60% at 20% 30%, rgba(223,192,124,.06), transparent 70%); }
+  .b-close { display: grid; gap: 64px; padding: clamp(100px, 12vw, 180px) var(--gut); border-top: 1px solid var(--hair); background: radial-gradient(50% 60% at 20% 30%, rgba(223,192,124,.06), transparent 70%); }
   .b-close__h { font-size: clamp(2.8rem, 6vw, 5.4rem); letter-spacing: -0.04em; max-width: 10ch; }
   .b-proof { list-style: none; margin: 28px 0 32px; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 22px; }
   .b-proof li { display: inline-flex; gap: 8px; align-items: center; font: 600 15px/1 var(--f-sans); }
@@ -738,7 +1000,7 @@ const stepCopy = [
   .b-together a:hover b { color: var(--champ); }
   @media (min-width: 900px) { .b-close { grid-template-columns: 1.1fr 1fr; gap: 96px; align-items: start; } }
 
-  .b-foot { display: grid; gap: 22px; padding: 48px var(--pad) 96px; border-top: 1px solid var(--hair); }
+  .b-foot { display: grid; gap: 22px; padding: 48px var(--gut) 96px; border-top: 1px solid var(--hair); }
   .b-foot nav { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; color: var(--muted); }
   .b-foot nav a { text-decoration: none; padding: 8px 0; }
   .b-foot p { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: space-between; color: var(--subtle); }
