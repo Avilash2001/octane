@@ -3,6 +3,7 @@ import { gaugeMarkCount } from "./gauge.ts";
 import { limitBounds, parameterRange, type ParametricLimit } from "./parametric-limits.ts";
 import type {
   EconomyRange,
+  EconomyShift,
   EconomyStage,
   FillUp,
   FuelEstimate,
@@ -32,6 +33,11 @@ export const FULL_FILL_TOLERANCE_FLOOR = 0.005;
 export const FULL_FILL_TOLERANCE_CAP = 0.03;
 /** Wide while the range's half-width is over this share of its middle. */
 export const WIDE_HALF_WIDTH_SHARE = 0.15;
+/**
+ * Drift needs the current range wholly more than this share below the
+ * previous window's; a rise, wholly more than this share above.
+ */
+export const DRIFT_SHARE = 0.1;
 
 /** How finely the learned δ and τ are searched for. */
 const LEARNING_PRECISION = 0.0005;
@@ -235,7 +241,9 @@ function smallestFitting(floor: number, cap: number, fits: (v: number) => boolea
  */
 export function computeFuelEstimate(
   vehicle: Vehicle,
-  fillUps: readonly FillUp[]
+  fillUps: readonly FillUp[],
+  /** Set false to skip Drift, which re-solves the previous window. */
+  compareWithPreviousWindow = true
 ): FuelEstimate {
   const ordered = tankOrder(vehicle, fillUps);
   const largestFill = ordered.reduce((max, f) => Math.max(max, f.fuelAmount), 0);
@@ -266,6 +274,8 @@ export function computeFuelEstimate(
     effectiveTankCapacity,
     fullFills: chain.flatMap((c) => (c.fullFill ? [c.fullFill] : [])),
     gaugeCurve: null,
+    drift: null,
+    rise: null,
   });
 
   if (ordered.length < 2) return noRange();
@@ -360,7 +370,38 @@ export function computeFuelEstimate(
   const gaugeCurve = tank.gauge
     ? learnedGaugeCurve(tank, fullFillTolerance, burn, volumeScale)
     : null;
-  return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve };
+  const shifts = compareWithPreviousWindow
+    ? economyShifts(vehicle, ordered, start, economyRange)
+    : null;
+  return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve, ...shifts };
+}
+
+/**
+ * Drift or a rise: the current Economy Range set against the previous
+ * window's, which is the estimate re-solved on the history up to the current
+ * window's first Fill-Up (what Octane showed then), once that holds a whole
+ * window's 8 Fill-Ups. Only a range wholly more than 10% away counts, so
+ * overlapping ranges never alarm.
+ */
+function economyShifts(
+  vehicle: Vehicle,
+  ordered: readonly FillUp[],
+  start: number,
+  current: EconomyRange
+): { drift: EconomyShift | null; rise: EconomyShift | null } | null {
+  // The previous window must be a whole one: a few fills' worth of riding
+  // differs from the next by chance alone.
+  if (start + 1 < ECONOMY_WINDOW_MIN_FILLS) return null;
+  const previous = computeFuelEstimate(vehicle, ordered.slice(0, start + 1), false).economyRange;
+  if (!previous) return null;
+  const shift: EconomyShift = {
+    change: current.middle / previous.middle - 1,
+    since: ordered[start]!.loggedAt,
+    previousRange: previous,
+  };
+  if (current.high < (1 - DRIFT_SHARE) * previous.low) return { drift: shift, rise: null };
+  if (current.low > (1 + DRIFT_SHARE) * previous.high) return { drift: null, rise: shift };
+  return null;
 }
 
 /** The Vehicle's gauge with each Fill-Up's reading on it, or null without a gauge or a reading. */

@@ -1,4 +1,4 @@
-import { claimedEconomyFor, economyRangeLabel } from "./economy-label.ts";
+import { claimedEconomyFor, economyRangeLabel, economyShiftLabel } from "./economy-label.ts";
 import { computeFuelEstimate } from "./fuel-estimate.ts";
 import { getFuelVariantMeta } from "./fuel-prices.ts";
 import type {
@@ -52,7 +52,7 @@ function keptFullFillIds(estimate: FuelEstimate): ReadonlySet<string> {
 export function computeIntervals(
   vehicle: Vehicle,
   fillUps: FillUp[],
-  fullFillIds: ReadonlySet<string> = keptFullFillIds(computeFuelEstimate(vehicle, fillUps))
+  fullFillIds: ReadonlySet<string> = keptFullFillIds(computeFuelEstimate(vehicle, fillUps, false))
 ): IntervalMetric[] {
   const ordered = sortFillUpsAsc(
     fillUps.filter((f) => f.vehicleId === vehicle.id)
@@ -361,6 +361,24 @@ function economyRangeCard(vehicle: Vehicle, estimate: FuelEstimate): InsightCard
   }
 }
 
+/**
+ * Drift ("Economy down ~12% since October: ...") as a warning, or a rise as
+ * a quiet positive note; no card when the economy held steady.
+ */
+function economyShiftCard(estimate: FuelEstimate): InsightCard | null {
+  const label = economyShiftLabel(estimate);
+  if (!label) return null;
+  const drift = label.kind === "drift";
+  return {
+    id: drift ? "drift" : "economy-rise",
+    title: drift ? "Drift" : "Economy Up",
+    metric: label.headline,
+    detail: label.sentence,
+    tone: drift ? "warning" : "positive",
+    category: "efficiency",
+  };
+}
+
 export function computeFleetAnalytics(params: {
   vehicles: Vehicle[];
   fillUps: FillUp[];
@@ -413,6 +431,8 @@ export function computeFleetAnalytics(params: {
 
     const economyCard = economyRangeCard(vehicle, analytics.fuelEstimate);
     if (economyCard) insights.push(economyCard);
+    const shiftCard = economyShiftCard(analytics.fuelEstimate);
+    if (shiftCard) insights.push(shiftCard);
 
     if (
       analytics.timeSinceLastFillMs !== null &&

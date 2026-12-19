@@ -227,6 +227,23 @@ export interface GaugeCurve {
 }
 
 /**
+ * A lasting change in Fuel Economy: the current window's Economy Range set
+ * against the previous window's (the window that ended where this one
+ * starts), as Octane showed it then.
+ */
+export interface EconomyShift {
+  /**
+   * Middle to middle, as a share of the previous window's middle: −0.12 is
+   * "down ~12%".
+   */
+  change: number;
+  /** When the current window began: its first Fill-Up's `loggedAt`, which closed the previous window. */
+  since: string;
+  /** The previous window's Economy Range. */
+  previousRange: EconomyRange;
+}
+
+/**
  * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
  * from the whole history on every call.
  */
@@ -247,6 +264,18 @@ export interface FuelEstimate {
    * Readings that fit the history; null otherwise.
    */
   gaugeCurve: GaugeCurve | null;
+  /**
+   * Drift: present only when the current Economy Range sits wholly more than
+   * 10% below the previous window's (its high under 90% of that low), so
+   * overlapping ranges never alarm. Null otherwise.
+   */
+  drift: EconomyShift | null;
+  /**
+   * The mirror of Drift, for a quiet positive note: the current range wholly
+   * more than 10% above the previous window's (its low over 110% of that
+   * high). Null otherwise.
+   */
+  rise: EconomyShift | null;
 }
 
 export interface VehicleAnalytics {

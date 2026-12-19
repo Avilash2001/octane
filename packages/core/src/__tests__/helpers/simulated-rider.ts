@@ -22,6 +22,11 @@ export interface SimulatedRiderOptions {
   seed: number;
   /** Typical Fuel Economy, km/L. */
   economy: number;
+  /**
+   * A lasting change in typical economy: from day `fromDay` on, the rider
+   * gets `economy × factor` (0.85 for a 15% fall, as a worn chain might cause).
+   */
+  economyChange?: { fromDay: number; factor: number };
   /** Each Interval's economy strays up to this share either side of typical. */
   ridingVariation: number;
   /** The real tank, in litres. */
@@ -107,9 +112,16 @@ export function simulateRider(options: SimulatedRiderOptions): SimulatedRider {
   let burnedSinceLast = 0;
   const endMs = startMs + options.days * MS_PER_DAY;
 
+  const typicalNow = () => {
+    const change = options.economyChange;
+    return change && atMs >= startMs + change.fromDay * MS_PER_DAY
+      ? options.economy * change.factor
+      : options.economy;
+  };
+
   const ride = (km: number) => {
     const intervalEconomy =
-      options.economy * (1 + between(-options.ridingVariation, options.ridingVariation));
+      typicalNow() * (1 + between(-options.ridingVariation, options.ridingVariation));
     const distance = Math.max(1, Math.floor(Math.min(km, (level - 0.05) * intervalEconomy)));
     const burned = distance / intervalEconomy;
     level -= burned;
@@ -142,7 +154,7 @@ export function simulateRider(options: SimulatedRiderOptions): SimulatedRider {
     fillNumber++;
     if (habit.kind === "full") {
       const target = capacity * between(habit.refillAt[0], habit.refillAt[1]);
-      ride(Math.max(1, (level - target) * options.economy));
+      ride(Math.max(1, (level - target) * typicalNow()));
       fillTo(true, 0);
       continue;
     }
