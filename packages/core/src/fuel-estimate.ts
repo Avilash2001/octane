@@ -1,11 +1,15 @@
 import { guessFullFill } from "./full-fill.ts";
-import { parameterRange, type ParametricLimit } from "./parametric-limits.ts";
+import { gaugeMarkCount } from "./gauge.ts";
+import { limitBounds, parameterRange, type ParametricLimit } from "./parametric-limits.ts";
 import type {
   EconomyRange,
   EconomyStage,
   FillUp,
   FuelEstimate,
   FullFillUse,
+  GaugeCurve,
+  GaugeReading,
+  LevelSpan,
   Vehicle,
 } from "./types.ts";
 import { MS_PER_DAY } from "./units.ts";
@@ -76,10 +80,78 @@ interface TankChain {
   windowDistance: number;
   /** Effective Tank Capacity; null when the Vehicle has none. */
   capacity: number | null;
+  /** The Gauge Readings in the solve (one per fill), or null when it leaves the gauge out. */
+  gauge: TankGauge | null;
+}
+
+interface TankGauge {
+  markCount: number;
+  readings: readonly (GaugeReading | null)[];
 }
 
 /** Node of the room left after fill i; node 0 is the fixed zero. */
 const roomAfter = (i: number) => i + 1;
+/**
+ * Gauge nodes follow the fills: the room above the level where k marks start
+ * showing (k = 1..n), then the room above the Reserve threshold. Room is the
+ * capacity less the level, so a higher level is less room.
+ */
+const markStartNode = (chain: TankChain, k: number) => chain.fills.length + k;
+const reserveNode = (chain: TankChain) => chain.fills.length + chain.gauge!.markCount + 1;
+const nodeCount = (chain: TankChain) =>
+  chain.fills.length + 1 + (chain.gauge ? chain.gauge.markCount + 1 : 0);
+
+/**
+ * The Gauge Curve's limits: its boundaries in order between empty and full,
+ * each within a bar-width of evenly spaced, and every Gauge Reading as an
+ * Anchor on the level before its fill.
+ */
+function gaugeLimits(chain: TankChain): ParametricLimit[] {
+  const { fills, capacity } = chain;
+  const { markCount: n, readings } = chain.gauge!;
+  const C = capacity!;
+  const barWidth = C / n;
+  const start = (k: number) => markStartNode(chain, k);
+  const reserve = reserveNode(chain);
+  const limits: ParametricLimit[] = [];
+  const atMost = (from: number, to: number, constant: number) =>
+    limits.push({ from, to, constant, slope: 0 });
+
+  // 0 ≤ Reserve ≤ start(1) ≤ … ≤ start(n) ≤ C, as rooms C ≥ … ≥ 0.
+  atMost(start(n), 0, 0);
+  for (let k = 1; k < n; k++) atMost(start(k), start(k + 1), 0);
+  atMost(reserve, start(1), 0);
+  atMost(0, reserve, C);
+  // Evenly, k marks start at (k − 1) bar-widths; each may stray one bar-width.
+  for (let k = 1; k <= n; k++) {
+    const lowest = Math.max(0, (k - 2) * barWidth);
+    const highest = Math.min(C, k * barWidth);
+    atMost(0, start(k), C - lowest);
+    atMost(start(k), 0, highest - C);
+  }
+  // Reserve starts within a bar-width of empty.
+  atMost(reserve, 0, barWidth - C);
+
+  // The level before fill i is C − (room after it + amount).
+  for (let i = 0; i < fills.length; i++) {
+    const reading = readings[i];
+    if (reading === null || reading === undefined) continue;
+    const amount = fills[i]!.amount;
+    const room = roomAfter(i);
+    const levelAtLeast = (node: number) => atMost(node, room, -amount);
+    const levelAtMost = (node: number) => atMost(room, node, amount);
+    if (reading === "reserve") {
+      levelAtMost(reserve);
+    } else if (reading === 0) {
+      levelAtLeast(reserve);
+      levelAtMost(start(1));
+    } else {
+      levelAtLeast(start(reading));
+      if (reading < n) levelAtMost(start(reading + 1));
+    }
+  }
+  return limits;
+}
 
 function buildLimits(
   chain: TankChain,
@@ -129,13 +201,14 @@ function buildLimits(
   const { windowAmount, windowDistance } = chain;
   limits.push({ from: first, to: last, constant: -windowAmount, slope: windowDistance });
   limits.push({ from: last, to: first, constant: windowAmount, slope: -windowDistance });
+  if (chain.gauge) limits.push(...gaugeLimits(chain));
   return limits;
 }
 
 /** The window's typical burn per distance for these δ and τ, or null when nothing fits. */
 function typicalBurn(chain: TankChain, fullFillTolerance: number, ridingVariation: number) {
   return parameterRange(
-    chain.fills.length + 1,
+    nodeCount(chain),
     buildLimits(chain, fullFillTolerance, ridingVariation),
     chain.windowAmount / chain.windowDistance
   );
@@ -192,6 +265,7 @@ export function computeFuelEstimate(
     ridingVariation,
     effectiveTankCapacity,
     fullFills: chain.flatMap((c) => (c.fullFill ? [c.fullFill] : [])),
+    gaugeCurve: null,
   });
 
   if (ordered.length < 2) return noRange();
@@ -200,8 +274,12 @@ export function computeFuelEstimate(
   if (!(odometerSpan > 0) || !(volumeScale > 0)) return noRange();
   const distanceScale = odometerSpan / (windowFillCount - 1);
 
+  // The gauge joins the solve only with a Tank Capacity to place its marks
+  // in, and once there is a reading.
+  const gaugeReadings = effectiveTankCapacity === null ? null : gaugeReadingsOf(vehicle, ordered);
+
   // The chain as it stands, in scaled units, with the Full Fills still in use.
-  const currentChain = (): TankChain => {
+  const currentChain = (gauge: TankGauge | null): TankChain => {
     const fills = chain.map((c) => ({
       amount: c.fillUp.fuelAmount / volumeScale,
       full: c.fullFill?.used === true,
@@ -222,30 +300,32 @@ export function computeFuelEstimate(
       windowAmount,
       windowDistance,
       capacity: effectiveTankCapacity === null ? null : effectiveTankCapacity / volumeScale,
+      gauge,
     };
   };
   const fitsAtAll = (c: TankChain) =>
     typicalBurn(c, FULL_FILL_TOLERANCE_CAP, RIDING_VARIATION_CAP) !== null;
 
-  let tank = currentChain();
-  // A history that doesn't fit first loses a guessed Full Fill, latest first.
-  if (!fitsAtAll(tank)) {
-    const guessed = chain.filter((c) => c.fullFill?.source === "guess").reverse();
-    let fixed = false;
+  // A history that doesn't fit first loses a guessed Full Fill, latest first;
+  // then, if its Gauge Readings are what won't fit, every reading. Singling
+  // out the one wrong reading is the Conflict ticket's chain-breaking.
+  const guessed = chain.filter((c) => c.fullFill?.source === "guess").reverse();
+  const fitChain = (gauge: TankGauge | null): TankChain | null => {
+    for (const c of guessed) c.fullFill!.used = true;
+    if (fitsAtAll(currentChain(gauge))) return currentChain(gauge);
     for (const c of guessed) {
       c.fullFill!.used = false;
-      if (fitsAtAll(currentChain())) {
-        fixed = true;
-        break;
-      }
+      if (fitsAtAll(currentChain(gauge))) return currentChain(gauge);
       c.fullFill!.used = true;
     }
-    if (!fixed) for (const c of guessed) c.fullFill!.used = false;
-    tank = currentChain();
-    // Breaking the chain at a Conflict comes with the Conflict ticket; until
-    // then a history that still doesn't fit gets no range.
-    if (!fitsAtAll(tank)) return noRange();
-  }
+    for (const c of guessed) c.fullFill!.used = false;
+    return fitsAtAll(currentChain(gauge)) ? currentChain(gauge) : null;
+  };
+  // Breaking the chain at a Conflict comes with the Conflict ticket; until
+  // then a history that still doesn't fit gets no range.
+  const fitted = fitChain(gaugeReadings) ?? (gaugeReadings ? fitChain(null) : null);
+  if (!fitted) return noRange();
+  const tank = fitted;
 
   const fullFillTolerance = smallestFitting(
     FULL_FILL_TOLERANCE_FLOOR,
@@ -277,5 +357,69 @@ export function computeFuelEstimate(
   const economyRange: EconomyRange = { low, high, middle, halfWidth };
   const stage: EconomyStage = halfWidth > WIDE_HALF_WIDTH_SHARE * middle ? "wide" : "narrow";
 
-  return { ...noRange(ridingVariation), economyRange, stage };
+  const gaugeCurve = tank.gauge
+    ? learnedGaugeCurve(tank, fullFillTolerance, burn, volumeScale)
+    : null;
+  return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve };
+}
+
+/** The Vehicle's gauge with each Fill-Up's reading on it, or null without a gauge or a reading. */
+function gaugeReadingsOf(vehicle: Vehicle, ordered: readonly FillUp[]): TankGauge | null {
+  if (!vehicle.gauge) return null;
+  const markCount = gaugeMarkCount(vehicle.gauge);
+  if (!(Number.isInteger(markCount) && markCount > 0)) return null;
+  const readings = ordered.map((f): GaugeReading | null => {
+    const reading = f.gaugeReading ?? null;
+    if (reading === "reserve") return reading;
+    // A reading the gauge can't show (it was changed since) says nothing.
+    return typeof reading === "number" && Number.isInteger(reading) && reading >= 0 && reading <= markCount
+      ? reading
+      : null;
+  });
+  return readings.some((r) => r !== null) ? { markCount, readings } : null;
+}
+
+/** Evenly spaced points across the typical-burn range at which the Gauge Curve's spans are read. */
+const GAUGE_CURVE_SAMPLES = 9;
+
+/**
+ * Where each mark starts, and Reserve, as spans in the Vehicle's volume unit:
+ * the union of what each sampled typical burn allows. A bound can peak
+ * between samples, so a span may fall a little short of everything the whole
+ * range allows; it never claims more than the history allows.
+ */
+function learnedGaugeCurve(
+  tank: TankChain,
+  fullFillTolerance: number,
+  burn: { low: number; high: number },
+  volumeScale: number
+): GaugeCurve {
+  const { markCount } = tank.gauge!;
+  const C = tank.capacity!;
+  const limits = buildLimits(tank, fullFillTolerance, RIDING_VARIATION_CAP);
+  const nodes = nodeCount(tank);
+  const spans = new Map<number, LevelSpan>();
+  for (let s = 0; s < GAUGE_CURVE_SAMPLES; s++) {
+    const p = burn.low + ((burn.high - burn.low) * s) / (GAUGE_CURVE_SAMPLES - 1);
+    // Most room above a boundary is its lowest level, and the reverse.
+    const mostRoom = limitBounds(nodes, limits, p, 0, "from");
+    const leastRoom = limitBounds(nodes, limits, p, 0, "to");
+    const read = (node: number) => {
+      const low = Math.max(0, C - mostRoom[node]!) * volumeScale;
+      const high = Math.min(C, C + leastRoom[node]!) * volumeScale;
+      const seen = spans.get(node);
+      spans.set(node, seen ? { low: Math.min(seen.low, low), high: Math.max(seen.high, high) } : { low, high });
+    };
+    for (let k = 1; k <= markCount; k++) read(markStartNode(tank, k));
+    read(reserveNode(tank));
+  }
+
+  const markStartsAt = Array.from({ length: markCount }, (_, i) => spans.get(markStartNode(tank, i + 1))!);
+  const middles = [...markStartsAt.map((s) => (s.low + s.high) / 2), C * volumeScale];
+  return {
+    markCount,
+    markStartsAt,
+    fuelPerMark: markStartsAt.map((_, i) => middles[i + 1]! - middles[i]!),
+    reserveBelow: spans.get(reserveNode(tank))!,
+  };
 }
