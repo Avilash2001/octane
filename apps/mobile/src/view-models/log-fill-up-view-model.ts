@@ -18,6 +18,7 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
+import type { DashboardLayoutCandidate } from "../scan/dashboard-layout.ts";
 import type { ScanFieldReading, ScanGaugeReading, ScanReading } from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
@@ -187,6 +188,11 @@ export interface FillUpForm {
    * or null once the rider sets the day (or no photo had a date).
    */
   dateFromPhoto: ScanSlot | null;
+  /**
+   * The Dashboard Layout the Dashboard Photo read, with the values it read:
+   * Seal saves it only if those are sealed unchanged.
+   */
+  layoutCandidate: DashboardLayoutCandidate | null;
 }
 
 export type FillUpFormAction =
@@ -210,6 +216,8 @@ export type FillUpFormAction =
       gauge?: ScanGaugeReading;
       /** A gallery photo's day, from its taken-at time (see `photoDaysAgo`). */
       daysAgo?: number;
+      /** A Dashboard Photo's layout candidate, for the Vehicle it was read for. */
+      layout?: { vehicleId: string; layout: NonNullable<ScanReading["layout"]> };
     };
 
 /** A blank Log Fill-Up form. */
@@ -226,6 +234,7 @@ export function newFillUpForm(): FillUpForm {
     scanTags: {},
     photos: {},
     dateFromPhoto: null,
+    layoutCandidate: null,
   };
 }
 
@@ -243,6 +252,7 @@ export function fillUpFormOf(fillUp: FillUp): FillUpForm {
     scanTags: {},
     photos: {},
     dateFromPhoto: null,
+    layoutCandidate: null,
   };
 }
 
@@ -254,7 +264,9 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       return { ...form, inputs: { ...form.inputs, [action.field]: action.text }, scanTags };
     }
     case "vehicleSelected": {
-      // The grade follows the new Vehicle, and marks belong to the last one's gauge.
+      // The grade follows the new Vehicle, and marks belong to the last one's
+      // gauge. The rider picking another Vehicle says the Dashboard Photo
+      // wasn't this one's: its layout teaches nothing.
       const { gauge: _gauge, ...scanTags } = form.scanTags;
       return {
         ...form,
@@ -262,6 +274,7 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
         fuelVariantOverride: null,
         gaugeReading: null,
         scanTags,
+        layoutCandidate: null,
       };
     }
     case "fuelVariantSelected":
@@ -288,7 +301,14 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
 
 function applyScan(
   form: FillUpForm,
-  { slot, photoUri, fields, gauge, daysAgo }: Extract<FillUpFormAction, { type: "scanRead" }>
+  {
+    slot,
+    photoUri,
+    fields,
+    gauge,
+    daysAgo,
+    layout,
+  }: Extract<FillUpFormAction, { type: "scanRead" }>
 ): FillUpForm {
   const inputs = { ...form.inputs };
   const scanTags = { ...form.scanTags };
@@ -311,11 +331,20 @@ function applyScan(
     scanTags[field] = SCAN_TAG_OF[reading.status];
   }
   const photos = { ...form.photos, [slot]: photoUri };
+  const layoutCandidate: DashboardLayoutCandidate | null = layout
+    ? {
+        ...layout,
+        odometer:
+          fields.odometer && fields.odometer.status !== "not-found" ? fields.odometer.value : null,
+        gaugeReading: gauge && gauge.status !== "not-found" ? gauge.value : null,
+      }
+    : form.layoutCandidate;
+  const scanned = { ...form, inputs, gaugeReading, scanTags, photos, layoutCandidate };
   // The Pump Photo's time wins: that is when the rider paid.
   if (daysAgo !== undefined && (slot === "pump" || form.dateFromPhoto !== "pump")) {
-    return { ...form, inputs, gaugeReading, scanTags, photos, daysAgo, dateFromPhoto: slot };
+    return { ...scanned, daysAgo, dateFromPhoto: slot };
   }
-  return { ...form, inputs, gaugeReading, scanTags, photos };
+  return scanned;
 }
 
 /** How far back a receipt can be backfilled, in days. */
@@ -359,12 +388,14 @@ export function scanPlacement(
   reading: Pick<ScanReading, "kind" | "fields"> & {
     matchedVehicleId?: string | null;
     gauge?: ScanGaugeReading | null;
+    layout?: ScanReading["layout"];
   }
 ): {
   slot: ScanSlot;
   fields: Partial<Record<FillUpField, ScanFieldReading>>;
   vehicleId: string | null;
   gauge?: ScanGaugeReading;
+  layout?: ScanReading["layout"];
 } {
   const kind = reading.kind ?? slot;
   if (kind === "pump") {
@@ -378,6 +409,7 @@ export function scanPlacement(
     slot: "dashboard" as const,
     fields: { odometer: reading.fields.odometer },
     vehicleId: reading.matchedVehicleId ?? null,
+    ...(reading.layout ? { layout: reading.layout } : {}),
   };
   return reading.gauge ? { ...placement, gauge: reading.gauge } : placement;
 }

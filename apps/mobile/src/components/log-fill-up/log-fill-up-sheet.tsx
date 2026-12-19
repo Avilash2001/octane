@@ -33,6 +33,7 @@ import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
+import { layoutToLearn } from "@/scan/dashboard-layout";
 import { readGauge } from "@/scan/gauge";
 import { readScan, type ScanContext, type ScanFrame } from "@/scan/scan-reader";
 import { useOctaneStore } from "@/state/octane-store";
@@ -190,6 +191,8 @@ function FillUpForm({
     fillUpDraft: storedDraft,
     saveFillUpDraft,
     endFillUpDraft,
+    dashboardLayouts,
+    saveDashboardLayout,
   } = useOctaneStore();
   // Edit Fill-Up never touches the Fill-Up Draft.
   const draft = editing ? null : storedDraft;
@@ -324,12 +327,14 @@ function FillUpForm({
         benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
         lastOdometer: previousFillUp?.odometer ?? null,
         gauge: vehicle.gauge ?? null,
+        layout: dashboardLayouts[vehicle.id] ?? null,
         vehicleId: vehicle.id,
         vehicles: vehicles.map((v) => ({
           id: v.id,
           lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
           distanceUnit: v.distanceUnit,
           gauge: v.gauge ?? null,
+          layout: dashboardLayouts[v.id] ?? null,
         })),
       }
     : null;
@@ -385,7 +390,7 @@ function FillUpForm({
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields, vehicleId, gauge } = scanPlacement(tapped, reading);
+    const { slot, fields, vehicleId, gauge, layout } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
     // The odometer fits one other Vehicle: switch first, by the Vehicle-select rules.
@@ -401,6 +406,8 @@ function FillUpForm({
     // A gallery photo's taken-at time sets the day: "Date from photo".
     const daysAgo = takenAtMs === null ? null : photoDaysAgo(takenAtMs, openedAtMs);
     // After the switch, so its reset doesn't clear the gauge read off the matched Vehicle.
+    // A Dashboard Photo's layout belongs to the Vehicle it was read for.
+    const layoutVehicleId = matched?.id ?? vehicle?.id;
     const action = {
       type: "scanRead",
       slot,
@@ -408,6 +415,7 @@ function FillUpForm({
       fields,
       gauge,
       ...(daysAgo === null ? {} : { daysAgo }),
+      ...(layout && layoutVehicleId ? { layout: { vehicleId: layoutVehicleId, layout } } : {}),
     } as const;
     dispatch(action);
     setScanCount((count) => count + 1);
@@ -541,6 +549,13 @@ function FillUpForm({
         fullFill: fullFillShown,
         gaugeReading,
       });
+      // A Dashboard Photo sealed as it was read teaches its Vehicle's layout.
+      const learned = layoutToLearn(form.layoutCandidate, {
+        vehicleId: vehicle.id,
+        odometer: inputs.odometer,
+        gaugeReading,
+      });
+      if (learned) void saveDashboardLayout(vehicle.id, learned);
       // Sealed: the draft and its photos have done their job.
       endDraft();
       if (process.env.EXPO_OS === "ios") {

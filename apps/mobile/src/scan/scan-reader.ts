@@ -18,7 +18,12 @@ import {
   type DashboardFrameReading,
   type DistanceUnit,
 } from "./dashboard.ts";
-import { readGauge, type ScanGaugeReading } from "./gauge.ts";
+import {
+  mergeDashboardLayout,
+  type DashboardLayout,
+  type GaugeLayout,
+} from "./dashboard-layout.ts";
+import { gaugeLayoutOf, readGauge, type ScanGaugeReading } from "./gauge.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
@@ -85,6 +90,12 @@ export interface ScanContext {
    * Dashboard Photo's odometer to the Vehicle it belongs to.
    */
   vehicles?: readonly ScanVehicle[];
+  /**
+   * The selected Vehicle's Dashboard Layout, learned on this phone; null (or
+   * absent) before one is learned. The odometer and gauge are looked for
+   * there first.
+   */
+  layout?: DashboardLayout | null;
 }
 
 /** What the Scan Reader knows of each Vehicle in the garage. */
@@ -98,6 +109,8 @@ export interface ScanVehicle {
    * odometer matches this one; null (or absent) when it has none set.
    */
   gauge?: Gauge | null;
+  /** Its Dashboard Layout, used in place of the selected Vehicle's when the odometer matches it. */
+  layout?: DashboardLayout | null;
 }
 
 /** What a photo shows, decided from its content, not the slot it was taken in. */
@@ -133,6 +146,13 @@ export interface ScanReading {
    * checks: the camera can snap.
    */
   steady: boolean;
+  /**
+   * A Dashboard Photo's updated Dashboard Layout candidate for the Vehicle it
+   * belongs to: where the odometer and gauge were found, laid over what its
+   * layout knew. Saved only if the rider seals the odometer and Gauge Reading
+   * unchanged. Null for any other photo.
+   */
+  layout: DashboardLayout | null;
 }
 
 /** Consecutive agreeing, checked frames that make a reading steady. */
@@ -425,15 +445,18 @@ function sum(values: readonly number[]): number {
  */
 export function readScan(frames: readonly ScanFrame[], context: ScanContext): ScanReading {
   const pump = readPump(frames.map((frame) => readPumpFrame(frame, context)), context);
-  const dashboardFor = (lastOdometer: number | null) =>
-    readDashboard(frames.map((frame) => readDashboardFrame(frame, lastOdometer)));
-  const selected = dashboardFor(context.lastOdometer ?? null);
+  const dashboardFor = (lastOdometer: number | null, layout: DashboardLayout | null | undefined) =>
+    readDashboard(
+      frames.map((frame) => readDashboardFrame(frame, lastOdometer, layout?.odometer))
+    );
+  const selected = dashboardFor(context.lastOdometer ?? null, context.layout);
   const match = matchVehicle(context, dashboardFor);
   const dashboard = match?.dashboard ?? selected;
-  // The gauge is the one on the Vehicle the photo belongs to.
-  const gauge = match
-    ? context.vehicles?.find((v) => v.id === match.vehicleId)?.gauge
-    : context.gauge;
+  // The gauge and layout are the ones of the Vehicle the photo belongs to.
+  const matched = match ? context.vehicles?.find((v) => v.id === match.vehicleId) : undefined;
+  const gauge = match ? matched?.gauge : context.gauge;
+  const layout = match ? matched?.layout : context.layout;
+  const lumas = frames.map((frame) => frame.luma);
   const kind: ScanPhotoKind | null =
     pump.evidence > dashboard.evidence
       ? "pump"
@@ -452,10 +475,21 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
       ? null
       : kind === "pump"
         ? { status: "not-found" }
-        : readGauge(frames.map((frame) => frame.luma), gauge),
+        : readGauge(lumas, gauge, layout?.gauge),
     steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
     matchedVehicleId: kind === "dashboard" ? (match?.vehicleId ?? null) : null,
+    layout:
+      kind === "dashboard"
+        ? mergeDashboardLayout(layout, {
+            ...(dashboard.box ? { odometer: dashboard.box } : {}),
+            ...withGaugeLayout(gauge ? gaugeLayoutOf(lumas, gauge, layout?.gauge) : null),
+          })
+        : null,
   };
+}
+
+function withGaugeLayout(gauge: GaugeLayout | null): { gauge?: GaugeLayout } {
+  return gauge ? { gauge } : {};
 }
 
 type DashboardReading = ReturnType<typeof readDashboard>;
@@ -467,12 +501,15 @@ type DashboardReading = ReturnType<typeof readDashboard>;
  */
 function matchVehicle(
   context: ScanContext,
-  dashboardFor: (lastOdometer: number | null) => DashboardReading
+  dashboardFor: (
+    lastOdometer: number | null,
+    layout: DashboardLayout | null | undefined
+  ) => DashboardReading
 ): { vehicleId: string; dashboard: DashboardReading } | null {
   const fitting: { vehicleId: string; dashboard: DashboardReading }[] = [];
   for (const vehicle of context.vehicles ?? []) {
     if (vehicle.lastOdometer === null) continue;
-    const dashboard = dashboardFor(vehicle.lastOdometer);
+    const dashboard = dashboardFor(vehicle.lastOdometer, vehicle.layout);
     const fits =
       dashboard.odometer.status === "read" &&
       (dashboard.unit === null || dashboard.unit === vehicle.distanceUnit);
@@ -491,9 +528,12 @@ function readDashboard(readings: readonly DashboardFrameReading[]) {
   // The unit the frames showed beside the winning odometer, the latest first.
   const unit =
     [...voters].reverse().find((r) => r.odometer === voted && r.unit !== null)?.unit ?? null;
+  // Where the winning odometer sat, the latest frame first.
+  const box = [...voters].reverse().find((r) => r.odometer === voted && r.box)?.box ?? null;
   return {
     evidence: sum(readings.map((r) => r.evidence)),
     unit,
+    box,
     odometer:
       voted === undefined
         ? NOT_FOUND

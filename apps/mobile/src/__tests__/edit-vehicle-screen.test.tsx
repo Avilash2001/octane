@@ -475,3 +475,71 @@ describe("Edit Vehicle — Tank Capacity and gauge", () => {
     expect(screen.queryByTestId("capacity-nudge")).toBeNull();
   });
 });
+
+describe("Edit Vehicle — Dashboard Layout", () => {
+  const LAYOUT_KEY = "scan:dashboard_layout:veh-1";
+  const LAYOUT = JSON.stringify({
+    odometer: { x: 130, y: 240, width: 150, height: 60 },
+    gauge: { box: { x: 0.1, y: 0.6, width: 0.4, height: 0.15 }, lit: 1, unlit: 0.2 },
+  });
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_OS = "ios";
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  async function editWith(vehicle: Vehicle) {
+    const storage = createMemoryStorageAdapter({
+      vehicles: [vehicle],
+      meta: { [LAYOUT_KEY]: LAYOUT },
+    });
+    await renderEditVehicle("veh-1", storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("add-vehicle-name")).toBeTruthy();
+    });
+    return storage;
+  }
+
+  async function saveAndClose() {
+    await fireEvent.press(screen.getByTestId("save-vehicle"));
+    await waitFor(() => {
+      expect(router.back).toHaveBeenCalledTimes(1);
+    });
+  }
+
+  it("is reset when the gauge is edited", async () => {
+    const storage = await editWith({ ...DAILY_CRETA, gauge: { type: "bars", barCount: 8 } });
+    await fireEvent.press(screen.getByTestId("bar-count-6"));
+    await saveAndClose();
+
+    expect((await storedVehicle(storage)).gauge).toEqual({ type: "bars", barCount: 6 });
+    expect(await storage.getMetaValue(LAYOUT_KEY)).toBeFalsy();
+  });
+
+  it("is reset when the gauge is removed", async () => {
+    const storage = await editWith({ ...DAILY_CRETA, gauge: { type: "needle" } });
+    await fireEvent.press(screen.getByTestId("gauge-type-none"));
+    await saveAndClose();
+
+    expect(await storage.getMetaValue(LAYOUT_KEY)).toBeFalsy();
+  });
+
+  it("is kept when other details change", async () => {
+    const storage = await editWith({ ...DAILY_CRETA, gauge: { type: "bars", barCount: 8 } });
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Weekend Creta");
+    await saveAndClose();
+
+    expect((await storedVehicle(storage)).name).toBe("Weekend Creta");
+    expect(await storage.getMetaValue(LAYOUT_KEY)).toBe(LAYOUT);
+  });
+
+  it("is kept when a Vehicle with no gauge gets its first one", async () => {
+    const storage = await editWith(DAILY_CRETA);
+    await fireEvent.press(screen.getByTestId("gauge-type-needle"));
+    await saveAndClose();
+
+    expect((await storedVehicle(storage)).gauge).toEqual({ type: "needle" });
+    expect(await storage.getMetaValue(LAYOUT_KEY)).toBe(LAYOUT);
+  });
+});

@@ -227,6 +227,32 @@ describe("Garage — Collector Vault", () => {
     expect(stored.find((v) => v.id === "veh-2")?.deletedAt).toBeTruthy();
   });
 
+  it("removes an archived Vehicle's Dashboard Layout, and keeps the others'", async () => {
+    const layout = JSON.stringify({ odometer: { x: 130, y: 240, width: 150, height: 60 } });
+    const storage = createMemoryStorageAdapter({
+      vehicles: VEHICLES,
+      meta: {
+        "scan:dashboard_layout:veh-1": layout,
+        "scan:dashboard_layout:veh-2": layout,
+      },
+    });
+    await renderGarage(undefined, storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("vault-pass-veh-2")).toBeTruthy();
+    });
+
+    await fireEvent.press(screen.getByRole("button", { name: "Archive Himalayan 450" }));
+    await pressAlertButton("Archive");
+
+    await waitFor(() => {
+      expect(screen.queryByTestId("vault-pass-veh-2")).toBeNull();
+    });
+    await waitFor(async () => {
+      expect(await storage.getMetaValue("scan:dashboard_layout:veh-2")).toBeFalsy();
+    });
+    expect(await storage.getMetaValue("scan:dashboard_layout:veh-1")).toBe(layout);
+  });
+
   it("keeps the Vehicle when the archive is cancelled", async () => {
     await renderPopulated();
     await fireEvent.press(screen.getByRole("button", { name: "Archive Daily Creta" }));

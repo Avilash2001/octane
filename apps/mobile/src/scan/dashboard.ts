@@ -4,7 +4,8 @@
  * distance to empty, average economy, speed). Pure TypeScript, like the rest
  * of the Scan Reader.
  */
-import type { ScanFrame } from "./scan-reader.ts";
+import { sitsAt } from "./dashboard-layout.ts";
+import type { ScanBox, ScanFrame } from "./scan-reader.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 /** What a number on a cluster can be, when something beside it says so. */
@@ -210,6 +211,8 @@ export interface DashboardFrameReading {
   checked: boolean;
   /** The distance unit shown beside the odometer, when the dashboard shows one. */
   unit: DistanceUnit | null;
+  /** Where the odometer sat in the frame, for the Dashboard Layout. */
+  box: ScanBox | null;
   /** How strongly the frame looks like an instrument cluster. */
   evidence: number;
 }
@@ -232,12 +235,14 @@ function fitted(value: number, lastOdometer: number | null): number | null {
 /**
  * Reads one frame of a Dashboard Photo for the odometer: the number by an
  * ODO label, else the one number nothing else claims that sits above the
- * last odometer within `ODOMETER_REACH`. Each candidate keeps its word's box,
- * so a learned Dashboard Layout can rank candidates by where they sit.
+ * last odometer within `ODOMETER_REACH`. Where several fit, the one sitting
+ * where the Vehicle's Dashboard Layout says the odometer is (`odometerAt`)
+ * settles it.
  */
 export function readDashboardFrame(
   frame: ScanFrame,
-  lastOdometer: number | null
+  lastOdometer: number | null,
+  odometerAt?: ScanBox | null
 ): DashboardFrameReading {
   const { numbers, roles } = dashboardNumbers(frame);
   const wholeNumbers = numbers.filter(
@@ -251,6 +256,7 @@ export function readDashboardFrame(
     ...(value === undefined ? {} : { odometer: String(value) }),
     checked,
     unit: from?.unit ?? null,
+    box: value === undefined ? null : (from?.word.box ?? null),
     evidence: roles.size + (checked ? 2 : 0),
   });
 
@@ -266,10 +272,15 @@ export function readDashboardFrame(
 
   // Otherwise a number nothing else claims, above the last odometer.
   const unclaimed = wholeNumbers.filter((n) => n.role === null);
+  const atLayout = (n: DashboardNumber) => (odometerAt ? sitsAt(n.word.box, odometerAt) : false);
   if (lastOdometer === null) {
-    // Nothing to check against: the biggest whole number is a guess.
+    // Nothing to check against: the biggest whole number is a guess, the one
+    // where the odometer usually sits first.
     const guess = [...unclaimed].sort(
-      (a, b) => Number(a.decimal) - Number(b.decimal) || b.whole - a.whole
+      (a, b) =>
+        Number(atLayout(b)) - Number(atLayout(a)) ||
+        Number(a.decimal) - Number(b.decimal) ||
+        b.whole - a.whole
     )[0];
     return result(guess?.whole, false, guess);
   }
@@ -281,6 +292,9 @@ export function readDashboardFrame(
   const values = [...new Set(tier.map((f) => f.value))].sort((a, b) => a - b);
   const numberOf = (value: number | undefined) => tier.find((f) => f.value === value)?.n;
   if (values.length === 1) return result(values[0], true, numberOf(values[0]));
+  // Several fit: the one where the odometer usually sits, when only one does.
+  const placed = [...new Set(tier.filter((f) => atLayout(f.n)).map((f) => f.value))];
+  if (placed.length === 1) return result(placed[0], true, numberOf(placed[0]));
   // Several fit: the nearest to the last odometer is the likeliest, but unsure.
   if (values.length > 1) return result(values[0], false, numberOf(values[0]));
   // A trip meter below the last odometer is never the odometer.

@@ -53,6 +53,11 @@ export const SCAN_META_PREFIX = "scan:";
 /** Meta key for this phone's one Fill-Up Draft (JSON); empty means none. */
 export const FILL_UP_DRAFT_META_KEY = `${SCAN_META_PREFIX}fill_up_draft`;
 
+/** Meta key for one Vehicle's Dashboard Layout (JSON); empty means none. */
+export function dashboardLayoutMetaKey(vehicleId: string): string {
+  return `${SCAN_META_PREFIX}dashboard_layout:${vehicleId}`;
+}
+
 /**
  * The record to store over `stored`: one with no Local Change Marker (pulled
  * from the cloud) keeps the stored record's marker.
