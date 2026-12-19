@@ -117,7 +117,7 @@ function initPasses() {
 
 export function magnetize(root: ParentNode) {
   if (reduced() || !window.matchMedia("(pointer: fine)").matches) return;
-  root.querySelectorAll<HTMLElement>(".neo").forEach((el) => {
+  root.querySelectorAll<HTMLElement>(".neo, [data-magnetic]").forEach((el) => {
     const qx = gsap.quickTo(el, "x", { duration: 0.5, ease: "power3.out" });
     const qy = gsap.quickTo(el, "y", { duration: 0.5, ease: "power3.out" });
     el.addEventListener("pointermove", (e) => {
@@ -158,5 +158,31 @@ export function drawSignature(svg: SVGElement, trigger: Element) {
     ease: "power2.inOut",
     stagger: 0.35,
     scrollTrigger: { trigger, start: "top 80%" },
+  });
+}
+
+/* ---------- Hover tilt with a sheen that follows the cursor (fine pointers) ---------- */
+
+export function tiltOnHover(el: HTMLElement, max = 5) {
+  if (reduced() || !window.matchMedia("(pointer: fine)").matches) return;
+  el.classList.add("tilt");
+  gsap.set(el, { transformPerspective: 1100 });
+  const rx = gsap.quickTo(el, "rotationX", { duration: 0.7, ease: "power3.out" });
+  const ry = gsap.quickTo(el, "rotationY", { duration: 0.7, ease: "power3.out" });
+  el.addEventListener("pointermove", (e) => {
+    if (el.matches(":focus-within")) return;
+    const r = el.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    ry((x - 0.5) * max * 2);
+    rx((0.5 - y) * max * 1.4);
+    el.style.setProperty("--mx", `${x * 100}%`);
+    el.style.setProperty("--my", `${y * 100}%`);
+    el.style.setProperty("--sheen", "1");
+  });
+  el.addEventListener("pointerleave", () => {
+    rx(0);
+    ry(0);
+    el.style.setProperty("--sheen", "0");
   });
 }

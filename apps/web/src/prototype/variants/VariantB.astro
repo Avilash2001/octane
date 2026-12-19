@@ -16,6 +16,17 @@ import {
 } from "../content";
 const pct = (v: number) => ((v - rangeScale.min) / (rangeScale.max - rangeScale.min)) * 100;
 const pillarScreens = ["yours", "trust", "extra", "free"];
+// Background gauge: the app's 20–60 km/L scale on a 270° dial.
+const G = { r: 440, start: -225, sweep: 270 };
+const gAngle = (v: number) => ((G.start + ((v - 20) / 40) * G.sweep) * Math.PI) / 180;
+const gTicks = Array.from({ length: 81 }, (_, n) => {
+  const v = 20 + n * 0.5;
+  const a = gAngle(v);
+  const major = n % 10 === 0, mid = n % 2 === 0;
+  const r1 = G.r - (major ? 34 : mid ? 18 : 10);
+  return { x1: Math.cos(a) * G.r, y1: Math.sin(a) * G.r, x2: Math.cos(a) * r1, y2: Math.sin(a) * r1, major, v };
+});
+const gLabels = [20, 25, 30, 35, 40, 45, 50, 55, 60].map((v) => ({ v, x: Math.cos(gAngle(v)) * (G.r - 64), y: Math.sin(gAngle(v)) * (G.r - 64) }));
 const stepCopy = [
   "The first Fill-Up. Octane knows nothing about this Pulsar yet, so it says so.",
   "One interval in. The range tightens, but it is still learning.",
@@ -25,18 +36,35 @@ const stepCopy = [
 ];
 ---
 <main class="v-b" id="b-top">
+  <!-- Ambient: a faint fuel gauge behind everything, and film grain. ?ambient=0 hides it. -->
+  <div class="b-bg" aria-hidden="true">
+    <div class="b-bg__dial" data-b-dial>
+      <svg viewBox="-500 -500 1000 1000">
+        <circle r="470" class="b-bg__ring" />
+        <circle r="300" class="b-bg__ring b-bg__ring--in" />
+        {gTicks.map((t) => <line x1={t.x1.toFixed(1)} y1={t.y1.toFixed(1)} x2={t.x2.toFixed(1)} y2={t.y2.toFixed(1)} class:list={["b-bg__tick", { "is-major": t.major }]} />)}
+        {gLabels.map((l) => <text x={l.x.toFixed(1)} y={l.y.toFixed(1)} class="b-bg__num">{l.v}</text>)}
+        <path class="b-bg__band" data-b-gband d="" />
+        <text x="0" y="150" class="b-bg__unit">KM / L</text>
+      </svg>
+    </div>
+  </div>
+  <div class="b-grain" aria-hidden="true"></div>
+
   <header class="b-top">
     <a href="#b-top" class="b-top__home" aria-label="Octane, back to top"><Wordmark id="b-top" /></a>
-    <a class="b-top__cta" href="#b-try">Try a Fill-Up</a>
+    <a class="b-top__cta" data-magnetic href="#b-try">Try a Fill-Up</a>
   </header>
 
   <div class="b-story" data-b-story>
     <!-- THE STAGE: one phone, many screens -->
     <div class="b-stage" aria-hidden="true">
       <div class="b-stage__glow" data-b-glow></div>
+      <div class="b-tilt" data-b-tilt>
       <div class="b-phone" data-b-phone>
         <div class="b-phone__screen">
           <span class="b-phone__cam"></span>
+          <span class="b-phone__glare"></span>
 
           <!-- Overview -->
           <section class="b-scr is-on" data-scr="overview">
@@ -160,6 +188,7 @@ const stepCopy = [
           </section>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- THE CHAPTERS -->
@@ -231,7 +260,7 @@ const stepCopy = [
       <p class="b-try__p">Log the Pulsar's next Fill-Up. Watch the Live Readout as you type, then seal it. Try a round amount, then an odd one: Octane guesses whether the tank was filled.</p>
       <p class="b-try__fine t-caption">Sample Vehicle. Nothing you type leaves this page.</p>
     </div>
-    <form class="b-demo" data-b-demo onsubmit="return false">
+    <form class="b-demo tilt" data-tilt="4" data-b-demo onsubmit="return false">
       <div class="b-demo__readout">
         <p class="b-lbl">Pump unit price</p>
         <p class="b-hero-metric champ" aria-live="polite"><span data-d-price>—</span><small>/L</small></p>
@@ -344,7 +373,7 @@ const stepCopy = [
     </div>
     <ol class="b-rail" tabindex="0" aria-label="Releases, newest first">
       {shipped.map((r) => (
-        <li class="b-rail__item">
+        <li class="b-rail__item tilt" data-tilt="5">
           <p class="b-rail__ver"><span class="t-display">{r.version}</span></p>
           <p class="t-caption muted">{r.date}</p>
           <h3>{r.title}</h3>
@@ -378,7 +407,7 @@ const stepCopy = [
 </main>
 
 <script>
-  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo, rollNumber } from "../motion";
+  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo, rollNumber, tiltOnHover } from "../motion";
   import { rangeSteps } from "../content";
 
   const root = document.querySelector<HTMLElement>(".v-b");
@@ -386,6 +415,9 @@ const stepCopy = [
     boot();
     const rm = reduced();
     magnetize(root);
+    const ambient = new URLSearchParams(location.search).get("ambient") !== "0";
+    root.classList.toggle("no-ambient", !ambient);
+    const finePointer = window.matchMedia("(pointer: fine)").matches;
     root.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
       a.addEventListener("click", (e) => { e.preventDefault(); scrollTo(a.getAttribute("href")!); }),
     );
@@ -409,6 +441,25 @@ const stepCopy = [
     fit();
     window.addEventListener("resize", fit);
 
+    /* ---- Desktop: the phone turns toward the cursor and its glass catches the light ---- */
+    const tiltBox = root.querySelector<HTMLElement>("[data-b-tilt]")!;
+    if (ambient && !rm && finePointer) {
+      const rx = gsap.quickTo(tiltBox, "rotateX", { duration: 1.1, ease: "power3.out" });
+      const ry = gsap.quickTo(tiltBox, "rotateY", { duration: 1.1, ease: "power3.out" });
+      gsap.set(tiltBox, { transformPerspective: 1400 });
+      window.addEventListener("pointermove", (e) => {
+        if (!isDesktop()) return;
+        const r = tiltBox.getBoundingClientRect();
+        const x = (e.clientX - (r.left + r.width / 2)) / window.innerWidth;
+        const y = (e.clientY - (r.top + r.height / 2)) / window.innerHeight;
+        ry(Math.max(-1, Math.min(1, x)) * 14);
+        rx(Math.max(-1, Math.min(1, y)) * -9);
+        tiltBox.style.setProperty("--gx", `${50 + x * 120}%`);
+        tiltBox.style.setProperty("--gy", `${40 + y * 90}%`);
+      }, { passive: true });
+      root.querySelectorAll<HTMLElement>(".tilt, .vg").forEach((el) => tiltOnHover(el, Number(el.dataset.tilt ?? 5)));
+    }
+
     /* ---- Screen switching ---- */
     const screens = new Map([...root.querySelectorAll<HTMLElement>("[data-scr]")].map((s) => [s.dataset.scr!, s]));
     let currentScreen = "overview";
@@ -425,6 +476,47 @@ const stepCopy = [
     const rlearn = root.querySelector<HTMLElement>("[data-b-rlearn]")!;
     const rows = [...root.querySelectorAll<HTMLElement>("[data-b-row]")];
     const pct = (v: number) => ((v - 20) / 40) * 100;
+
+    /* ---- Ambient gauge: its champagne arc mirrors the Economy Range ---- */
+    const gband = root.querySelector<SVGPathElement>("[data-b-gband]")!;
+    const gA = (v: number) => ((-225 + ((v - 20) / 40) * 270) * Math.PI) / 180;
+    const arc = (lo: number, hi: number) => {
+      const r = 440, a0 = gA(lo), a1 = gA(hi);
+      const large = a1 - a0 > Math.PI ? 1 : 0;
+      return `M ${Math.cos(a0) * r} ${Math.sin(a0) * r} A ${r} ${r} 0 ${large} 1 ${Math.cos(a1) * r} ${Math.sin(a1) * r}`;
+    };
+    const gState = { lo: 30, hi: 50 };
+    const setGauge = (lo: number, hi: number, on: boolean) => {
+      gband.classList.toggle("is-on", on);
+      if (rm) { gState.lo = lo; gState.hi = hi; gband.setAttribute("d", arc(lo, hi)); return; }
+      gsap.to(gState, { lo, hi, duration: 0.9, ease: "expo.out", overwrite: true, onUpdate: () => gband.setAttribute("d", arc(gState.lo, gState.hi)) });
+    };
+    gband.setAttribute("d", arc(30, 50));
+    const dial = root.querySelector<HTMLElement>("[data-b-dial]")!;
+    const placeDial = () => {
+      // Centre the dial on the phone: right column on desktop, top of the screen on phones.
+      const r = phone.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const sh = parseFloat(getComputedStyle(root).getPropertyValue("--sh")) || window.innerHeight * 0.52;
+      const cy = isDesktop() ? window.innerHeight / 2 : sh + (window.innerHeight - sh) * 0.62;
+      root.style.setProperty("--dial-x", `${cx}px`);
+      root.style.setProperty("--dial-y", `${cy}px`);
+    };
+    window.addEventListener("resize", placeDial);
+    if (ambient && !rm) {
+      // Turns slowly with the whole page; drifts a little against the cursor for depth.
+      gsap.to(dial, { rotate: 48, ease: "none", scrollTrigger: { trigger: root, start: "top top", end: "bottom bottom", scrub: 1.2 } });
+      gsap.to(dial, { autoAlpha: 0.45, ease: "none", scrollTrigger: { trigger: "#b-try", start: "top 90%", end: "top 30%", scrub: true } });
+      if (finePointer) {
+        const dx = gsap.quickTo(dial, "x", { duration: 1.6, ease: "power3.out" });
+        const dy = gsap.quickTo(dial, "y", { duration: 1.6, ease: "power3.out" });
+        window.addEventListener("pointermove", (e) => {
+          dx((e.clientX / window.innerWidth - 0.5) * -36);
+          dy((e.clientY / window.innerHeight - 0.5) * -24);
+        }, { passive: true });
+      }
+    }
+
     const step = (i: number) => {
       const s = rangeSteps[i];
       band.style.setProperty("--lo", pct(s.lo) + "%");
@@ -435,6 +527,7 @@ const stepCopy = [
       rlearn.style.visibility = final ? "hidden" : "visible";
       rnum.parentElement!.classList.toggle("champ", final);
       rows.forEach((r) => r.classList.toggle("is-in", Number(r.dataset.bRow) <= i));
+      setGauge(s.lo, s.hi, true);
     };
     step(0);
 
@@ -450,6 +543,8 @@ const stepCopy = [
         onToggle: (self) => {
           if (!self.isActive) return;
           show(ch.dataset.screen!);
+          if (ch.dataset.screen !== "range" && ch.dataset.screen !== "verdict") gband.classList.remove("is-on");
+          else if (ch.dataset.screen === "verdict") setGauge(39, 45, true);
           if (ch.dataset.step) step(Number(ch.dataset.step));
           root.querySelectorAll(".b-ch").forEach((c) => c.classList.toggle("is-active", c === ch));
         },
@@ -512,6 +607,7 @@ const stepCopy = [
           scrollTrigger: { trigger: ".b-rail", start: "top 80%" },
         });
       }
+      placeDial();
       ScrollTrigger.refresh();
     });
 
@@ -1076,4 +1172,49 @@ const stepCopy = [
     .b-rail.at-end { -webkit-mask-image: none; mask-image: none; }
     .b-rail.is-dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
   }
+  /* ---------- Ambient background: gauge dial + grain ---------- */
+  .b-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .v-b > :not(.b-bg) { position: relative; z-index: 1; }
+  .v-b > .b-top { position: fixed; z-index: 30; }
+  .b-bg__dial {
+    --dial-size: min(1040px, 94vh);
+    position: absolute; left: var(--dial-x, 70%); top: var(--dial-y, 50%);
+    width: var(--dial-size); height: var(--dial-size);
+    margin: calc(var(--dial-size) / -2) 0 0 calc(var(--dial-size) / -2);
+  }
+  .b-bg__dial svg { width: 100%; height: 100%; overflow: visible; }
+  .b-bg__ring { fill: none; stroke: rgba(255, 255, 255, 0.045); stroke-width: 1; }
+  .b-bg__ring--in { stroke: rgba(255, 255, 255, 0.03); stroke-dasharray: 2 6; }
+  .b-bg__tick { stroke: rgba(255, 255, 255, 0.07); stroke-width: 1.2; }
+  .b-bg__tick.is-major { stroke: rgba(223, 192, 124, 0.22); stroke-width: 1.6; }
+  .b-bg__num { fill: rgba(245, 241, 232, 0.1); font: 700 15px var(--f-mono); text-anchor: middle; dominant-baseline: middle; letter-spacing: 1px; }
+  .b-bg__unit { fill: rgba(223, 192, 124, 0.16); font: 700 13px var(--f-mono); text-anchor: middle; letter-spacing: 6px; }
+  .b-bg__band { fill: none; stroke: var(--champ); stroke-width: 7; stroke-linecap: round; opacity: 0.07; transition: opacity 900ms var(--ease-out); filter: drop-shadow(0 0 14px rgba(223, 192, 124, 0.5)); }
+  .b-bg__band.is-on { opacity: 0.34; }
+  .v-b > .b-grain {
+    position: fixed; inset: -50%; z-index: 25; pointer-events: none; opacity: 0.05; mix-blend-mode: screen;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    animation: b-grain 1.2s steps(6) infinite;
+  }
+  @keyframes b-grain {
+    0% { transform: translate(0, 0); } 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -4%); }
+    60% { transform: translate(-4%, -1%); } 80% { transform: translate(3%, 3%); } 100% { transform: translate(0, 0); }
+  }
+  :global(html.rm) .b-grain { animation: none; }
+  .no-ambient .b-bg, .no-ambient > .b-grain { display: none; }
+  @media (max-width: 899px) {
+    .b-bg__dial { --dial-size: 150vw; }
+    .b-bg__band.is-on { opacity: 0.28; }
+  }
+
+  /* Phone glass: a soft highlight that follows the cursor */
+  .b-tilt { transform-style: preserve-3d; }
+  .b-phone__glare {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none; border-radius: inherit;
+    background: radial-gradient(42% 30% at var(--gx, 70%) var(--gy, 18%), rgba(255, 246, 225, 0.09), transparent 70%),
+      linear-gradient(118deg, transparent 38%, rgba(255, 255, 255, 0.035) 48%, transparent 58%);
+    mix-blend-mode: screen;
+  }
+  .no-ambient .b-phone__glare { display: none; }
+  .b-demo { position: relative; }
 </style>

@@ -253,3 +253,15 @@ html.rm .neo:hover .neo__face {
 [hidden] {
   display: none !important;
 }
+
+/* Sheen on cursor-tilted elements (see tiltOnHover in motion.ts). */
+.tilt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: var(--sheen, 0);
+  transition: opacity 400ms ease;
+  background: radial-gradient(40% 55% at var(--mx, 50%) var(--my, 50%), rgba(255, 245, 222, 0.07), transparent 70%);
+}

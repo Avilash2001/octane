@@ -33,6 +33,11 @@ The owner's reasons, in their words where possible:
    - Below it is a feature explorer. On desktop, the seven groups are a sticky list on the left. Each group opens a slice of the app rebuilt for it: the Live Readout and fields, the Economy Range band with Fuel Left, the five finishes fanned out, a scrubber chart, labelled benchmark prices, privacy pills and Erase Data, and the Update-ready pill.
    - Under each slice, the group's features sit in two columns, each linking to its issue.
 
+5. **Ambient background and cursor motion** (asked for once the layout was settled). Add `?ambient=0` to the URL to compare without them.
+   - **Background.** A large, faint fuel-gauge dial sits behind the phone. It uses the app's own 20–60 km/L scale, with champagne major ticks. It turns slowly with the page and drifts against the cursor for depth. Its champagne arc lights up during the Economy Range chapters and narrows with each fill, down to 39–45 at the verdict. A fine film grain gives the black some texture. No orbs, particles or gradient blobs.
+   - **Cursor (desktop).** The phone turns toward the cursor, and a soft highlight moves across its glass. The feature previews, the try-it card (except while you type in it) and the shipped releases tilt gently, with a sheen under the cursor. The "Try a Fill-Up" button gets the same magnetic pull as the NeoPOP buttons.
+   - **Reduced motion.** The dial still shows, but it doesn't turn or drift, and there's no tilt. The grain stops animating.
+
 ## What this verdict changes in spec #63
 
 - **The pinned moment grows.** In the spec, only the Economy Range sequence is pinned (story 17). In B, one phone stays on stage from the hero through the letter, the four pillars, the Economy Range sequence and the Peak-End verdict. On phones, the phone is pinned at the top and fades out, and the text flows on the canvas below it.
@@ -43,6 +48,7 @@ The owner's reasons, in their words where possible:
   The prototype does the second.
 - **The letter reveal (story 13)** becomes: words light up, the three questions are each tied to an Insights highlight on the phone, and the signature draws. Each pillar also gets its own phone screen: Your data, Live Readout with sources and a Conflict, Log Fill-Up, and licence.
 - **Features (stories 29–30)** become a grouped explorer (a sticky group switcher on phones): tabs, each with a rebuilt app vignette and its rows. This replaces one long ledger that prints in like a receipt. The odometer roll moves to the "45" count. Every row still links to its issue.
+- **New motion moments.** The gauge dial, which echoes the Economy Range, and cursor tilt on the phone and the cards. Both belong in the spec's motion stack, and both need calm versions (story 71).
 - **The shipped log (story 45)** is a horizontal rail on desktop (wheel, drag and arrows) and a vertical log on phones.
 - **The try-it demo (stories 18–24)** comes straight after the sequence, as "Your turn at the pump." It has the Live Readout, the Full Fill guess from round or odd amounts, a NeoPOP Seal button, haptics, and a verdict or a Conflict.
 - **"Building now" (story 40)** puts the CSS pump display inside a second phone frame, as the Scan camera view.
