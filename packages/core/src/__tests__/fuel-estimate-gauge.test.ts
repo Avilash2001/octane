@@ -342,3 +342,54 @@ describe("Fuel estimate with Gauge Readings: unchanged without them", () => {
     assert.deepEqual(solve(rider.fillUps), original);
   });
 });
+
+describe("Fuel estimate with Gauge Readings: Conflicts", () => {
+  it("a fill not logged is a Conflict on the next Fill-Up, and the range and Gauge Curve still hold the truth", () => {
+    const riders = [
+      ...[1, 2, 3, 4, 5].map((seed) => ({
+        seed,
+        habit: { kind: "full", refillAt: [0.15, 0.35] } as const,
+        fullFillRecord: "set" as const,
+      })),
+      { seed: 1, habit: { kind: "partial", rupees: [200], everyDays: [3, 4] } as const, fullFillRecord: "unknown" as const },
+    ];
+    for (const { seed, habit, fullFillRecord } of riders) {
+      const rider = riderWithGauge({
+        seed,
+        economy: 45,
+        ridingVariation: 0.12,
+        tankCapacity: 5.1,
+        habit,
+        days: 90,
+        kmPerDay: 25,
+        fullFillRecord,
+        gauge: JUPITER_GAUGE,
+      });
+      const label = `${habit.kind} seed ${seed}`;
+      const missed = 10;
+      const logged = rider.fillUps.filter((_, i) => i !== missed);
+
+      const estimate = computeVehicleAnalytics(rider.vehicle, logged).fuelEstimate;
+
+      assert.deepEqual(
+        estimate.conflicts.map((c) => [c.fillUpId, c.direction]),
+        [[rider.fillUps[missed + 1]!.id, "burned_more_than_held"]],
+        label
+      );
+      // The truth over the window the estimate used, the missed fill's fuel included.
+      const from = rider.fillUps.indexOf(logged[logged.length - estimate.windowFillCount]!);
+      const to = rider.fillUps.length - 1;
+      let burned = rider.levelsAfter[from]! - rider.levelsAfter[to]!;
+      for (let i = from + 1; i <= to; i++) burned += rider.fillUps[i]!.fuelAmount;
+      const truth = (rider.fillUps[to]!.odometer - rider.fillUps[from]!.odometer) / burned;
+      const range = estimate.economyRange;
+      assert.ok(range && range.low <= truth && truth <= range.high, `${label}: range misses ${truth}`);
+      const curve = estimate.gaugeCurve;
+      assert.ok(curve, `${label}: keeps the gauge`);
+      curve.markStartsAt.forEach((span, k) => {
+        const at = JUPITER_MARK_STARTS[k]!;
+        assert.ok(span.low <= at + 1e-6 && at <= span.high + 1e-6, `${label}: mark ${k + 1} at ${at} outside ${span.low}–${span.high}`);
+      });
+    }
+  });
+});
