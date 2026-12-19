@@ -310,6 +310,11 @@ export function scanPlacement(
     : { slot: "pump", fields: { fuel: reading.fields.fuel, cost: reading.fields.cost } };
 }
 
+/** The first Scan slot without a photo, in the order they are taken; null when both have one. */
+export function nextEmptySlot(photos: Partial<Record<ScanSlot, string>>): ScanSlot | null {
+  return (["dashboard", "pump"] as const).find((slot) => !photos[slot]) ?? null;
+}
+
 /** A past Fill-Up's amounts as the form's input text, for editing. */
 export function inputsOfFillUp(fillUp: FillUp): FillUpInputs {
   return {
