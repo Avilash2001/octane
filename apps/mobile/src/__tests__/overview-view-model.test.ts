@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import {
   computeVehicleAnalytics,
   formatCurrency,
+  type FuelEstimate,
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
@@ -107,11 +108,11 @@ describe("buildVehiclePasses", () => {
     );
   });
 
-  it("shows the Fuel Variant badge, average economy, elapsed time and latest odometer", () => {
+  it("shows the Fuel Variant badge, Economy Range, elapsed time and latest odometer", () => {
     const creta = passes[0]!;
     assert.equal(creta.fuelVariantLabel, "Petrol");
-    // 520 km over 40 L for the single Interval.
-    assert.equal(creta.economyValue, "13.0");
+    // No Tank Capacity and no Full Fill: no honest Economy Range yet.
+    assert.equal(creta.economyValue, "--");
     assert.equal(creta.economyUnit, "km/L");
     assert.equal(creta.elapsedLabel, "3d ago");
     assert.equal(creta.odometerLabel, "18,520 km");
@@ -132,6 +133,124 @@ describe("buildVehiclePasses", () => {
     assert.equal(empty!.odometerLabel, null);
     assert.equal(empty!.fillUpCountLabel, "No Fill-Ups yet");
     assert.equal(empty!.isActive, false);
+  });
+});
+
+describe("buildVehiclePasses: the Economy Range headline", () => {
+  const JUPITER: Vehicle = {
+    ...CRETA,
+    id: "veh-jupiter",
+    name: "Jupiter",
+    makeModel: "TVS Jupiter 125",
+    tankCapacity: 5,
+  };
+
+  const headline = (
+    estimate: Partial<FuelEstimate>,
+    claimedEconomy: number | null = null
+  ) => {
+    const analytics = computeVehicleAnalytics(JUPITER, [], NOW);
+    const [pass] = buildVehiclePasses(
+      [JUPITER],
+      { [JUPITER.id]: { ...analytics, fuelEstimate: { ...analytics.fuelEstimate, ...estimate } } },
+      JUPITER.id,
+      () => claimedEconomy
+    );
+    const { economyValue, economyUnit, economySpread, economyNote, economyMuted } = pass!;
+    return { economyValue, economyUnit, economySpread, economyNote, economyMuted };
+  };
+
+  it("narrow: one figure with its spread, \"42 km/L ± 3\"", () => {
+    assert.deepEqual(
+      headline({
+        stage: "narrow",
+        economyRange: { low: 39.2, high: 44.8, middle: 42, halfWidth: 2.8 },
+        windowFillCount: 9,
+      }),
+      {
+        economyValue: "42",
+        economyUnit: "km/L",
+        economySpread: "± 3",
+        economyNote: null,
+        economyMuted: false,
+      }
+    );
+  });
+
+  it("wide: the range, learning from n fills, \"30–50 km/L\"", () => {
+    assert.deepEqual(
+      headline({
+        stage: "wide",
+        economyRange: { low: 30, high: 50.4, middle: 40.2, halfWidth: 10.2 },
+        windowFillCount: 3,
+      }),
+      {
+        economyValue: "30–50",
+        economyUnit: "km/L",
+        economySpread: null,
+        economyNote: "learning · 3 fills",
+        economyMuted: false,
+      }
+    );
+  });
+
+  it("none: the Model Profile's claimed figure, greyed out", () => {
+    assert.deepEqual(headline({ stage: "none", economyRange: null }, 50), {
+      economyValue: "~50",
+      economyUnit: "km/L",
+      economySpread: null,
+      economyNote: "claimed for this model",
+      economyMuted: true,
+    });
+  });
+
+  it("none without a Model Profile: a dash", () => {
+    assert.deepEqual(headline({ stage: "none", economyRange: null }), {
+      economyValue: "--",
+      economyUnit: "km/L",
+      economySpread: null,
+      economyNote: null,
+      economyMuted: true,
+    });
+  });
+
+  it("keeps a decimal for low economies and small spreads", () => {
+    assert.deepEqual(
+      headline({
+        stage: "narrow",
+        economyRange: { low: 8.1, high: 8.7, middle: 8.4, halfWidth: 0.3 },
+        windowFillCount: 8,
+      }),
+      {
+        economyValue: "8.4",
+        economyUnit: "km/L",
+        economySpread: "± 0.3",
+        economyNote: null,
+        economyMuted: false,
+      }
+    );
+  });
+
+  it("shows the worked example from real Fill-Ups as 30–50 km/L", () => {
+    const fills: FillUp[] = [
+      fill({ id: "w1", vehicleId: JUPITER.id, fuelAmount: 4.2, totalCost: 432.26, fullFill: "full", odometer: 1000 }),
+      fill({
+        id: "w2",
+        vehicleId: JUPITER.id,
+        fuelAmount: 3,
+        totalCost: 308.76,
+        fullFill: "partial",
+        odometer: 1150,
+        loggedAt: "2026-01-13T10:00:00.000Z",
+      }),
+    ];
+    const [pass] = buildVehiclePasses(
+      [JUPITER],
+      { [JUPITER.id]: computeVehicleAnalytics(JUPITER, fills, NOW) },
+      null
+    );
+    assert.equal(pass!.economyValue, "30–50");
+    assert.equal(pass!.economyNote, "learning · 2 fills");
   });
 });
 

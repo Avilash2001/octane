@@ -302,7 +302,8 @@ describe("buildPreviewPass while editing", () => {
       units: SAVED_VEHICLE,
       fillUps: SAVED_FILL_UPS,
     });
-    assert.equal(pass.economyValue, "13.0");
+    // No Tank Capacity on the draft and no Full Fill: no honest Economy Range yet.
+    assert.equal(pass.economyValue, "--");
     assert.equal(pass.fillUpCountLabel, "2 Fill-Ups");
     assert.equal(pass.odometerLabel, "18,520 km");
   });
@@ -312,8 +313,6 @@ describe("buildPreviewPass while editing", () => {
       { ...draftFromVehicle(SAVED_VEHICLE), unitPreset: "imperial" },
       { units: SAVED_VEHICLE, fillUps: SAVED_FILL_UPS }
     );
-    // 520 km on 40 L (13 km/L) is ~30.6 MPG.
-    assert.equal(pass.economyValue, "30.6");
     assert.equal(pass.economyUnit, "MPG");
     assert.equal(pass.odometerLabel, "11,508 mi");
   });

@@ -166,6 +166,50 @@ export interface LocalPriceInsight {
   percentDiff: number;
 }
 
+/**
+ * How sure the Economy Range is: none (no honest range yet), wide (its
+ * half-width is over 15% of its middle: "30–50 km/L, learning") or narrow
+ * ("42 km/L ± 3").
+ */
+export type EconomyStage = "none" | "wide" | "narrow";
+
+/** The Economy Range, in the Vehicle's economy unit (km/L, MPG, ...). */
+export interface EconomyRange {
+  low: number;
+  high: number;
+  /** Halfway between low and high. */
+  middle: number;
+  /** Half of high − low: the "± 3" of "42 km/L ± 3". */
+  halfWidth: number;
+}
+
+/** A Fill-Up the fuel estimate treats as a Full Fill. */
+export interface FullFillUse {
+  fillUpId: string;
+  /** user: the Fill-Up says "full". guess: unknown, guessed from its amounts. */
+  source: "user" | "guess";
+  /** False when the history didn't fit it and the solve treated it as partial. */
+  used: boolean;
+}
+
+/**
+ * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
+ * from the whole history on every call.
+ */
+export interface FuelEstimate {
+  /** Null at stage none. */
+  economyRange: EconomyRange | null;
+  stage: EconomyStage;
+  /** Fill-Ups in the window: the last 90 days, or the last 8 Fill-Ups if more. */
+  windowFillCount: number;
+  /** Riding Variation as a share (0.05–0.30); null when nothing was solved. */
+  ridingVariation: number | null;
+  /** The larger of the entered Tank Capacity and the largest fill; null with no capacity. */
+  effectiveTankCapacity: number | null;
+  /** Every Fill-Up treated as a Full Fill, in tank order. */
+  fullFills: FullFillUse[];
+}
+
 export interface VehicleAnalytics {
   vehicleId: string;
   fillUpCount: number;
@@ -189,6 +233,7 @@ export interface VehicleAnalytics {
   spendByMonth: MonthlySpendPoint[];
   variantBreakdown: FuelVariantSummary[];
   localPriceInsight: LocalPriceInsight | null;
+  fuelEstimate: FuelEstimate;
 }
 
 export interface InsightCard {

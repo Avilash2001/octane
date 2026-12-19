@@ -1,3 +1,4 @@
+import { computeFuelEstimate } from "./fuel-estimate.ts";
 import { getFuelVariantMeta } from "./fuel-prices.ts";
 import type {
   FillUp,
@@ -315,6 +316,7 @@ export function computeVehicleAnalytics(
     spendByMonth,
     variantBreakdown,
     localPriceInsight,
+    fuelEstimate: computeFuelEstimate(vehicle, ordered),
   };
 }
 

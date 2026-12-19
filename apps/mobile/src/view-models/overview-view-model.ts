@@ -9,6 +9,7 @@ import {
   formatElapsed,
   getFuelVariantMeta,
   type FillUp,
+  type FuelEstimate,
   type LocalFuelPriceQuote,
   type Vehicle,
   type VehicleAnalytics,
@@ -28,8 +29,18 @@ export interface VehiclePassModel {
   subtitle: string | null;
   finish: MetallicFinish;
   fuelVariantLabel: string;
+  /**
+   * The Economy Range headline: "42" (narrow), "30–50" (wide), "~50" (the
+   * Model Profile's claimed figure) or "--" (nothing honest to show yet).
+   */
   economyValue: string;
   economyUnit: string;
+  /** "± 3" after the unit when the range is narrow: "42 km/L ± 3". */
+  economySpread: string | null;
+  /** "learning · 3 fills" while wide; "claimed for this model" for a claimed figure. */
+  economyNote: string | null;
+  /** Greyed out: no Economy Range yet (stage none). */
+  economyMuted: boolean;
   /** Elapsed time since the latest Fill-Up, e.g. "3d ago". */
   elapsedLabel: string | null;
   /** Latest odometer reading, e.g. "18,520 km". */
@@ -85,6 +96,53 @@ export function countFillUps(
   );
 }
 
+/** An economy figure: whole above 10 ("42"), one decimal below ("8.4"). */
+function formatEconomyFigure(value: number): string {
+  return value >= 10 ? String(Math.round(value)) : value.toFixed(1);
+}
+
+/** A Vehicle's Model Profile claimed Fuel Economy, in its economy unit, if any. */
+export type ClaimedEconomyLookup = (vehicle: Vehicle) => number | null;
+
+type EconomyHeadline = Pick<
+  VehiclePassModel,
+  "economyValue" | "economySpread" | "economyNote" | "economyMuted"
+>;
+
+/** The three stages of the Economy Range, as the Vehicle Pass shows them. */
+export function economyHeadline(
+  estimate: FuelEstimate | undefined,
+  claimedEconomy: number | null
+): EconomyHeadline {
+  const range = estimate?.economyRange ?? null;
+  if (!estimate || estimate.stage === "none" || !range) {
+    return claimedEconomy !== null && claimedEconomy > 0
+      ? {
+          economyValue: `~${formatEconomyFigure(claimedEconomy)}`,
+          economySpread: null,
+          economyNote: "claimed for this model",
+          economyMuted: true,
+        }
+      : { economyValue: PLACEHOLDER, economySpread: null, economyNote: null, economyMuted: true };
+  }
+  if (estimate.stage === "wide") {
+    return {
+      economyValue: `${formatEconomyFigure(range.low)}–${formatEconomyFigure(range.high)}`,
+      economySpread: null,
+      economyNote: `learning · ${estimate.windowFillCount} fills`,
+      economyMuted: false,
+    };
+  }
+  const spread =
+    range.halfWidth >= 1 ? String(Math.round(range.halfWidth)) : range.halfWidth.toFixed(1);
+  return {
+    economyValue: formatEconomyFigure(range.middle),
+    economySpread: `± ${spread}`,
+    economyNote: null,
+    economyMuted: false,
+  };
+}
+
 function pluralizeFillUps(count: number): string {
   if (count === 0) return "No Fill-Ups yet";
   return count === 1 ? "1 Fill-Up" : `${count} Fill-Ups`;
@@ -93,11 +151,11 @@ function pluralizeFillUps(count: number): string {
 export function buildVehiclePasses(
   vehicles: readonly Vehicle[],
   analyticsByVehicleId: Readonly<Record<string, VehicleAnalytics | undefined>>,
-  activeVehicleId: string | null
+  activeVehicleId: string | null,
+  claimedEconomyFor: ClaimedEconomyLookup = () => null
 ): VehiclePassModel[] {
   return vehicles.map((vehicle) => {
     const stats = analyticsByVehicleId[vehicle.id];
-    const economy = stats?.averageFuelEconomy ?? null;
     const elapsedMs = stats?.timeSinceLastFillMs ?? null;
     const latest = stats?.latestFillUp ?? null;
 
@@ -107,7 +165,7 @@ export function buildVehiclePasses(
       subtitle: vehicle.makeModel ?? (vehicle.year ? String(vehicle.year) : null),
       finish: resolveMetallicFinish(vehicle.accentColor),
       fuelVariantLabel: getFuelVariantMeta(vehicle.defaultFuelVariant).shortLabel,
-      economyValue: economy !== null ? economy.toFixed(1) : PLACEHOLDER,
+      ...economyHeadline(stats?.fuelEstimate, claimedEconomyFor(vehicle)),
       economyUnit: formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit),
       elapsedLabel: elapsedMs !== null ? `${formatElapsed(elapsedMs)} ago` : null,
       odometerLabel: latest ? formatOdometer(latest.odometer, vehicle) : null,
