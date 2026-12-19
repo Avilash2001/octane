@@ -8,11 +8,14 @@ import {
   waitFor,
   within,
 } from "@testing-library/react-native";
+import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
 import { Alert, type AlertButton } from "react-native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
+import InsightsScreen from "../app/(tabs)/analytics";
 import OverviewScreen from "../app/(tabs)/index";
 import SettingsScreen from "../app/settings";
 import SyncProfileScreen from "../app/sync-profile";
@@ -92,17 +95,19 @@ async function renderWithStore(
   } = {}
 ) {
   return render(
-    <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
-      <OctaneStoreProvider
-        storage={storage}
-        supabaseClient={supabase as never}
-        supabaseConfigured={Boolean(supabase)}
-        locationPort={locationPort}
-        bundledRateSheet={RATE_SHEET_10_DEC}
-      >
-        {ui}
-      </OctaneStoreProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <OctaneStoreProvider
+          storage={storage}
+          supabaseClient={supabase as never}
+          supabaseConfigured={Boolean(supabase)}
+          locationPort={locationPort}
+          bundledRateSheet={RATE_SHEET_10_DEC}
+        >
+          {ui}
+        </OctaneStoreProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -144,21 +149,43 @@ describe("Settings", () => {
     jest.spyOn(Alert, "alert").mockImplementation(() => {});
   });
 
-  describe("from the Garage header", () => {
-    it("opens Settings from a gear in the Garage header", async () => {
-      await renderWithStore(<GarageScreen />);
-      const gear = await screen.findByRole("button", { name: "Open Settings" });
+  describe("from the tab header", () => {
+    const TABS: [string, () => React.ReactElement][] = [
+      ["Overview", () => <OverviewScreen />],
+      ["Insights", () => <InsightsScreen />],
+      ["Garage", () => <GarageScreen />],
+    ];
 
-      await fireEvent.press(gear);
+    it.each(TABS)(
+      "opens Settings from the one gear in the %s header's top row, after the pills",
+      async (_tab, tabScreen) => {
+        await renderWithStore(tabScreen());
+        const gear = await screen.findByRole("button", { name: "Open Settings" });
 
-      expect(router.push).toHaveBeenCalledWith("/settings");
-    });
+        expect(screen.getAllByRole("button", { name: "Open Settings" })).toHaveLength(1);
+        const topRow = within(screen.getByTestId("tab-header-top-row"));
+        const rowButtons = topRow.getAllByRole("button").map((b) => b.props.accessibilityLabel);
+        expect(rowButtons).toEqual([
+          expect.stringMatching(/^Open Benchmark Selector/),
+          expect.stringMatching(/^Open Sync Profile/),
+          "Open Settings",
+        ]);
 
-    it("keeps the title, summary and status pills alongside the gear", async () => {
+        await fireEvent.press(gear);
+
+        expect(router.push).toHaveBeenCalledWith("/settings");
+        expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+      }
+    );
+
+    it("keeps the Garage title, summary and status pills, with no gear by the title", async () => {
       await renderWithStore(<GarageScreen />);
       await screen.findByRole("button", { name: "Open Settings" });
 
       expect(screen.getByRole("header", { name: "Garage" })).toBeTruthy();
+      expect(
+        within(screen.getByTestId("tab-header-title-row")).queryByRole("button")
+      ).toBeNull();
       expect(screen.getByTestId("garage-summary")).toHaveTextContent(
         "Collector Vault • 1 Vehicle • 0 Fill-Ups"
       );
