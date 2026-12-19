@@ -4,17 +4,19 @@
  * Fill-Up is sealed. No React Native imports, so it runs under `node --test`.
  */
 import {
+  economyRangeLabel,
   formatCurrency,
   formatEconomyUnit,
   gaugeMarkCount,
   guessFullFill,
   type FillUp,
+  type FuelEstimate,
   type FullFill,
   type Gauge,
   type LocalFuelPriceQuote,
   type Vehicle,
-  type VehicleAnalytics,
 } from "@octane/core";
+import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
   comparableBenchmarkPrice,
@@ -255,10 +257,32 @@ export function buildLiveReadout(input: LiveReadoutInput): LiveReadout {
   };
 }
 
+/** How a Fill-Up moved the Economy Range. */
+export type RangeMovement =
+  | "first"
+  | "narrowed"
+  | "widened"
+  | "moved"
+  | "unchanged"
+  | "lost"
+  | "none";
+
 export interface PeakEndVerdict {
   /** e.g. "40.0 L • ₹3,800.00 • ₹95.00/L" */
   summary: string;
-  economy: { value: string; unit: string; caption: string };
+  /** The Economy Range after this Fill-Up, and how this fill moved it. */
+  range: {
+    movement: RangeMovement;
+    /** "30–50" (wide), "47" (narrow) or "--" (no range). */
+    value: string;
+    unit: string;
+    /** "± 0.2" when narrow. */
+    spread: string | null;
+    /** e.g. "Narrowed to 47 km/L ± 0.2". */
+    headline: string;
+    /** What it was before, and whether the tank is now known to be full. */
+    caption: string;
+  };
   benchmark: {
     tone: Exclude<BenchmarkTone, "neutral">;
     headline: string;
@@ -267,22 +291,24 @@ export interface PeakEndVerdict {
 }
 
 /**
- * The Peak-End confirmation verdict for a freshly sealed Fill-Up: the
- * Interval since the previous Fill-Up (its economy only when both are Full
- * Fills), and the money saved (or premium paid) against the Local Benchmark
- * Price captured at the pump. `analytics` is the Vehicle's, with the Fill-Up
- * saved; null when not yet known.
+ * The Peak-End confirmation verdict for a freshly sealed Fill-Up: how it
+ * moved the Economy Range (never a per-fill economy), and the money saved
+ * (or premium paid) against the Local Benchmark Price captured at the pump.
+ * `before` and `after` are the Vehicle's estimates without and with the
+ * Fill-Up; null when not known.
  */
 export function buildPeakEndVerdict({
   vehicle,
   fillUp,
   previousFillUp,
-  analytics,
+  before,
+  after,
 }: {
   vehicle: Vehicle;
   fillUp: FillUp;
   previousFillUp: FillUp | null;
-  analytics: VehicleAnalytics | null;
+  before: FuelEstimate | null;
+  after: FuelEstimate | null;
 }): PeakEndVerdict {
   const unitPrice = pumpUnitPrice(fillUp.totalCost, fillUp.fuelAmount);
   const summary = [
@@ -295,49 +321,93 @@ export function buildPeakEndVerdict({
 
   return {
     summary,
-    economy: describeIntervalEconomy(vehicle, fillUp, previousFillUp, analytics),
+    range: describeRangeMove(vehicle, fillUp, previousFillUp, before, after),
     benchmark: describeBenchmarkVerdict(vehicle, fillUp, unitPrice),
   };
 }
 
-function describeIntervalEconomy(
+const MOVE_VERBS = { narrowed: "Narrowed", widened: "Widened", moved: "Moved" } as const;
+
+function describeRangeMove(
   vehicle: Vehicle,
   fillUp: FillUp,
   previousFillUp: FillUp | null,
-  analytics: VehicleAnalytics | null
-): PeakEndVerdict["economy"] {
+  before: FuelEstimate | null,
+  after: FuelEstimate | null
+): PeakEndVerdict["range"] {
   const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
-  if (!previousFillUp) {
+  /** "30–50 km/L" or "47 km/L ± 0.2". */
+  const phrase = (estimate: FuelEstimate) => {
+    const label = economyRangeLabel(estimate, null);
+    return label.spread ? `${label.value} ${unit} ${label.spread}` : `${label.value} ${unit}`;
+  };
+  // A Conflict on this Fill-Up means something logged is wrong, so its Full
+  // Fill can't be trusted either; the caption says which cause is likely.
+  const conflict = conflictOn(after, fillUp.id);
+  const fullFillKnown = after
+    ? after.fullFills.some((f) => f.fillUpId === fillUp.id && f.used)
+    : fillUp.fullFill === "full";
+  const withFullFill = (...sentences: string[]) =>
+    [
+      ...sentences,
+      ...(conflict
+        ? [conflictVerdictSentence(conflict)]
+        : fullFillKnown
+          ? ["The tank is now known to be full."]
+          : []),
+    ].join(" ");
+
+  // Core leaves the range null exactly at stage none.
+  const was = before?.economyRange ?? null;
+  const now = after?.economyRange ?? null;
+  if (!now || !after) {
+    const lost = was !== null && before !== null;
     return {
+      movement: lost ? "lost" : "none",
       value: PLACEHOLDER,
       unit,
-      caption: "Baseline set. Interval economy unlocks at your next Fill-Up",
+      spread: null,
+      headline: lost ? "No Economy Range for now" : "No Economy Range yet",
+      // A history that no longer fits says nothing sure about this fill.
+      caption: lost
+        ? `Was ${phrase(before)} before this Fill-Up.`
+        : withFullFill(
+            previousFillUp
+              ? "Still learning from your Fill-Ups."
+              : "Baseline set. The Economy Range starts learning from your next Fill-Up."
+          ),
     };
   }
-  const distance = fillUp.odometer - previousFillUp.odometer;
-  if (!(distance > 0)) {
+
+  const label = economyRangeLabel(after, null);
+  const shown = { value: label.value, unit, spread: label.spread };
+  const nowPhrase = phrase(after);
+  if (!was || !before) {
     return {
-      value: PLACEHOLDER,
-      unit,
-      caption: `Odometer is not past the last Fill-Up (${formatOdometer(previousFillUp.odometer, vehicle)})`,
+      movement: "first",
+      ...shown,
+      headline: `First Economy Range: ${nowPhrase}`,
+      caption: withFullFill("It narrows as Full Fills and Gauge Readings add up."),
     };
   }
-  // Exact only when the Interval runs between two Full Fills the estimate kept.
-  const interval = analytics?.intervals.find(
-    (iv) => iv.fillUpId === fillUp.id && iv.previousFillUpId === previousFillUp.id
-  );
-  const economy = interval?.fuelEconomy ?? null;
-  if (economy === null) {
+  const wasPhrase = phrase(before);
+  if (wasPhrase === nowPhrase) {
     return {
-      value: PLACEHOLDER,
-      unit,
-      caption: `${formatOdometer(distance, vehicle)} since the last Fill-Up. Exact only between two Full Fills`,
+      movement: "unchanged",
+      ...shown,
+      headline: `No change: still ${nowPhrase}`,
+      caption: withFullFill("This Fill-Up fits the range as it was."),
     };
   }
+  const nowWidth = now.high - now.low;
+  const wasWidth = was.high - was.low;
+  const movement: keyof typeof MOVE_VERBS =
+    nowWidth < wasWidth ? "narrowed" : nowWidth > wasWidth ? "widened" : "moved";
   return {
-    value: economy.toFixed(1),
-    unit,
-    caption: `between two Full Fills, across a ${formatOdometer(distance, vehicle)} Interval`,
+    movement,
+    ...shown,
+    headline: `${MOVE_VERBS[movement]} to ${nowPhrase}`,
+    caption: withFullFill(`Was ${wasPhrase} before this Fill-Up.`),
   };
 }
 

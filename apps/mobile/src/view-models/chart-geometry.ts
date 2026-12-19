@@ -249,3 +249,84 @@ export function layoutBars(
     };
   });
 }
+
+/** One step of a range band: its slot and the band's top and bottom. */
+export interface BandStep {
+  x0: number;
+  x1: number;
+  centerX: number;
+  yTop: number;
+  yBottom: number;
+}
+
+/**
+ * Range-band steps in equal slots across the plot (the bar chart's slots),
+ * scaled so the lowest low sits on the plot's floor and the highest high on
+ * its top, before `rangePadding` (a fraction of the span at both ends). A
+ * null span is a gap. A band thinner than `minHeight` px is widened about its
+ * middle so a narrow range stays visible.
+ */
+export function layoutBandSteps(
+  spans: readonly ({ low: number; high: number } | null)[],
+  frame: PlotFrame,
+  rangePadding = 0,
+  minHeight = 2
+): (BandStep | null)[] {
+  const drawable = (s: { low: number; high: number } | null): s is { low: number; high: number } =>
+    s !== null && Number.isFinite(s.low) && Number.isFinite(s.high);
+  const present = spans.filter(drawable);
+  if (present.length === 0) return spans.map(() => null);
+  const w = plotWidth(frame);
+  const h = plotHeight(frame);
+  const rawMin = Math.min(...present.map((s) => s.low));
+  const rawMax = Math.max(...present.map((s) => s.high));
+  const pad = (rawMax - rawMin) * Math.max(0, rangePadding);
+  const min = rawMin - pad;
+  const span = rawMax + pad - min;
+  const toY = (value: number) =>
+    span > 0 ? frame.padTop + h - ((value - min) / span) * h : frame.padTop + h / 2;
+  const slot = spans.length > 0 ? w / spans.length : 0;
+
+  return spans.map((s, i) => {
+    if (!drawable(s)) return null;
+    let yTop = toY(s.high);
+    let yBottom = toY(s.low);
+    if (yBottom - yTop < minHeight) {
+      const middle = (yTop + yBottom) / 2;
+      yTop = clamp(middle - minHeight / 2, frame.padTop, frame.padTop + h - minHeight);
+      yBottom = yTop + minHeight;
+    }
+    const x0 = frame.padLeft + slot * i;
+    return {
+      x0: round(x0),
+      x1: round(x0 + slot),
+      centerX: round(x0 + slot / 2),
+      yTop: round(yTop),
+      yBottom: round(yBottom),
+    };
+  });
+}
+
+/**
+ * One closed, stepped outline per run of consecutive band steps (gaps split
+ * runs): along the tops left to right, then back along the bottoms.
+ */
+export function buildStepBandPaths(steps: readonly (BandStep | null)[]): string[] {
+  const runs: BandStep[][] = [];
+  let run: BandStep[] = [];
+  for (const step of steps) {
+    if (step) {
+      run.push(step);
+    } else if (run.length > 0) {
+      runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length > 0) runs.push(run);
+
+  return runs.map((r) => {
+    const top = r.flatMap((s) => [`${s.x0} ${s.yTop}`, `${s.x1} ${s.yTop}`]);
+    const bottom = [...r].reverse().flatMap((s) => [`${s.x1} ${s.yBottom}`, `${s.x0} ${s.yBottom}`]);
+    return `M ${[...top, ...bottom].join(" L ")} Z`;
+  });
+}

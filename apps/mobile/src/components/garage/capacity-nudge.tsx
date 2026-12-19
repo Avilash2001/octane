@@ -39,7 +39,7 @@ export function CapacityNudge({
           </Text>
           <Text style={[typography.footnote, { color: obsidian.ivoryMuted }]}>
             Add its Tank Capacity and fuel gauge, and Octane can work out its fuel
-            economy even when you don't fill to full.
+            economy even when you don&rsquo;t fill to full.
           </Text>
         </View>
       </View>

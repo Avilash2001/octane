@@ -101,6 +101,7 @@ function FillUpLedgerRow({
     `odometer ${row.odometerLabel}`,
     `total ${row.totalCostLabel}`,
     row.intervalAccessibilityLabel,
+    ...(row.conflictHint ? [`Conflict: ${row.conflictHint}`] : []),
   ].join(", ");
 
   return (
@@ -184,6 +185,16 @@ function FillUpLedgerRow({
           >
             {`${row.odometerLabel} • ${row.pumpUnitPriceLabel}`}
           </Text>
+          {row.conflictHint ? (
+            // Quiet by design: a label to fix later, never a pop-up.
+            <Text
+              testID={`fill-up-conflict-${row.id}`}
+              numberOfLines={2}
+              style={[typography.caption, { color: obsidian.champagne, letterSpacing: 0 }]}
+            >
+              {row.conflictHint}
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ alignItems: "flex-end", gap: 3 }}>

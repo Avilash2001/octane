@@ -9,8 +9,10 @@ import type {
   DriftNoteModel,
   EconomyRangeReadoutModel,
   FuelVariantRowModel,
+  GaugeCurveModel,
   PricesCheckedModel,
   PumpVsBenchmarkModel,
+  RidingVariationModel,
   SummaryCellModel,
 } from "@/view-models/insights-view-model";
 
@@ -134,6 +136,57 @@ export function DriftNote({ model }: { model: DriftNoteModel }) {
       <Text style={[typography.footnote, { color: drift ? obsidian.ivory : obsidian.ivoryMuted }]}>
         {model.text}
       </Text>
+    </View>
+  );
+}
+
+/** "Your riding varies about ±12%", with what that means under it. */
+export function RidingVariationNote({ model }: { model: RidingVariationModel }) {
+  return (
+    <View
+      testID="riding-variation"
+      accessible
+      accessibilityLabel={model.accessibilityLabel}
+      style={{ gap: 4, paddingVertical: 10 }}
+    >
+      <Text style={[typography.subhead, { color: obsidian.ivory, ...TABULAR }]}>{model.text}</Text>
+      <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.caption}</Text>
+    </View>
+  );
+}
+
+/**
+ * The Gauge Curve as hairline rows, top mark first as the gauge drains:
+ * "Top bar ≈ 0.7 L", "Middle bar ≈ 1.4 L", then what Reserve leaves.
+ */
+export function GaugeCurveList({ model }: { model: GaugeCurveModel }) {
+  const rows = model.reserve ? [...model.rows, model.reserve] : model.rows;
+  return (
+    <View testID="gauge-curve" accessible accessibilityLabel={model.accessibilityLabel}>
+      <Text style={[typography.caption, { color: obsidian.ivorySubtle, paddingVertical: 10 }]}>
+        {model.caption}
+      </Text>
+      {rows.map((row, index) => (
+        <View key={row.key}>
+          {index > 0 ? <HairlineDivider /> : null}
+          <View
+            testID={`gauge-curve-${row.key}`}
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 }}
+          >
+            <Text
+              style={[
+                typography.subhead,
+                { color: row.key === "reserve" ? obsidian.champagne : obsidian.ivory },
+              ]}
+            >
+              {row.label}
+            </Text>
+            <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
+              {row.volumeLabel}
+            </Text>
+          </View>
+        </View>
+      ))}
     </View>
   );
 }
