@@ -11,7 +11,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
-import { Alert, type AlertButton } from "react-native";
+import { Alert, type AlertButton, Linking } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import GarageScreen from "../app/(tabs)/garage";
@@ -328,6 +328,82 @@ describe("Settings", () => {
         );
         expect(router.push).toHaveBeenCalledWith("/sync-profile");
       });
+    });
+  });
+
+  describe("About", () => {
+    const ABOUT_ROWS = [
+      ["Star Octane on GitHub", "https://github.com/Avilash2001/octane"],
+      ["Follow on GitHub", "https://github.com/Avilash2001"],
+      ["avilash.org", "https://avilash.org"],
+      ["Report a bug or share an idea", "https://github.com/Avilash2001/octane/issues/new/choose"],
+      ["Contribute", "https://github.com/Avilash2001/octane"],
+    ] as const;
+
+    beforeEach(() => {
+      jest.spyOn(Linking, "openURL").mockResolvedValue(undefined);
+    });
+
+    it("sits between App and Danger Zone", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const sections = screen.getAllByRole("header").map((header) => header.props.children);
+      expect(sections.slice(-3)).toEqual(["App", "About", "Danger Zone"]);
+    });
+
+    it("lists its five rows in order", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const rows = screen.getAllByTestId(/^settings-about-/);
+      expect(rows.map((r) => within(r).getAllByText(/./)[0]!.props.children)).toEqual(
+        ABOUT_ROWS.map(([label]) => label)
+      );
+    });
+
+    it.each(ABOUT_ROWS)("opens %s in the browser", async (label, url) => {
+      await renderWithStore(<SettingsScreen />);
+
+      await fireEvent.press(
+        screen.getByRole("button", { name: new RegExp(`^${label.replace(".", "\\.")}\\.`) })
+      );
+
+      expect(Linking.openURL).toHaveBeenCalledTimes(1);
+      expect(Linking.openURL).toHaveBeenCalledWith(url);
+    });
+
+    it("shows the link to copy when the browser won't open", async () => {
+      jest.mocked(Linking.openURL).mockRejectedValue(new Error("No app handles this URL"));
+      await renderWithStore(<SettingsScreen />);
+      expect(screen.queryByTestId("settings-about-fallback")).toBeNull();
+
+      await fireEvent.press(
+        screen.getByRole("button", { name: /^Report a bug or share an idea\./ })
+      );
+
+      const fallback = await screen.findByTestId("settings-about-fallback");
+      expect(fallback).toHaveTextContent(/Couldn't open your browser/);
+      const link = within(fallback).getByText(
+        "https://github.com/Avilash2001/octane/issues/new/choose"
+      );
+      expect(link.props.selectable).toBe(true);
+    });
+
+    it("offers no tip, donation or payment link", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      const moneyWords = /coffee|\btips?\b|donat|sponsor|patreon|ko-?fi|paypal|\bpay\b/i;
+      expect(screen.queryAllByText(moneyWords)).toEqual([]);
+      expect(screen.queryAllByRole("button", { name: moneyWords })).toEqual([]);
+    });
+
+    it("invites contributions", async () => {
+      await renderWithStore(<SettingsScreen />);
+
+      expect(
+        row("settings-about-contribute").getByText(
+          "Octane is open source. Pull requests are welcome."
+        )
+      ).toBeTruthy();
     });
   });
 

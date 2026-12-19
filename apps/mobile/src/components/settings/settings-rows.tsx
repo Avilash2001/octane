@@ -41,6 +41,7 @@ export function SettingsRow({
   testID,
   label,
   detail,
+  detailLines = 1,
   value,
   leading,
   onPress,
@@ -50,6 +51,8 @@ export function SettingsRow({
   testID: string;
   label: string;
   detail?: string;
+  /** Lines the supporting line may wrap to before it truncates. Defaults to 1. */
+  detailLines?: number;
   value?: string;
   leading?: React.ReactNode;
   onPress?: () => void;
@@ -74,7 +77,7 @@ export function SettingsRow({
         <Text style={[typography.subhead, { color: labelColor }]}>{label}</Text>
         {detail ? (
           <Text
-            numberOfLines={1}
+            numberOfLines={detailLines}
             style={[typography.caption, { color: obsidian.ivorySubtle }]}
           >
             {detail}
