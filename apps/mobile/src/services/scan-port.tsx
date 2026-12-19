@@ -22,6 +22,17 @@ export interface ScanViewfinderProps {
   onFrame: (frame: ScanFrame) => void;
 }
 
+/**
+ * A photo picked from the gallery: the app's own copy in the private cache
+ * (the gallery original is never changed), the text read from it as a still,
+ * and when it was taken, from its EXIF data (null when it has none).
+ */
+export interface ScanImport {
+  uri: string;
+  frames: ScanFrame[];
+  takenAtMs: number | null;
+}
+
 export type ScanViewfinder = React.ForwardRefExoticComponent<
   ScanViewfinderProps & React.RefAttributes<ScanViewfinderHandle>
 >;
@@ -46,7 +57,12 @@ export interface ScanPort {
    * Unmounting it stops the session.
    */
   Viewfinder: ScanViewfinder;
-  /** Deletes a photo this port captured. Deleting one already gone is fine. */
+  /**
+   * Opens the system photo picker (no permission needed) and reads the photo
+   * picked. Null when the rider backs out.
+   */
+  importPhoto: () => Promise<ScanImport | null>;
+  /** Deletes a photo this port captured or imported. Deleting one already gone is fine. */
   deletePhoto: (uri: string) => Promise<void>;
 }
 
@@ -64,6 +80,7 @@ export const unavailableScanPort: ScanPort = {
       return null;
     }
   ),
+  importPhoto: async () => null,
   deletePhoto: async () => {},
 };
 
@@ -74,6 +91,19 @@ export interface FakeScanPort extends ScanPort {
   permissionRequests: () => number;
   /** How many times settings were opened. */
   settingsOpened: () => number;
+  /** How many times the photo picker was opened. */
+  importsOpened: () => number;
+  /**
+   * Whether a photo this port never handed out (a gallery original) was ever
+   * deleted: the app only ever deletes its own copies.
+   */
+  galleryChanged: () => boolean;
+}
+
+/** A photo in the fake gallery: the text it reads as, and when it was taken. */
+export interface FakeGalleryPhoto {
+  frames: readonly ScanFrame[];
+  takenAtMs: number | null;
 }
 
 /**
@@ -81,7 +111,8 @@ export interface FakeScanPort extends ScanPort {
  * permission request with `requestResult`, and each viewfinder replays
  * `frames` as soon as it opens, as a live camera would stream them. Given
  * `sessions`, the first viewfinder opened replays the first list, the next
- * the second, and so on (the last list repeats).
+ * the second, and so on (the last list repeats). Each photo import picks
+ * the next of `gallery`, and backs out once none are left.
  */
 export function createFakeScanPort(
   options: {
@@ -90,6 +121,7 @@ export function createFakeScanPort(
     requestResult?: CameraPermissionStatus;
     frames?: readonly ScanFrame[];
     sessions?: readonly (readonly ScanFrame[])[];
+    gallery?: readonly FakeGalleryPhoto[];
   } = {}
 ): FakeScanPort {
   let status = options.status ?? "granted";
@@ -100,6 +132,10 @@ export function createFakeScanPort(
   let captured = 0;
   let requests = 0;
   let settings = 0;
+  const gallery = options.gallery ?? [];
+  let imports = 0;
+  let galleryChanged = false;
+  const handedOut = new Set<string>();
 
   const Viewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
     function FakeViewfinder({ style, torch, onFrame }, ref) {
@@ -110,6 +146,7 @@ export function createFakeScanPort(
           captured += 1;
           const uri = `file:///cache/scan-${captured}.jpg`;
           photos.add(uri);
+          handedOut.add(uri);
           return { uri };
         },
       }));
@@ -142,11 +179,24 @@ export function createFakeScanPort(
       settings += 1;
     },
     Viewfinder,
+    async importPhoto() {
+      const picked = gallery[imports];
+      imports += 1;
+      if (!picked) return null;
+      // Like the system picker, the app gets its own copy in the cache.
+      const uri = `file:///cache/ImagePicker/import-${imports}.jpg`;
+      photos.add(uri);
+      handedOut.add(uri);
+      return { uri, frames: [...picked.frames], takenAtMs: picked.takenAtMs };
+    },
     async deletePhoto(uri) {
+      if (!handedOut.has(uri)) galleryChanged = true;
       photos.delete(uri);
     },
     livePhotos: () => [...photos],
     permissionRequests: () => requests,
     settingsOpened: () => settings,
+    importsOpened: () => imports,
+    galleryChanged: () => galleryChanged,
   };
 }

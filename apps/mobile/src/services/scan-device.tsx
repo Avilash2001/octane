@@ -2,11 +2,14 @@
  * The device Scan port: VisionCamera v5 streams frames through its worklets
  * frame output, and ML Kit (bundled, Latin only, via
  * react-native-vision-camera-ocr-plus) reads the text in each, sent with a
- * small upright luma plane of the same frame for the gauge. Not unit
+ * small upright luma plane of the same frame for the gauge. Gallery
+ * imports come through the system photo picker (expo-image-picker) and are
+ * read as stills by the same ML Kit recogniser. Not unit
  * tested, like the other device ports: jest swaps it for a fake, and web gets
  * `scan-device.web.ts`, so neither loads the native modules.
  */
 import { File } from "expo-file-system";
+import { launchImageLibraryAsync } from "expo-image-picker";
 import React, { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import { Linking, View } from "react-native";
 import {
@@ -18,16 +21,20 @@ import {
   type Frame,
   type PermissionStatus,
 } from "react-native-vision-camera";
+import { Images } from "react-native-nitro-image";
 import {
+  PhotoRecognizer,
   useTextRecognition,
   type Text as RecognisedText,
   type TextRecognitionOptions,
 } from "react-native-vision-camera-ocr-plus";
 import { scheduleOnRN } from "react-native-worklets";
 import { sampleLuma, type PixelLayout, type SampledLuma } from "@/scan/luma-sampling";
+import { exifRotationDegrees, exifTakenAtMs } from "@/scan/photo-exif";
 import type { ScanBox, ScanFrame } from "@/scan/scan-reader";
 import type {
   CameraPermissionStatus,
+  ScanImport,
   ScanPort,
   ScanViewfinderHandle,
   ScanViewfinderProps,
@@ -178,6 +185,50 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
   }
 );
 
+function deletePhotoFile(uri: string) {
+  try {
+    const file = new File(uri);
+    if (file.exists) file.delete();
+  } catch {
+    // Already gone, or the system cleared it: nothing is kept either way.
+  }
+}
+
+/**
+ * Stands an imported photo's pixels upright in place. Android's still-photo
+ * recogniser decodes the raw pixels and ignores the EXIF orientation, so a
+ * phone photo stored sideways would be read sideways; iOS honours the flag.
+ */
+async function uprightForRecognition(uri: string, degrees: number) {
+  if (process.env.EXPO_OS !== "android" || degrees === 0) return;
+  const path = uri.replace(/^file:\/\//, "");
+  const image = await Images.loadFromFileAsync(path);
+  const upright = await image.rotateAsync(degrees);
+  await upright.saveToFileAsync(path, "jpg", 95);
+}
+
+async function importPhoto(): Promise<ScanImport | null> {
+  // The system photo picker needs no permission, and hands back a copy in the
+  // app's cache: the gallery original is never opened for writing.
+  const result = await launchImageLibraryAsync({
+    mediaTypes: "images",
+    exif: true,
+    quality: 1,
+  });
+  const asset = result.canceled ? undefined : result.assets[0];
+  if (!asset) return null;
+  const { uri, exif } = asset;
+  try {
+    await uprightForRecognition(uri, exifRotationDegrees(exif));
+    const text = await PhotoRecognizer({ uri });
+    return { uri, frames: [scanFrameOf(text, null)], takenAtMs: exifTakenAtMs(exif) };
+  } catch (error) {
+    // Unreadable: the copy goes now, as nothing will hold it.
+    deletePhotoFile(uri);
+    throw error;
+  }
+}
+
 export const deviceScanPort: ScanPort = {
   available: true,
   async getPermissionStatus() {
@@ -189,12 +240,8 @@ export const deviceScanPort: ScanPort = {
   },
   openSettings: () => Linking.openSettings(),
   Viewfinder: DeviceViewfinder,
+  importPhoto,
   async deletePhoto(uri) {
-    try {
-      const file = new File(uri);
-      if (file.exists) file.delete();
-    } catch {
-      // Already gone, or the system cleared it: nothing is kept either way.
-    }
+    deletePhotoFile(uri);
   },
 };
