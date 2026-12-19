@@ -89,7 +89,12 @@ export function VehiclePass({
   const hasEconomy = pass.economyValue !== "--";
   const gradientId = `passGrad-${vehicleId}`;
   const glowId = `passGlow-${vehicleId}`;
-  const a11yLabel = `${pass.name} Vehicle Pass, ${finish.label}, ${pass.economyValue} ${pass.economyUnit}, ${pass.fillUpCountLabel}${
+  const economyLabel = hasEconomy
+    ? [`${pass.economyValue} ${pass.economyUnit}`, pass.economySpread, pass.economyNote]
+        .filter(Boolean)
+        .join(" ")
+    : "no economy yet";
+  const a11yLabel = `${pass.name} Vehicle Pass, ${finish.label}, ${economyLabel}, ${pass.fillUpCountLabel}${
     showActiveBadge && isActive ? ", active" : ""
   }`;
 
@@ -205,7 +210,7 @@ export function VehiclePass({
           ) : null}
         </View>
 
-        {/* Oversized tabular average fuel economy, with the grade badges */}
+        {/* Oversized tabular Economy Range, with the grade badges */}
         <View
           style={{
             flexDirection: "row",
@@ -214,26 +219,48 @@ export function VehiclePass({
             gap: 8,
           }}
         >
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-            <Text
-              selectable
-              style={[
-                typography.heroMetric,
-                { color: hasEconomy ? obsidian.ivory : obsidian.ivorySubtle },
-              ]}
-            >
-              {hasEconomy ? pass.economyValue : "—"}
-            </Text>
-            <Text
-              style={{
-                fontFamily: fonts.monoBold,
-                fontSize: 13,
-                letterSpacing: 1.2,
-                color: finish.accent,
-              }}
-            >
-              {pass.economyUnit}
-            </Text>
+          <View style={{ flexShrink: 1, gap: 2 }}>
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+              <Text
+                selectable
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                style={[
+                  typography.heroMetric,
+                  { color: pass.economyMuted ? obsidian.ivorySubtle : obsidian.ivory },
+                ]}
+              >
+                {hasEconomy ? pass.economyValue : "—"}
+              </Text>
+              <Text
+                style={{
+                  fontFamily: fonts.monoBold,
+                  fontSize: 13,
+                  letterSpacing: 1.2,
+                  color: pass.economyMuted ? obsidian.ivorySubtle : finish.accent,
+                }}
+              >
+                {pass.economyUnit}
+              </Text>
+              {pass.economySpread ? (
+                <Text
+                  style={[
+                    typography.metricSmall,
+                    { color: obsidian.ivoryMuted },
+                  ]}
+                >
+                  {pass.economySpread}
+                </Text>
+              ) : null}
+            </View>
+            {pass.economyNote ? (
+              <Text
+                numberOfLines={1}
+                style={[typography.caption, { color: obsidian.ivoryMuted }]}
+              >
+                {pass.economyNote}
+              </Text>
+            ) : null}
           </View>
           <View
             style={{

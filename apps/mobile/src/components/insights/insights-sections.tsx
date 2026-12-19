@@ -6,9 +6,13 @@ import { StatStrip } from "@/components/stat-strip";
 import { fonts, obsidian, typography } from "@/theme";
 import type {
   BenchmarkQuoteRowModel,
+  DriftNoteModel,
+  EconomyRangeReadoutModel,
   FuelVariantRowModel,
+  GaugeCurveModel,
   PricesCheckedModel,
   PumpVsBenchmarkModel,
+  RidingVariationModel,
   SummaryCellModel,
 } from "@/view-models/insights-view-model";
 
@@ -64,6 +68,129 @@ export function CadenceSummary({ cells }: { cells: SummaryCellModel[] }) {
   );
 }
 
+/**
+ * The Economy Range headline over the Fuel Economy chart: "42 km/L ± 3",
+ * "30–50 km/L · learning · 3 fills", or the Model Profile's claim, greyed.
+ */
+export function EconomyRangeReadout({ model }: { model: EconomyRangeReadoutModel }) {
+  return (
+    <View
+      testID="economy-range-readout"
+      accessible
+      accessibilityLabel={model.accessibilityLabel}
+      style={{ gap: 4 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+        <Text
+          selectable
+          numberOfLines={1}
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 30,
+            lineHeight: 36,
+            color: model.muted ? obsidian.ivorySubtle : obsidian.ivory,
+            ...TABULAR,
+          }}
+        >
+          {model.value}
+        </Text>
+        <Text style={[typography.caption, { color: model.muted ? obsidian.ivorySubtle : obsidian.emerald }]}>
+          {model.unit}
+        </Text>
+        {model.spread ? (
+          <Text style={[typography.caption, { color: obsidian.ivoryMuted, ...TABULAR }]}>
+            {model.spread}
+          </Text>
+        ) : null}
+      </View>
+      {model.note ? (
+        <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.note}</Text>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Drift: "Economy down ~12% since October: tyre pressure, chain or air filter
+ * worth a look", flagged in champagne. A rise reads quietly in emerald.
+ */
+export function DriftNote({ model }: { model: DriftNoteModel }) {
+  const drift = model.tone === "warning";
+  const color = drift ? obsidian.champagne : obsidian.emerald;
+  return (
+    <View
+      testID="drift-note"
+      accessible
+      accessibilityLabel={`${model.title}: ${model.text}`}
+      style={{ gap: 6 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {drift ? (
+          <TriangleAlert testID="drift-note-warning" size={12} color={color} strokeWidth={2.2} />
+        ) : null}
+        <Text style={[typography.caption, { color }]}>{model.title}</Text>
+        <Text style={[typography.caption, { color: obsidian.ivoryMuted, ...TABULAR }]}>
+          {model.headline}
+        </Text>
+      </View>
+      <Text style={[typography.footnote, { color: drift ? obsidian.ivory : obsidian.ivoryMuted }]}>
+        {model.text}
+      </Text>
+    </View>
+  );
+}
+
+/** "Your riding varies about ±12%", with what that means under it. */
+export function RidingVariationNote({ model }: { model: RidingVariationModel }) {
+  return (
+    <View
+      testID="riding-variation"
+      accessible
+      accessibilityLabel={model.accessibilityLabel}
+      style={{ gap: 4, paddingVertical: 10 }}
+    >
+      <Text style={[typography.subhead, { color: obsidian.ivory, ...TABULAR }]}>{model.text}</Text>
+      <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.caption}</Text>
+    </View>
+  );
+}
+
+/**
+ * The Gauge Curve as hairline rows, top mark first as the gauge drains:
+ * "Top bar ≈ 0.7 L", "Middle bar ≈ 1.4 L", then what Reserve leaves.
+ */
+export function GaugeCurveList({ model }: { model: GaugeCurveModel }) {
+  const rows = model.reserve ? [...model.rows, model.reserve] : model.rows;
+  return (
+    <View testID="gauge-curve" accessible accessibilityLabel={model.accessibilityLabel}>
+      <Text style={[typography.caption, { color: obsidian.ivorySubtle, paddingVertical: 10 }]}>
+        {model.caption}
+      </Text>
+      {rows.map((row, index) => (
+        <View key={row.key}>
+          {index > 0 ? <HairlineDivider /> : null}
+          <View
+            testID={`gauge-curve-${row.key}`}
+            style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", minHeight: 40 }}
+          >
+            <Text
+              style={[
+                typography.subhead,
+                { color: row.key === "reserve" ? obsidian.champagne : obsidian.ivory },
+              ]}
+            >
+              {row.label}
+            </Text>
+            <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
+              {row.volumeLabel}
+            </Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** Lifetime Pump Unit Price vs Local Benchmark Price verdict line. */
 export function PumpVsBenchmark({ model }: { model: PumpVsBenchmarkModel }) {
   const color = model.tone === "saving" ? obsidian.emerald : obsidian.crimson;
@@ -102,7 +229,7 @@ export function FuelVariantBreakdown({ rows }: { rows: FuelVariantRowModel[] }) 
           <View
             testID={`fuel-variant-${row.variant}`}
             accessible
-            accessibilityLabel={`${row.label}: ${row.fillCountLabel}, ${row.volumeLabel}, average Pump Unit Price ${row.avgPumpUnitPriceLabel}${row.economyLabel ? `, ${row.economyLabel}` : ""}`}
+            accessibilityLabel={`${row.label}: ${row.fillCountLabel}, ${row.volumeLabel}, average Pump Unit Price ${row.avgPumpUnitPriceLabel}`}
             style={{ paddingVertical: 14, gap: 10 }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -113,14 +240,9 @@ export function FuelVariantBreakdown({ rows }: { rows: FuelVariantRowModel[] }) 
                   {row.fillCountLabel} · {row.volumeLabel}
                 </Text>
               </View>
-              <View style={{ alignItems: "flex-end", gap: 3 }}>
-                <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
-                  {row.avgPumpUnitPriceLabel}
-                </Text>
-                <Text style={[typography.caption, { color: row.economyLabel ? obsidian.emerald : obsidian.ivorySubtle, ...TABULAR }]}>
-                  {row.economyLabel ?? "no Interval yet"}
-                </Text>
-              </View>
+              <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
+                {row.avgPumpUnitPriceLabel}
+              </Text>
             </View>
             {/* Share of total volume */}
             <View style={{ height: 2, borderRadius: 1, backgroundColor: obsidian.hairline, marginLeft: 15 }}>

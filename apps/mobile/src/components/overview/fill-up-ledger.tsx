@@ -21,6 +21,7 @@ export interface FillUpLedgerProps {
   vehicleName: string;
   rows: FillUpLedgerRowModel[];
   onDeleteFillUp: (fillUpId: string) => void;
+  onEditFillUp: (fillUpId: string) => void;
   onOpenInsights: () => void;
 }
 
@@ -29,6 +30,7 @@ export function FillUpLedger({
   vehicleName,
   rows,
   onDeleteFillUp,
+  onEditFillUp,
   onOpenInsights,
 }: FillUpLedgerProps) {
   return (
@@ -72,6 +74,7 @@ export function FillUpLedger({
             key={row.id}
             row={row}
             isFirst={index === 0}
+            onEdit={() => onEditFillUp(row.id)}
             onDelete={() => confirmFillUpDeletion(() => onDeleteFillUp(row.id))}
           />
         ))
@@ -83,10 +86,12 @@ export function FillUpLedger({
 function FillUpLedgerRow({
   row,
   isFirst,
+  onEdit,
   onDelete,
 }: {
   row: FillUpLedgerRowModel;
   isFirst: boolean;
+  onEdit: () => void;
   onDelete: () => void;
 }) {
   const summary = [
@@ -95,9 +100,8 @@ function FillUpLedgerRow({
     `Pump Unit Price ${row.pumpUnitPriceLabel}`,
     `odometer ${row.odometerLabel}`,
     `total ${row.totalCostLabel}`,
-    row.intervalEconomyLabel
-      ? `Interval economy ${row.intervalEconomyLabel}`
-      : "first Fill-Up",
+    row.intervalAccessibilityLabel,
+    ...(row.conflictHint ? [`Conflict: ${row.conflictHint}`] : []),
   ].join(", ");
 
   return (
@@ -112,10 +116,17 @@ function FillUpLedgerRow({
         gap: 10,
       }}
     >
-      <View
-        accessible
-        accessibilityLabel={`Fill-Up: ${summary}`}
-        style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 12 }}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Edit Fill-Up: ${summary}`}
+        onPress={onEdit}
+        style={({ pressed }) => ({
+          flex: 1,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 12,
+          opacity: pressed ? 0.7 : 1,
+        })}
       >
         {/* Date stamp */}
         <View style={{ width: 30, alignItems: "center" }}>
@@ -174,6 +185,16 @@ function FillUpLedgerRow({
           >
             {`${row.odometerLabel} • ${row.pumpUnitPriceLabel}`}
           </Text>
+          {row.conflictHint ? (
+            // Quiet by design: a label to fix later, never a pop-up.
+            <Text
+              testID={`fill-up-conflict-${row.id}`}
+              numberOfLines={2}
+              style={[typography.caption, { color: obsidian.champagne, letterSpacing: 0 }]}
+            >
+              {row.conflictHint}
+            </Text>
+          ) : null}
         </View>
 
         <View style={{ alignItems: "flex-end", gap: 3 }}>
@@ -195,13 +216,14 @@ function FillUpLedgerRow({
               style={[
                 typography.footnote,
                 { fontSize: 12, lineHeight: 16, color: obsidian.ivorySubtle },
+                TABULAR,
               ]}
             >
-              First Fill-Up
+              {row.intervalDistanceLabel ?? "First Fill-Up"}
             </Text>
           )}
         </View>
-      </View>
+      </Pressable>
 
       <Pressable
         accessibilityRole="button"

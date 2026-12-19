@@ -53,6 +53,8 @@ function fill(partial: Partial<FillUp> & Pick<FillUp, "id" | "odometer" | "logge
     fuelAmount: 40,
     totalCost: 4000,
     fuelVariant: "petrol_normal",
+    // Full Fills, so every Interval's economy is exact and charted.
+    fullFill: "full",
     createdAt: partial.loggedAt,
     updatedAt: partial.loggedAt,
     ...partial,
@@ -145,9 +147,20 @@ describe("Insights screen", () => {
     expect(screen.getByTestId("summary-dailyBurn")).toBeTruthy();
     expect(screen.getByTestId("summary-sinceLastFillUp")).toBeTruthy();
 
-    // The latest Interval and month are selected by default.
-    expect(readoutOf("economy-chart").value).toHaveTextContent("20.0");
-    expect(readoutOf("economy-chart").detail).toHaveTextContent(/5 Feb · \+600 km · 16d/);
+    // The same Economy Range as the overview: 1,100 km on 70 L between Full Fills.
+    expect(screen.getByTestId("economy-range-readout").props.accessibilityLabel).toBe(
+      "Economy Range 16 km/L ± 0.1"
+    );
+
+    // The Economy Range band: one step per Fill-Up once there is a range (none
+    // after the first). The latest step and month are selected by default.
+    expect(screen.getByTestId("economy-chart").props.accessibilityLabel).toBe(
+      "Economy Range over time"
+    );
+    expect(screen.getByTestId("economy-chart-band-0")).toBeTruthy();
+    expect(screen.getByTestId("economy-chart-selected-step")).toBeTruthy();
+    expect(readoutOf("economy-chart").value).toHaveTextContent("16");
+    expect(readoutOf("economy-chart").detail).toHaveTextContent("5 Feb · ± 0.1 · Full Fill");
     expect(readoutOf("spend-chart").value).toHaveTextContent("₹3,300");
     expect(readoutOf("spend-chart").detail).toHaveTextContent("Feb 2026 · 1 Fill-Up · 30.0 L");
 
@@ -162,7 +175,7 @@ describe("Insights screen", () => {
     expect(within(screen.getByTestId("pump-vs-benchmark")).getByText("Saved ₹40.00")).toBeTruthy();
   });
 
-  it("scrubs the Fuel Economy curve with one haptic tick per Interval change", async () => {
+  it("scrubs the Economy Range band with one haptic tick per step change", async () => {
     await renderInsights();
     const pan = createGestureController("economy-chart-gesture");
 
@@ -170,7 +183,7 @@ describe("Insights screen", () => {
       pan.begin({ x: 700 });
       pan.activate({ x: 690 });
     });
-    // Still on the latest Interval: no tick.
+    // Still on the latest step: no tick.
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
     expect(hairlineX("economy-chart")).toBe(690);
 
@@ -179,19 +192,19 @@ describe("Insights screen", () => {
       pan.update({ x: 60 });
       pan.update({ x: -40 });
     });
-    expect(readoutOf("economy-chart").value).toHaveTextContent("12.5");
-    expect(readoutOf("economy-chart").detail).toHaveTextContent(/20 Jan · \+500 km · 10d/);
+    expect(readoutOf("economy-chart").value).toHaveTextContent("13");
+    expect(readoutOf("economy-chart").detail).toHaveTextContent("20 Jan · ± 0.1 · Full Fill");
     // Three frames, one index change.
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     // The hairline follows the finger, clamped to the plot.
-    expect(hairlineX("economy-chart")).toBe(10);
+    expect(hairlineX("economy-chart")).toBe(0);
 
     await act(async () => {
       pan.end({ x: -40 });
     });
-    expect(readoutOf("economy-chart").value).toHaveTextContent("12.5");
+    expect(readoutOf("economy-chart").value).toHaveTextContent("13");
     expect(screen.getByTestId("economy-chart").props.accessibilityValue).toEqual({
-      text: expect.stringContaining("12.5 km/L"),
+      text: "After the Fill-Up on 20 Jan, a Full Fill: Economy Range 13 km/L ± 0.1",
     });
   });
 
@@ -209,7 +222,7 @@ describe("Insights screen", () => {
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("snaps the hairline to Intervals under Reduced Motion", async () => {
+  it("snaps the hairline to band steps under Reduced Motion", async () => {
     jest.mocked(useReducedMotion).mockReturnValue(true);
     await renderInsights();
     const pan = createGestureController("economy-chart-gesture");
@@ -218,15 +231,15 @@ describe("Insights screen", () => {
       pan.begin({ x: 200 });
       pan.activate({ x: 200 });
     });
-    // Nearest of the two Intervals is the first, at the plot's left edge.
-    expect(hairlineX("economy-chart")).toBe(10);
-    expect(readoutOf("economy-chart").value).toHaveTextContent("12.5");
+    // Two steps share the plot: the touch is in the first, centred on its slot.
+    expect(hairlineX("economy-chart")).toBe(CHART_WIDTH / 4);
+    expect(readoutOf("economy-chart").value).toHaveTextContent("13");
 
     await act(async () => {
       pan.update({ x: 500 });
     });
-    expect(hairlineX("economy-chart")).toBe(CHART_WIDTH - 10);
-    expect(readoutOf("economy-chart").value).toHaveTextContent("20.0");
+    expect(hairlineX("economy-chart")).toBe((CHART_WIDTH * 3) / 4);
+    expect(readoutOf("economy-chart").value).toHaveTextContent("16");
   });
 
   it("steps through points with screen-reader adjust actions", async () => {
@@ -248,6 +261,10 @@ describe("Insights screen", () => {
     await waitFor(() =>
       expect(screen.getByTestId("economy-chart-empty")).toBeTruthy()
     );
+    // One Fill-Up and no Model Profile: no Economy Range to show.
+    expect(screen.getByTestId("economy-range-readout").props.accessibilityLabel).toBe(
+      "No Economy Range yet"
+    );
     expect(readoutOf("spend-chart").value).toHaveTextContent("₹1,320");
     expect(screen.queryByTestId("fuel-variant-petrol_normal")).toBeNull();
     expect(within(screen.getByTestId("fuel-variant-petrol_xp95")).getByText("1 Fill-Up · 12.0 L")).toBeTruthy();
@@ -261,6 +278,73 @@ describe("Insights screen", () => {
 
     await fireEvent.press(screen.getByRole("button", { name: /Open Benchmark Selector — Bengaluru, IN/ }));
     expect(router.push).toHaveBeenCalledWith("/benchmark-selector");
+  });
+
+  it("flags Drift above the Fuel Economy section when economy has fallen", async () => {
+    // A weekly full-filler: 10 L into a 12 L tank, 450 km a week, then 396 km
+    // a week from mid-April: the window since 20 April runs 12% below the last.
+    const pulsar: Vehicle = { ...CRETA, id: "veh-p", name: "Pulsar", tankCapacity: 12 };
+    let odometer = 20000;
+    const fills = Array.from({ length: 28 }, (_, week) => {
+      if (week > 0) odometer += week < 16 ? 450 : 396;
+      const loggedAt = new Date(Date.UTC(2026, 0, 5 + 7 * week, 8)).toISOString();
+      return fill({ id: `p${week}`, vehicleId: "veh-p", odometer, loggedAt, fuelAmount: 10, totalCost: 1029.2 });
+    });
+    await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter({ vehicles: [pulsar], fillUps: fills }));
+
+    await waitFor(() => expect(screen.getByTestId("drift-note")).toBeTruthy());
+    expect(screen.getAllByTestId("drift-note-warning").length).toBeGreaterThan(0);
+    expect(
+      screen.getByText("Economy down ~12% since April: tyre pressure, chain or air filter worth a look")
+    ).toBeTruthy();
+  });
+
+  it("shows no Drift while economy holds steady", async () => {
+    await renderInsights();
+    expect(screen.queryByTestId("drift-note")).toBeNull();
+  });
+
+  it("shows the learned Gauge Curve and Riding Variation", async () => {
+    // A 5-bar scooter filled to the brim every four days, each fill with a
+    // Gauge Reading that matches the level before it, 50 km/L give or take 10%.
+    const jupiter: Vehicle = {
+      ...CRETA,
+      id: "veh-j",
+      name: "Jupiter",
+      tankCapacity: 5,
+      gauge: { type: "bars", barCount: 5 },
+    };
+    let odometer = 1000;
+    const fills = [4, 4.5, 3.5, 2.5, 4.8, 4.4, 3.6, 2.6, 4.85, 4.5].map((fuelAmount, i) => {
+      if (i > 0) odometer += Math.round(fuelAmount * 50 * (i % 2 ? 1.1 : 0.9));
+      const level = 5 - fuelAmount;
+      return fill({
+        id: `j${i}`,
+        vehicleId: "veh-j",
+        odometer,
+        loggedAt: new Date(Date.UTC(2026, 0, 1 + 4 * i, 8)).toISOString(),
+        fuelAmount,
+        totalCost: fuelAmount * 100,
+        gaugeReading: level < 0.3 ? "reserve" : Math.floor(level) + 1,
+      });
+    });
+    await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter({ vehicles: [jupiter], fillUps: fills }));
+
+    await waitFor(() => expect(screen.getByTestId("gauge-curve")).toBeTruthy());
+    const curve = within(screen.getByTestId("gauge-curve"));
+    expect(curve.getByText("Top bar")).toBeTruthy();
+    expect(curve.getByText("Middle bar")).toBeTruthy();
+    expect(curve.getByText("Bottom bar")).toBeTruthy();
+    expect(curve.getByText("Reserve leaves")).toBeTruthy();
+    expect(within(screen.getByTestId("gauge-curve-reserve")).getByText(/^≈ \d+\.\d L$/)).toBeTruthy();
+    expect(screen.getByTestId("gauge-curve").props.accessibilityLabel).toMatch(/^Gauge Curve: top bar about/);
+
+    expect(within(screen.getByTestId("riding-variation")).getByText("Your riding varies about ±11%")).toBeTruthy();
+  });
+
+  it("shows no Gauge Curve for a Vehicle without one", async () => {
+    await renderInsights();
+    expect(screen.queryByTestId("gauge-curve")).toBeNull();
   });
 
   it("invites an empty garage to add a Vehicle", async () => {

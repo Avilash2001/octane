@@ -251,13 +251,44 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
       const verdict = within(screen.getByTestId("peak-end-verdict"));
       expect(verdict.getByText("Fill-Up Sealed")).toBeTruthy();
-      expect(verdict.getByText("13.0")).toBeTruthy();
-      expect(verdict.getByText("across a 520 km Interval")).toBeTruthy();
+      // ₹3,800 is a round, asked-for amount and the Creta has no Tank
+      // Capacity: still no Economy Range, and never a per-fill economy.
+      expect(verdict.queryByText("13.0")).toBeNull();
+      expect(verdict.getByTestId("peak-end-range-headline")).toHaveTextContent(
+        "No Economy Range yet"
+      );
+      expect(verdict.getByText("Still learning from your Fill-Ups.")).toBeTruthy();
       expect(verdict.getByTestId("peak-end-benchmark")).toBeTruthy();
       expect(router.back).not.toHaveBeenCalled();
 
       await fireEvent.press(screen.getByTestId("peak-end-done"));
       expect(router.back).toHaveBeenCalledTimes(1);
+    });
+
+    it("says how this Fill-Up moved the Economy Range, against the range before the save", async () => {
+      // A Tank Capacity and a Full Fill before: no range yet with one Fill-Up.
+      await renderLogFillUp({
+        vehicles: [{ ...CRETA, tankCapacity: 50 }],
+        fillUps: [{ ...PREVIOUS, fullFill: "full" }],
+      });
+      await fillValidInputs();
+      // ₹3,800 reads as an asked-for amount; the rider says the tank is full.
+      await fireEvent.press(screen.getByTestId("fill-up-tank-full"));
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+      const verdict = within(screen.getByTestId("peak-end-verdict"));
+      // 520 km on the 40 L that refilled the tank: 13 km/L.
+      expect(verdict.getByTestId("peak-end-range-headline")).toHaveTextContent(
+        /^First Economy Range: 13 km\/L ± /
+      );
+      expect(
+        verdict.getByText(
+          "It narrows as Full Fills and Gauge Readings add up. The tank is now known to be full."
+        )
+      ).toBeTruthy();
     });
 
     it("stores the Rate Sheet benchmark in India, not the average of recent Fill-Ups", async () => {
@@ -314,6 +345,129 @@ describe("Log Fill-Up — pump-fast flow", () => {
       });
       expect(screen.queryByTestId("peak-end-verdict")).toBeNull();
       expect(Haptics.notificationAsync).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("Tank full toggle", () => {
+    function tankFull() {
+      return screen.getByTestId("fill-up-tank-full").props.accessibilityState;
+    }
+
+    async function typeAmounts(fuel: string, cost: string) {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), fuel);
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), cost);
+    }
+
+    async function sealAt(odometer: string) {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), odometer);
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+    }
+
+    it("follows the typed amounts live and saves what it showed", async () => {
+      const storage = await renderLogFillUp();
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await typeAmounts("4.73", "487.23");
+      expect(tankFull()).toMatchObject({ checked: true });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "200");
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "487.23");
+      await sealAt("18520");
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.fullFill).toBe("full");
+    });
+
+    it("keeps the rider's tap over the guess as the amounts change", async () => {
+      const storage = await renderLogFillUp();
+      await typeAmounts("4.73", "487.23");
+
+      await fireEvent.press(screen.getByTestId("fill-up-tank-full"));
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "487.24");
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await sealAt("18520");
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.fullFill).toBe("partial");
+    });
+  });
+
+  describe("gauge row", () => {
+    const BARS: Vehicle = { ...CRETA, gauge: { type: "bars", barCount: 5 } };
+
+    it("shows one mark per bar and a Reserve chip", async () => {
+      await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      const row = within(screen.getByTestId("fill-up-gauge-row"));
+      expect(row.getAllByTestId(/^fill-up-gauge-mark-\d+$/)).toHaveLength(5);
+      expect(row.getByTestId("fill-up-gauge-reserve")).toBeTruthy();
+    });
+
+    it("shows eighths for a needle gauge", async () => {
+      await renderLogFillUp({
+        vehicles: [{ ...CRETA, gauge: { type: "needle" } }],
+        fillUps: [PREVIOUS],
+      });
+
+      const row = within(screen.getByTestId("fill-up-gauge-row"));
+      expect(row.getAllByTestId(/^fill-up-gauge-mark-\d+$/)).toHaveLength(8);
+    });
+
+    it("is hidden when the Vehicle has no gauge", async () => {
+      await renderLogFillUp();
+      expect(screen.queryByTestId("fill-up-gauge-row")).toBeNull();
+    });
+
+    async function fillAndSeal() {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+    }
+
+    it("saves no Gauge Reading when left blank", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading ?? null).toBeNull();
+    });
+
+    it("saves the marks tapped as the Gauge Reading", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-2"));
+      expect(
+        screen.getByTestId("fill-up-gauge-mark-2").props.accessibilityState
+      ).toMatchObject({ selected: true });
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading).toBe(2);
+    });
+
+    it("saves Reserve, and a second tap clears the reading", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+      expect(
+        screen.getByTestId("fill-up-gauge-mark-4").props.accessibilityState
+      ).toMatchObject({ selected: false });
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-reserve"));
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading).toBe("reserve");
     });
   });
 

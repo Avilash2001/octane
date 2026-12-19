@@ -1,4 +1,13 @@
-import type { FillUp, Vehicle } from "@octane/core";
+import {
+  gaugeFromColumns,
+  gaugeReadingFromColumn,
+  gaugeReadingToColumn,
+  gaugeToColumns,
+  type FillUp,
+  type FullFill,
+  type GaugeColumns,
+  type Vehicle,
+} from "@octane/core";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface SyncResult {
@@ -30,7 +39,7 @@ export interface ErasedRecords {
   fillUpIds: string[];
 }
 
-interface RemoteVehicleRow {
+interface RemoteVehicleRow extends GaugeColumns {
   id: string;
   user_id: string;
   name: string;
@@ -64,6 +73,8 @@ interface RemoteFillUpRow {
   longitude: number | null;
   local_benchmark_price: number | null;
   notes: string | null;
+  full_fill: FullFill | null;
+  gauge_reading: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -82,6 +93,7 @@ export function toRemoteVehicle(v: Vehicle, userId: string): RemoteVehicleRow {
     currency: v.currency,
     default_fuel_variant: v.defaultFuelVariant,
     tank_capacity: v.tankCapacity ?? null,
+    ...gaugeToColumns(v.gauge),
     accent_color: v.accentColor,
     created_at: v.createdAt,
     updated_at: v.updatedAt,
@@ -101,6 +113,7 @@ export function fromRemoteVehicle(row: RemoteVehicleRow): Vehicle {
     currency: row.currency,
     defaultFuelVariant: row.default_fuel_variant,
     tankCapacity: row.tank_capacity ?? undefined,
+    gauge: gaugeFromColumns(row),
     accentColor: row.accent_color,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -125,6 +138,8 @@ export function toRemoteFillUp(f: FillUp, userId: string): RemoteFillUpRow {
     longitude: f.longitude ?? null,
     local_benchmark_price: f.localBenchmarkPrice ?? null,
     notes: f.notes ?? null,
+    full_fill: f.fullFill ?? null,
+    gauge_reading: gaugeReadingToColumn(f.gaugeReading),
     created_at: f.createdAt,
     updated_at: f.updatedAt,
     deleted_at: f.deletedAt ?? null,
@@ -150,6 +165,8 @@ export function fromRemoteFillUp(row: RemoteFillUpRow): FillUp {
         ? Number(row.local_benchmark_price)
         : undefined,
     notes: row.notes ?? undefined,
+    fullFill: row.full_fill ?? null,
+    gaugeReading: gaugeReadingFromColumn(row.gauge_reading),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     deletedAt: row.deleted_at,

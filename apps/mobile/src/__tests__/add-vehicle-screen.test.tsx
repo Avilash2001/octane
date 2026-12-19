@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import React from "react";
 import { AccessibilityInfo, StyleSheet } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import GarageScreen from "../app/(tabs)/garage";
 import AddVehicleScreen from "../app/add-vehicle";
 import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
@@ -231,5 +232,163 @@ describe("Add Vehicle — metallic finish flow", () => {
     }
     const pill = StyleSheet.flatten(screen.getByTestId("currency-INR").props.style);
     expect(pill.minHeight).toBeGreaterThanOrEqual(44);
+  });
+});
+
+function isSelected(testID: string) {
+  return screen.getByTestId(testID).props.accessibilityState?.selected === true;
+}
+
+async function saveAndClose() {
+  await fireEvent.press(screen.getByTestId("save-vehicle"));
+  await waitFor(() => {
+    expect(router.back).toHaveBeenCalledTimes(1);
+  });
+}
+
+describe("Add Vehicle — Tank Capacity, gauge and Model Profiles", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_OS = "ios";
+  });
+
+  it("autocompletes the make and model and prefills the Jupiter's capacity and gauge", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Jupiter");
+    expect(screen.queryByTestId("model-suggestions")).toBeNull();
+
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "jupiter 1");
+    await fireEvent.press(screen.getByRole("button", { name: "TVS Jupiter 125" }));
+
+    expect(screen.getByTestId("add-vehicle-make-model").props.value).toBe("TVS Jupiter 125");
+    expect(screen.queryByTestId("model-suggestions")).toBeNull();
+    expect(screen.getByTestId("add-vehicle-tank-capacity").props.value).toBe("5.1");
+    expect(isSelected("gauge-type-bars")).toBe(true);
+    expect(isSelected("bar-count-5")).toBe(true);
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({
+      makeModel: "TVS Jupiter 125",
+      tankCapacity: 5.1,
+      gauge: { type: "bars", barCount: 5 },
+    });
+  });
+
+  it("lets the rider change what the Model Profile prefilled", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Jupiter");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "TVS Jup");
+    await fireEvent.press(screen.getByRole("button", { name: "TVS Jupiter 125" }));
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "5.3");
+    await fireEvent.press(screen.getByTestId("bar-count-6"));
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({ tankCapacity: 5.3, gauge: { type: "bars", barCount: 6 } });
+  });
+
+  it("saves free-text make and model with nothing prefilled", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Electric");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "Ola S1 Pro");
+    expect(screen.queryByTestId("model-suggestions")).toBeNull();
+    expect(screen.getByTestId("add-vehicle-tank-capacity").props.value).toBe("");
+    expect(isSelected("gauge-type-none")).toBe(true);
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved?.makeModel).toBe("Ola S1 Pro");
+    expect(saved?.tankCapacity).toBeUndefined();
+    expect(saved?.gauge).toBeNull();
+  });
+
+  it("asks for capacity in gallons for an imperial Vehicle", async () => {
+    const storage = await renderAddVehicle();
+    expect(screen.getByText("Tank Capacity (L)")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("unit-preset-imperial"));
+    expect(screen.getByText("Tank Capacity (gal)")).toBeTruthy();
+
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Weekend Swift");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "swift");
+    await fireEvent.press(screen.getByRole("button", { name: "Maruti Suzuki Swift" }));
+    expect(screen.getByTestId("add-vehicle-tank-capacity").props.value).toBe("9.774");
+    expect(isSelected("gauge-type-needle")).toBe(true);
+    expect(screen.queryByTestId("bar-count-5")).toBeNull();
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({ volumeUnit: "gal", tankCapacity: 9.774, gauge: { type: "needle" } });
+  });
+
+  it("sets a bar gauge by hand", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "50");
+    await fireEvent.press(screen.getByTestId("gauge-type-bars"));
+    await fireEvent.press(screen.getByTestId("bar-count-8"));
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({ tankCapacity: 50, gauge: { type: "bars", barCount: 8 } });
+  });
+
+  it("flags an unreadable capacity", async () => {
+    await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "0");
+    await fireEvent.press(screen.getByTestId("save-vehicle"));
+
+    expect(screen.getByTestId("add-vehicle-tank-capacity-error")).toHaveTextContent(/blank/i);
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("never blocks saving on a bar gauge without a count: it saves no gauge", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
+    await fireEvent.press(screen.getByTestId("gauge-type-bars"));
+    expect(screen.getByTestId("bar-count-hint")).toHaveTextContent(/bars/i);
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved?.gauge).toBeNull();
+  });
+
+  it("prefills from a model typed out in full once it is picked", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Jupiter");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "TVS Jupiter 125");
+    await fireEvent.press(screen.getByRole("button", { name: "TVS Jupiter 125" }));
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({ tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } });
+  });
+
+  it("never nudges a Vehicle added here for its capacity later", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+
+    await screen.unmount();
+    await render(
+      <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+        <OctaneStoreProvider
+          storage={storage}
+          supabaseClient={null}
+          supabaseConfigured={false}
+          locationPort={createFixedLocationPort({
+            location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
+          })}
+        >
+          <GarageScreen />
+        </OctaneStoreProvider>
+      </SafeAreaProvider>
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId(`vehicle-pass-${saved!.id}`)).toBeTruthy();
+    });
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
   });
 });

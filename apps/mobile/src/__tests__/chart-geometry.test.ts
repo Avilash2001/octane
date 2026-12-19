@@ -4,7 +4,9 @@ import { describe, it } from "node:test";
 import {
   barCenterX,
   buildSmoothAreaPath,
+  buildStepBandPaths,
   buildSmoothLinePath,
+  layoutBandSteps,
   layoutBars,
   layoutLinePoints,
   pointX,
@@ -189,5 +191,50 @@ describe("layoutBars", () => {
 
   it("returns no bars for no months", () => {
     assert.deepEqual(layoutBars([], FRAME, { maxBarWidth: 34, minHeight: 6 }), []);
+  });
+});
+
+describe("layoutBandSteps", () => {
+  // Plot: x 10–310 (three 100 px slots), y 20–140.
+  it("puts one step per slot, higher economy nearer the top, a gap where there's no band", () => {
+    const steps = layoutBandSteps(
+      [{ low: 30, high: 50 }, null, { low: 40, high: 45 }],
+      FRAME
+    );
+    assert.deepEqual(steps, [
+      { x0: 10, x1: 110, centerX: 60, yTop: 20, yBottom: 140 },
+      null,
+      { x0: 210, x1: 310, centerX: 260, yTop: 50, yBottom: 80 },
+    ]);
+  });
+
+  it("keeps a sliver of a range visible", () => {
+    const [, thin] = layoutBandSteps(
+      [{ low: 30, high: 50 }, { low: 45, high: 45.01 }],
+      FRAME,
+      0,
+      2
+    );
+    assert.ok(thin!.yBottom - thin!.yTop >= 2);
+  });
+
+  it("is empty without a band", () => {
+    assert.deepEqual(layoutBandSteps([null, null], FRAME), [null, null]);
+    assert.deepEqual(layoutBandSteps([], FRAME), []);
+  });
+});
+
+describe("buildStepBandPaths", () => {
+  it("closes one stepped outline per run of steps, split at gaps", () => {
+    const paths = buildStepBandPaths([
+      { x0: 0, x1: 10, centerX: 5, yTop: 0, yBottom: 40 },
+      { x0: 10, x1: 20, centerX: 15, yTop: 10, yBottom: 30 },
+      null,
+      { x0: 30, x1: 40, centerX: 35, yTop: 15, yBottom: 25 },
+    ]);
+    assert.deepEqual(paths, [
+      "M 0 0 L 10 0 L 10 10 L 20 10 L 20 30 L 10 30 L 10 40 L 0 40 Z",
+      "M 30 15 L 40 15 L 40 25 L 30 25 Z",
+    ]);
   });
 });

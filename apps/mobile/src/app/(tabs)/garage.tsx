@@ -5,6 +5,7 @@ import React from "react";
 import { ActivityIndicator, Alert, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { CircleIconButton } from "@/components/circle-icon-button";
+import { CapacityNudge } from "@/components/garage/capacity-nudge";
 import { EmptyVault, VaultPassList } from "@/components/garage/collector-vault";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { TabHeader } from "@/components/tab-header";
@@ -12,6 +13,7 @@ import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, typography } from "@/theme";
 import {
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
   countFillUps,
   pluralize,
 } from "@/view-models/overview-view-model";
@@ -48,10 +50,17 @@ export default function GarageScreen() {
     syncState,
     selectVehicle,
     deleteVehicle,
+    capacityNudgeVehicle,
+    dismissCapacityNudge,
   } = useOctaneStore();
 
   const passes = React.useMemo(
-    () => buildVehiclePasses(vehicles, allVehicleAnalytics, activeVehicle?.id ?? null),
+    () => buildVehiclePasses(
+        vehicles,
+        allVehicleAnalytics,
+        activeVehicle?.id ?? null,
+        claimedEconomyFromModelProfile
+      ),
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
 
@@ -119,6 +128,15 @@ export default function GarageScreen() {
           </View>
         ) : (
           <>
+            {capacityNudgeVehicle ? (
+              <View style={{ paddingHorizontal: GUTTER }}>
+                <CapacityNudge
+                  vehicle={capacityNudgeVehicle}
+                  onAdd={() => openEditVehicle(capacityNudgeVehicle.id)}
+                  onDismiss={() => void dismissCapacityNudge(capacityNudgeVehicle.id)}
+                />
+              </View>
+            ) : null}
             <VaultPassList
               passes={passes}
               onSelectVehicle={selectVehicle}

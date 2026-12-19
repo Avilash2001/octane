@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { ClubWelcomeStage } from "@/components/overview/club-welcome-stage";
 import { FillUpLedger } from "@/components/overview/fill-up-ledger";
+import { FuelLeftNote } from "@/components/overview/fuel-left-note";
 import { LocationPrimerStage } from "@/components/overview/location-primer-stage";
 import { TelemetryStrip } from "@/components/overview/telemetry-strip";
 import { VehiclePassCarousel } from "@/components/overview/vehicle-pass-carousel";
@@ -14,8 +15,10 @@ import { useOctaneStore } from "@/state/octane-store";
 import { obsidian } from "@/theme";
 import {
   buildFillUpLedger,
+  buildFuelLeft,
   buildTelemetryStrip,
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
 } from "@/view-models/overview-view-model";
 
 /** Overview — Vault Deck (spec #1, Variant A). */
@@ -39,7 +42,12 @@ export default function OverviewScreen() {
   } = useOctaneStore();
 
   const passes = React.useMemo(
-    () => buildVehiclePasses(vehicles, allVehicleAnalytics, activeVehicle?.id ?? null),
+    () => buildVehiclePasses(
+        vehicles,
+        allVehicleAnalytics,
+        activeVehicle?.id ?? null,
+        claimedEconomyFromModelProfile
+      ),
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
 
@@ -56,6 +64,11 @@ export default function OverviewScreen() {
         ? buildTelemetryStrip(activeVehicle, activeVehicleAnalytics, activeQuote)
         : null,
     [activeVehicle, activeVehicleAnalytics, activeQuote]
+  );
+
+  const fuelLeft = React.useMemo(
+    () => (activeVehicle ? buildFuelLeft(activeVehicle, activeVehicleAnalytics) : null),
+    [activeVehicle, activeVehicleAnalytics]
   );
 
   const ledgerRows = React.useMemo(
@@ -128,6 +141,8 @@ export default function OverviewScreen() {
           />
         ) : null}
 
+        {fuelLeft ? <FuelLeftNote model={fuelLeft} /> : null}
+
         <View style={{ paddingHorizontal: 20 }}>
           <NeoPopButton
             testID="overview-log-fill-up"
@@ -142,6 +157,9 @@ export default function OverviewScreen() {
             vehicleName={activeVehicle.name}
             rows={ledgerRows}
             onDeleteFillUp={(id) => void deleteFillUp(id)}
+            onEditFillUp={(fillUpId) =>
+              router.push({ pathname: "/edit-fillup", params: { fillUpId } })
+            }
             onOpenInsights={() => router.push("/(tabs)/analytics")}
           />
         ) : null}
