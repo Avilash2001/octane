@@ -34,10 +34,11 @@ import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { readGauge } from "@/scan/gauge";
-import type { ScanFrame } from "@/scan/scan-reader";
+import { readScan, type ScanContext, type ScanFrame } from "@/scan/scan-reader";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
+  FILL_UP_DRAFT_LIFETIME_MS,
   fillUpDraftExpiresAtMs,
   isFillUpDraftLive,
   type FillUpDraft,
@@ -53,6 +54,7 @@ import {
   gaugeRowMarks,
   newFillUpForm,
   nextEmptySlot,
+  photoDaysAgo,
   prefillFullFill,
   scanPlacement,
   validateFillUpInputs,
@@ -316,6 +318,21 @@ function FillUpForm({
     [editing, fillUps, vehicle, allVehicleAnalytics]
   );
   const quote = localQuotes[fuelVariant];
+  // What a Scan photo is read against, from the camera or the gallery alike.
+  const scanContext: ScanContext | null = vehicle
+    ? {
+        benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
+        lastOdometer: previousFillUp?.odometer ?? null,
+        gauge: vehicle.gauge ?? null,
+        vehicleId: vehicle.id,
+        vehicles: vehicles.map((v) => ({
+          id: v.id,
+          lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
+          distanceUnit: v.distanceUnit,
+          gauge: v.gauge ?? null,
+        })),
+      }
+    : null;
 
   const readout = useMemo(
     () =>
@@ -359,7 +376,12 @@ function FillUpForm({
     void openCamera(slot);
   }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const onCaptured = (tapped: ScanSlot, { photoUri, reading, frames }: ScanCapture) => {
+  /** `takenAtMs` is a gallery photo's taken-at time; a camera photo has none. */
+  const onCaptured = (
+    tapped: ScanSlot,
+    { photoUri, reading, frames }: ScanCapture,
+    takenAtMs: number | null = null
+  ) => {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
@@ -376,14 +398,27 @@ function FillUpForm({
       setSwitchedTo(matched?.name ?? null);
       dashboardFramesRef.current = { photoUri, frames };
     }
+    // A gallery photo's taken-at time sets the day: "Date from photo".
+    const daysAgo = takenAtMs === null ? null : photoDaysAgo(takenAtMs, openedAtMs);
     // After the switch, so its reset doesn't clear the gauge read off the matched Vehicle.
-    const action = { type: "scanRead", slot, photoUri, fields, gauge } as const;
+    const action = {
+      type: "scanRead",
+      slot,
+      photoUri,
+      fields,
+      gauge,
+      ...(daysAgo === null ? {} : { daysAgo }),
+    } as const;
     dispatch(action);
     setScanCount((count) => count + 1);
     // The first photo read starts the Fill-Up Draft; typing alone never does.
-    if (!draft && vehicle) {
+    // A draft runs from when its photo was taken, so an import older than its
+    // lifetime starts none and simply fills the form.
+    const nowMs = Date.now();
+    const startedAtMs = Math.min(nowMs, takenAtMs ?? nowMs);
+    if (!draft && vehicle && nowMs - startedAtMs < FILL_UP_DRAFT_LIFETIME_MS) {
       void saveFillUpDraft({
-        startedAtMs: Date.now(),
+        startedAtMs,
         form: {
           ...fillUpFormReducer(
             switchAction ? fillUpFormReducer(form, switchAction) : form,
@@ -435,6 +470,28 @@ function FillUpForm({
     } finally {
       setGaugeSaving(false);
     }
+  };
+
+  const mountedRef = useRef(true);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    []
+  );
+
+  /** Backfilling: a slot's photo picked from the gallery and read as a still. */
+  const importPhoto = async (slot: ScanSlot) => {
+    if (!scanContext) return;
+    const picked = await scanPort.importPhoto().catch(() => null);
+    if (!picked) return;
+    if (!mountedRef.current) {
+      // The sheet closed while the picker was open: nothing holds the copy.
+      void scanPort.deletePhoto(picked.uri);
+      return;
+    }
+    const reading = readScan(picked.frames, scanContext);
+    onCaptured(slot, { photoUri: picked.uri, reading, frames: picked.frames }, picked.takenAtMs);
   };
 
   const closeForm = () => {
@@ -588,6 +645,7 @@ function FillUpForm({
             photos={form.photos}
             cameraDenied={cameraDenied}
             onOpenCamera={(slot) => void openCamera(slot)}
+            onImport={(slot) => void importPhoto(slot)}
             onOpenSettings={() => void scanPort.openSettings()}
           />
         ) : null}
@@ -706,6 +764,7 @@ function FillUpForm({
                   daysAgo,
                   onDaysAgoChange: (days) => dispatch({ type: "daysAgoSet", daysAgo: days }),
                   referenceMs: openedAtMs,
+                  fromPhoto: form.dateFromPhoto !== null,
                 }
           }
           stationName={stationName}
@@ -744,22 +803,11 @@ function FillUpForm({
         />
       </View>
 
-      {camera ? (
+      {camera && scanContext ? (
         <ScanCamera
           port={scanPort}
           guide={SCAN_GUIDES[camera]}
-          context={{
-            benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
-            lastOdometer: previousFillUp?.odometer ?? null,
-            gauge: vehicle.gauge ?? null,
-            vehicleId: vehicle.id,
-            vehicles: vehicles.map((v) => ({
-              id: v.id,
-              lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
-              distanceUnit: v.distanceUnit,
-              gauge: v.gauge ?? null,
-            })),
-          }}
+          context={scanContext}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}
         />

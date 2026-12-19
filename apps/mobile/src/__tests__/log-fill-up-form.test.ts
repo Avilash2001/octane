@@ -7,6 +7,7 @@ import {
   firstFieldToCheck,
   fillUpFormReducer,
   newFillUpForm,
+  photoDaysAgo,
   type FillUpForm,
   type FillUpFormAction,
 } from "../view-models/log-fill-up-view-model.ts";
@@ -36,6 +37,7 @@ describe("fillUpFormReducer", () => {
       notes: "",
       scanTags: {},
       photos: {},
+      dateFromPhoto: null,
     });
   });
 
@@ -59,6 +61,7 @@ describe("fillUpFormReducer", () => {
       notes: "Tyres checked",
       scanTags: {},
       photos: {},
+      dateFromPhoto: null,
     });
   });
 
@@ -237,5 +240,68 @@ describe("fillUpFormReducer", () => {
       newFillUpForm()
     );
     assert.deepEqual(JSON.parse(JSON.stringify(form)), form);
+  });
+});
+
+describe("a gallery photo's date", () => {
+  const pumpImport = (daysAgo: number | undefined): FillUpFormAction => ({
+    type: "scanRead",
+    slot: "pump",
+    photoUri: "file:///cache/ImagePicker/pump.jpg",
+    fields: { fuel: { status: "read", value: "4.48" } },
+    daysAgo,
+  });
+  const dashboardImport = (daysAgo: number | undefined): FillUpFormAction => ({
+    type: "scanRead",
+    slot: "dashboard",
+    photoUri: "file:///cache/ImagePicker/dashboard.jpg",
+    fields: { odometer: { status: "read", value: "18520" } },
+    daysAgo,
+  });
+  const apply = (...actions: FillUpFormAction[]) =>
+    actions.reduce(fillUpFormReducer, newFillUpForm());
+
+  it("sets the Fill-Up's day and says it came from that photo", () => {
+    const form = apply(pumpImport(2));
+    assert.equal(form.daysAgo, 2);
+    assert.equal(form.dateFromPhoto, "pump");
+  });
+
+  it("goes with the Pump Photo's day whichever photo came first", () => {
+    assert.equal(apply(pumpImport(2), dashboardImport(3)).daysAgo, 2);
+    assert.equal(apply(dashboardImport(3), pumpImport(2)).daysAgo, 2);
+    assert.equal(apply(dashboardImport(3), pumpImport(2)).dateFromPhoto, "pump");
+  });
+
+  it("is the rider's own once they change the day", () => {
+    const form = apply(pumpImport(2), { type: "daysAgoSet", daysAgo: 3 });
+    assert.equal(form.daysAgo, 3);
+    assert.equal(form.dateFromPhoto, null);
+  });
+
+  it("leaves the day alone for a photo with no date, or a camera photo", () => {
+    const form = apply({ type: "daysAgoSet", daysAgo: 4 }, pumpImport(undefined));
+    assert.equal(form.daysAgo, 4);
+    assert.equal(form.dateFromPhoto, null);
+  });
+});
+
+describe("photoDaysAgo", () => {
+  // Fri 18 Dec 2026, 09:30 local time.
+  const NOW = new Date(2026, 11, 18, 9, 30).getTime();
+
+  it("counts local calendar days, not 24-hour spans", () => {
+    assert.equal(photoDaysAgo(new Date(2026, 11, 18, 0, 5).getTime(), NOW), 0);
+    assert.equal(photoDaysAgo(new Date(2026, 11, 17, 23, 50).getTime(), NOW), 1);
+    assert.equal(photoDaysAgo(new Date(2026, 11, 16, 10, 0).getTime(), NOW), 2);
+    assert.equal(photoDaysAgo(new Date(2026, 9, 19, 12, 0).getTime(), NOW), 60);
+  });
+
+  it("treats a photo stamped later than now as today", () => {
+    assert.equal(photoDaysAgo(new Date(2026, 11, 19, 8, 0).getTime(), NOW), 0);
+  });
+
+  it("gives no day for a photo older than a backfill can go", () => {
+    assert.equal(photoDaysAgo(new Date(2026, 9, 18, 12, 0).getTime(), NOW), null);
   });
 });
