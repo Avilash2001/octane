@@ -15,9 +15,12 @@ function selectionHaptic() {
  */
 export function TankFullToggle({
   value,
+  guessed = false,
   onChange,
 }: {
   value: FullFill;
+  /** The value shown is Octane's guess, not the rider's answer. */
+  guessed?: boolean;
   onChange: (value: FullFill) => void;
 }) {
   const checked = value === "full";
@@ -26,6 +29,7 @@ export function TankFullToggle({
       testID="fill-up-tank-full"
       accessibilityRole="switch"
       accessibilityLabel="Tank full"
+      accessibilityHint={guessed ? "Guessed from the amounts" : undefined}
       accessibilityState={{ checked }}
       onPress={() => {
         selectionHaptic();
@@ -44,6 +48,9 @@ export function TankFullToggle({
         <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>Tank full</Text>
         <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>
           {checked ? "Filled until the pump stopped" : "Partial fill"}
+          {guessed ? (
+            <Text testID="fill-up-tank-full-guessed">{" · guessed from the amounts"}</Text>
+          ) : null}
         </Text>
       </View>
       <View

@@ -47,6 +47,7 @@ const KNOWN = fill("fill-2", {
   fullFill: "full",
   gaugeReading: 1,
   stationName: "Shell ORR",
+  localBenchmarkPrice: 102.96,
   loggedAt: "2026-01-14T10:00:00.000Z",
 });
 /** Logged before Octane asked: Full Fill unknown, no Gauge Reading. */
@@ -140,6 +141,7 @@ describe("Edit Fill-Up", () => {
       fullFill: "partial",
       gaugeReading: "reserve",
       stationName: "Shell ORR",
+      localBenchmarkPrice: 102.96,
       loggedAt: KNOWN.loggedAt,
     });
     expect(saved.localChangedAt).toBeTruthy();
@@ -169,6 +171,27 @@ describe("Edit Fill-Up", () => {
     await saveAndClose();
 
     expect((await storedFillUp(storage, "fill-3")).fullFill).toBe("full");
+  });
+
+  it("marks the shown Tank full value as a guess until the rider sets it", async () => {
+    await renderEditFillUp("fill-3");
+    await screen.findByText("Edit Fill-Up");
+
+    expect(screen.getByTestId("fill-up-tank-full-guessed")).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("fill-up-tank-full"));
+    expect(screen.queryByTestId("fill-up-tank-full-guessed")).toBeNull();
+  });
+
+  it("drops the benchmark price captured for another Fuel Variant", async () => {
+    const storage = await renderEditFillUp("fill-2");
+    await screen.findByText("Edit Fill-Up");
+
+    await fireEvent.press(screen.getByTestId("fuel-variant-pill-petrol_xp95"));
+    await saveAndClose();
+
+    const saved = await storedFillUp(storage, "fill-2");
+    expect(saved.fuelVariant).toBe("petrol_xp95");
+    expect(saved.localBenchmarkPrice ?? null).toBeNull();
   });
 
   it("writes nothing when nothing changed", async () => {

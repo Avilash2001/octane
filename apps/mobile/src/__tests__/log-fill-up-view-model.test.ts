@@ -11,6 +11,7 @@ import {
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
+  fillUpBefore,
   gaugeRowMarks,
   prefillFullFill,
   validateFillUpInputs,
@@ -391,5 +392,43 @@ describe("gaugeRowMarks", () => {
   it("has no row when the Vehicle has no gauge", () => {
     assert.equal(gaugeRowMarks(null), null);
     assert.equal(gaugeRowMarks(undefined), null);
+  });
+});
+
+describe("fillUpBefore", () => {
+  const at = (id: string, odometer: number, loggedAt: string, extra: Partial<FillUp> = {}) => ({
+    ...PREVIOUS,
+    id,
+    odometer,
+    loggedAt,
+    ...extra,
+  });
+
+  it("finds the Vehicle's Fill-Up just below on the odometer, skipping deleted ones", () => {
+    const edited = at("c", 18600, "2026-01-30T00:00:00.000Z");
+    const fillUps = [
+      at("a", 18000, "2026-01-10T00:00:00.000Z"),
+      at("b", 18300, "2026-01-20T00:00:00.000Z"),
+      at("gone", 18500, "2026-01-25T00:00:00.000Z", { deletedAt: "2026-01-26T00:00:00.000Z" }),
+      at("other", 18550, "2026-01-25T00:00:00.000Z", { vehicleId: "veh-2" }),
+      edited,
+      at("d", 18900, "2026-02-05T00:00:00.000Z"),
+    ];
+    assert.equal(fillUpBefore(edited, fillUps)?.id, "b");
+  });
+
+  it("breaks an odometer tie by when each was logged", () => {
+    const edited = at("c", 18300, "2026-01-20T00:00:00.000Z");
+    const fillUps = [
+      at("earlier", 18300, "2026-01-19T00:00:00.000Z"),
+      edited,
+      at("later", 18300, "2026-01-21T00:00:00.000Z"),
+    ];
+    assert.equal(fillUpBefore(edited, fillUps)?.id, "earlier");
+  });
+
+  it("has none for a Vehicle's first Fill-Up", () => {
+    const edited = at("a", 18000, "2026-01-10T00:00:00.000Z");
+    assert.equal(fillUpBefore(edited, [edited]), null);
   });
 });

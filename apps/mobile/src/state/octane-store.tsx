@@ -986,7 +986,7 @@ export function OctaneStoreProvider({
 
   const updateFillUp = useCallback(
     async (fillUpId: string, input: FillUpEditInput) => {
-      const target = fillUpsRef.current.find((f) => f.id === fillUpId);
+      const target = fillUpsRef.current.find((f) => f.id === fillUpId && !f.deletedAt);
       if (!target) throw new Error("This Fill-Up is no longer in your ledger.");
       const edited = {
         fuelAmount: input.fuelAmount,
@@ -1005,6 +1005,9 @@ export function OctaneStoreProvider({
 
       const now = new Date().toISOString();
       const updated: FillUp = { ...target, ...edited, updatedAt: now, localChangedAt: now };
+      // The benchmark was captured for the old grade, and today's quotes don't
+      // say what the new one cost back then: keep none rather than a wrong one.
+      if (edited.fuelVariant !== target.fuelVariant) updated.localBenchmarkPrice = undefined;
       await storage.upsertFillUp(updated);
       setFillUps((prev) => prev.map((f) => (f.id === fillUpId ? updated : f)));
       return updated;

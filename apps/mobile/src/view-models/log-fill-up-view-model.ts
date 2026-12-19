@@ -135,6 +135,33 @@ export function validateFillUpInputs(
   };
 }
 
+/** A past Fill-Up's amounts as the form's input text, for editing. */
+export function inputsOfFillUp(fillUp: FillUp): FillUpInputs {
+  return {
+    fuel: String(fillUp.fuelAmount),
+    cost: String(fillUp.totalCost),
+    odometer: String(fillUp.odometer),
+  };
+}
+
+/** Interval order: by odometer, then by when each was logged. */
+function isBefore(a: FillUp, b: FillUp): boolean {
+  return a.odometer !== b.odometer ? a.odometer < b.odometer : a.loggedAt < b.loggedAt;
+}
+
+/**
+ * The Fill-Up just before this one for its Vehicle, in Interval order: what an
+ * edited Fill-Up's Interval readout measures from. Null for the first one.
+ */
+export function fillUpBefore(fillUp: FillUp, fillUps: readonly FillUp[]): FillUp | null {
+  let previous: FillUp | null = null;
+  for (const f of fillUps) {
+    if (f.vehicleId !== fillUp.vehicleId || f.id === fillUp.id || f.deletedAt) continue;
+    if (isBefore(f, fillUp) && (!previous || isBefore(previous, f))) previous = f;
+  }
+  return previous;
+}
+
 /**
  * What the Tank full toggle shows before the rider touches it: the shared Full
  * Fill guess from the typed amounts. Until both amounts are valid it shows

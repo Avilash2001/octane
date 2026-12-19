@@ -35,7 +35,9 @@ import { fuelVariantTone, obsidian, typography } from "@/theme";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
+  fillUpBefore,
   gaugeRowMarks,
+  inputsOfFillUp,
   prefillFullFill,
   validateFillUpInputs,
   type FillUpInputs,
@@ -49,31 +51,27 @@ const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
 
 const EMPTY_INPUTS: FillUpInputs = { fuel: "", cost: "", odometer: "" };
 
-const closeLogFillUp = () => closeSheet("/(tabs)");
+const closeFillUpSheet = () => closeSheet("/(tabs)");
+
+const LOG_COPY = {
+  title: "Log Fill-Up",
+  closeTestID: "close-log-fill-up",
+  closeLabel: "Close Log Fill-Up",
+  saveTestID: "seal-fill-up",
+  saveLabel: "Seal Fill-Up",
+};
+
+const EDIT_COPY: typeof LOG_COPY = {
+  title: "Edit Fill-Up",
+  closeTestID: "close-edit-fill-up",
+  closeLabel: "Close Edit Fill-Up",
+  saveTestID: "save-fill-up",
+  saveLabel: "Save Changes",
+};
 
 interface SealedFillUp {
   fillUp: FillUp;
   previousFillUp: FillUp | null;
-}
-
-function inputsOf(fillUp: FillUp): FillUpInputs {
-  return {
-    fuel: String(fillUp.fuelAmount),
-    cost: String(fillUp.totalCost),
-    odometer: String(fillUp.odometer),
-  };
-}
-
-/** The Vehicle's Fill-Up just below this one on the odometer, for the Interval readout. */
-function fillUpBefore(fillUp: FillUp, fillUps: readonly FillUp[]): FillUp | null {
-  let previous: FillUp | null = null;
-  for (const f of fillUps) {
-    if (f.vehicleId !== fillUp.vehicleId || f.id === fillUp.id || f.deletedAt) continue;
-    if (f.odometer < fillUp.odometer && (!previous || f.odometer > previous.odometer)) {
-      previous = f;
-    }
-  }
-  return previous;
 }
 
 function formatLoggedDay(loggedAt: string): string {
@@ -127,10 +125,10 @@ export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
       }}
     >
       <SheetHeader
-        title="Edit Fill-Up"
-        closeTestID="close-edit-fill-up"
-        closeLabel="Close Edit Fill-Up"
-        onClose={closeLogFillUp}
+        title={EDIT_COPY.title}
+        closeTestID={EDIT_COPY.closeTestID}
+        closeLabel={EDIT_COPY.closeLabel}
+        onClose={closeFillUpSheet}
       />
       <Text style={[typography.body, { color: obsidian.ivoryMuted }]}>
         This Fill-Up is no longer in your ledger.
@@ -167,7 +165,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const fuelVariant = variantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
 
   const [inputs, setInputs] = useState<FillUpInputs>(() =>
-    editing ? inputsOf(editing) : EMPTY_INPUTS
+    editing ? inputsOfFillUp(editing) : EMPTY_INPUTS
   );
   // The rider's own Tank full answer; null shows (and when logging, saves) the guess.
   const [fullFillAnswer, setFullFillAnswer] = useState<FullFill | null>(
@@ -216,6 +214,9 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
       !editing && daysAgo === 0 ? previousFillUp?.odometer ?? null : null,
   };
   const fullFillShown = fullFillAnswer ?? prefillFullFill(inputs);
+  // Editing keeps an unknown Full Fill unknown until the rider sets it, so say it's a guess.
+  const fullFillGuessed = editing !== undefined && fullFillAnswer === null;
+  const copy = editing ? EDIT_COPY : LOG_COPY;
   const gaugeMarks = gaugeRowMarks(vehicle?.gauge);
   const validation = validateFillUpInputs(inputs, { submitted, ...validationOptions });
 
@@ -229,7 +230,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     setGaugeReading(null);
   };
 
-  const handleSeal = async () => {
+  const handleSave = async () => {
     setSubmitted(true);
     setSaveError(null);
     const { values } = validateFillUpInputs(inputs, {
@@ -252,7 +253,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           fullFill: fullFillAnswer,
           gaugeReading,
         });
-        closeLogFillUp();
+        closeFillUpSheet();
         return;
       }
       const fillUp = await addFillUp({
@@ -293,7 +294,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           title="Add a Vehicle first"
           closeTestID="close-log-fill-up"
           closeLabel="Close Log Fill-Up"
-          onClose={closeLogFillUp}
+          onClose={closeFillUpSheet}
         />
         <Text style={[typography.body, { color: obsidian.ivoryMuted, flex: 1 }]}>
           Octane tracks each Fill-Up against a Vehicle so Interval distance and
@@ -313,7 +314,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
       <PeakEndVerdict
         vehicleName={vehicle.name}
         verdict={buildPeakEndVerdict({ vehicle, ...sealed })}
-        onDone={closeLogFillUp}
+        onDone={closeFillUpSheet}
       />
     );
   }
@@ -335,10 +336,10 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         }}
       >
         <SheetHeader
-          title={editing ? "Edit Fill-Up" : "Log Fill-Up"}
-          closeTestID={editing ? "close-edit-fill-up" : "close-log-fill-up"}
-          closeLabel={editing ? "Close Edit Fill-Up" : "Close Log Fill-Up"}
-          onClose={closeLogFillUp}
+          title={copy.title}
+          closeTestID={copy.closeTestID}
+          closeLabel={copy.closeLabel}
+          onClose={closeFillUpSheet}
         />
       </View>
       <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
@@ -412,7 +413,11 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         </View>
 
         <View style={{ paddingHorizontal: 20, gap: 14 }}>
-          <TankFullToggle value={fullFillShown} onChange={setFullFillAnswer} />
+          <TankFullToggle
+            value={fullFillShown}
+            guessed={fullFillGuessed}
+            onChange={setFullFillAnswer}
+          />
           {gaugeMarks ? (
             <GaugeRow marks={gaugeMarks} value={gaugeReading} onChange={setGaugeReading} />
           ) : null}
@@ -460,10 +465,10 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           </Text>
         ) : null}
         <NeoPopButton
-          testID={editing ? "save-fill-up" : "seal-fill-up"}
-          label={editing ? "Save changes" : "Seal Fill-Up"}
+          testID={copy.saveTestID}
+          label={copy.saveLabel}
           loading={saving}
-          onPress={() => void handleSeal()}
+          onPress={() => void handleSave()}
         />
       </View>
     </KeyboardAvoidingView>
