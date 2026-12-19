@@ -313,7 +313,11 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     return (
       <PeakEndVerdict
         vehicleName={vehicle.name}
-        verdict={buildPeakEndVerdict({ vehicle, ...sealed })}
+        verdict={buildPeakEndVerdict({
+          vehicle,
+          ...sealed,
+          analytics: allVehicleAnalytics[vehicle.id] ?? null,
+        })}
         onDone={closeFillUpSheet}
       />
     );

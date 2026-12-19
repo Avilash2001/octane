@@ -126,11 +126,16 @@ export interface IntervalMetric {
   fuelAmount: number;
   totalCost: number;
   pricePerUnit: number;
-  /** Primary display economy: km/L (metric) or MPG (imperial). */
+  /**
+   * This Interval's own Fuel Economy in the Vehicle's unit (km/L, MPG), exact
+   * only when both its Fill-Ups are Full Fills the fuel estimate kept (set by
+   * the user, or guessed and kept); null otherwise, like the three below.
+   */
   fuelEconomy: number | null;
   lPer100Km: number | null;
   kmPerLiter: number | null;
   mpg: number | null;
+  /** This Fill-Up's cost over the Interval's distance; null unless `fuelEconomy` is exact. */
   costPerDistance: number | null;
   costPerDay: number | null;
   fuelPerDay: number | null;
@@ -155,7 +160,6 @@ export interface FuelVariantSummary {
   totalFuel: number;
   totalSpent: number;
   avgPricePerUnit: number;
-  avgEconomy: number | null;
 }
 
 export interface LocalPriceInsight {
@@ -218,11 +222,14 @@ export interface VehicleAnalytics {
   totalDistanceTracked: number;
   averagePricePerUnit: number | null;
   latestPricePerUnit: number | null;
-  averageFuelEconomy: number | null;
-  recentFuelEconomy: number | null;
-  economyTrendPct: number | null;
-  bestFuelEconomy: number | null;
+  /**
+   * Cost per unit of distance: the average price per unit of the fuel the
+   * Economy Range covers (its window's Intervals) over the range's middle.
+   * Null while there is no Economy Range.
+   */
   averageCostPerDistance: number | null;
+  /** The same price over each end of the Economy Range (low comes from its high end). */
+  costPerDistanceSpan: { low: number; high: number } | null;
   averageCostPerDay: number | null;
   averageDaysBetweenFills: number | null;
   averageSpendPerFill: number | null;

@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BenchmarkQuoteList,
   CadenceSummary,
+  EconomyRangeReadout,
   FuelVariantBreakdown,
   InsightsSectionLabel,
   PricesCheckedLine,
@@ -19,6 +20,7 @@ import { obsidian, typography } from "@/theme";
 import {
   buildBenchmarkQuoteRows,
   buildCadenceSummary,
+  buildEconomyRangeReadout,
   buildEconomySeries,
   buildFuelVariantBreakdown,
   buildPricesCheckedLine,
@@ -46,6 +48,7 @@ export default function InsightsScreen() {
     if (!activeVehicle || !analytics) return null;
     return {
       summary: buildCadenceSummary(activeVehicle, analytics),
+      economyRange: buildEconomyRangeReadout(activeVehicle, analytics),
       economy: buildEconomySeries(activeVehicle, analytics.intervals),
       spend: buildSpendSeries(activeVehicle, analytics.spendByMonth),
       variants: buildFuelVariantBreakdown(activeVehicle, analytics),
@@ -110,15 +113,17 @@ export default function InsightsScreen() {
 
             <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
               <InsightsSectionLabel title="Fuel Economy" />
+              <EconomyRangeReadout model={model.economyRange} />
+              {/* Exact points only, between two Full Fills, until the range-band chart. */}
               <ScrubberChart
                 key={`economy-${chartKey}`}
                 kind="curve"
                 testID="economy-chart"
-                title="Fuel Economy by Interval"
+                title="Fuel Economy between Full Fills"
                 series={model.economy}
                 accent={obsidian.emerald}
                 minPoints={2}
-                emptyMessage="Log 3 Fill-Ups on this Vehicle to draw its Fuel Economy curve."
+                emptyMessage="Exact Fuel Economy shows between Full Fills. Switch on Tank full when the pump stops on its own."
               />
             </View>
 

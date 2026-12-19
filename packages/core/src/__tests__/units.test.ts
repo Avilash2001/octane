@@ -26,6 +26,7 @@ const metricFills: FillUp[] = [
     fuelVariant: "petrol_normal",
     loggedAt: "2026-11-01T10:00:00.000Z",
     localBenchmarkPrice: 102,
+    fullFill: "full",
     createdAt: "2026-11-01T10:00:00.000Z",
     updatedAt: "2026-11-01T10:00:00.000Z",
   },
@@ -38,6 +39,7 @@ const metricFills: FillUp[] = [
     fuelVariant: "petrol_normal",
     loggedAt: "2026-11-09T10:00:00.000Z",
     localBenchmarkPrice: 103,
+    fullFill: "full",
     createdAt: "2026-11-09T10:00:00.000Z",
     updatedAt: "2026-11-09T10:00:00.000Z",
   },
@@ -86,8 +88,10 @@ describe("unit conversion", () => {
       metricFills.map((f) => convertFillUpUnits(f, METRIC, IMPERIAL))
     );
 
-    // 455 km on 35 L is 13 km/L, the same drive as ~30.58 MPG.
-    close(after.averageFuelEconomy, (455 / 1.609344) / (35 / 3.785411784));
+    // The same drive in MPG: each end of the Economy Range re-expressed.
+    const toMpg = 3.785411784 / 1.609344;
+    close(after.fuelEstimate.economyRange?.low, before.fuelEstimate.economyRange!.low * toMpg);
+    close(after.fuelEstimate.economyRange?.high, before.fuelEstimate.economyRange!.high * toMpg);
     close(after.totalSpent, before.totalSpent);
     close(after.totalDistanceTracked, 455 / 1.609344);
     close(after.averageCostPerDistance, before.averageCostPerDistance! * 1.609344);

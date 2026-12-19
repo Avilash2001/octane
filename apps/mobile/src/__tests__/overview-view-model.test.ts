@@ -89,6 +89,21 @@ const ANALYTICS = {
   [HIMALAYAN.id]: computeVehicleAnalytics(HIMALAYAN, LIVE_FILL_UPS, NOW),
 };
 
+/** Three Full Fills into a 50 L tank: 1,160 km on 75 L, a narrow ~15.5 km/L. */
+const FULL_CRETA: Vehicle = { ...CRETA, tankCapacity: 50 };
+const FULL_FILLS: FillUp[] = [
+  fill({ id: "full-1", fuelAmount: 40, totalCost: 4000, odometer: 10000, fullFill: "full" }),
+  fill({ id: "full-2", fuelAmount: 40, totalCost: 4080, odometer: 10600, fullFill: "full", loggedAt: "2026-01-15T10:00:00.000Z" }),
+  fill({ id: "full-3", fuelAmount: 35, totalCost: 3780, odometer: 11160, fullFill: "full", loggedAt: "2026-01-20T10:00:00.000Z" }),
+];
+
+/** The worked example: a 5 L tank filled full, 150 km, then 3 L: 30–50 km/L. */
+const WORKED_SCOOTER: Vehicle = { ...CRETA, id: "veh-scooter", name: "Scooter", makeModel: undefined, tankCapacity: 5 };
+const WORKED_FILLS: FillUp[] = [
+  fill({ id: "w1", vehicleId: WORKED_SCOOTER.id, fuelAmount: 4.2, totalCost: 432.26, fullFill: "full", odometer: 1000 }),
+  fill({ id: "w2", vehicleId: WORKED_SCOOTER.id, fuelAmount: 3, totalCost: 308.76, fullFill: "partial", odometer: 1150, loggedAt: "2026-01-13T10:00:00.000Z" }),
+];
+
 describe("buildVehiclePasses", () => {
   const passes = buildVehiclePasses([CRETA, HIMALAYAN], ANALYTICS, CRETA.id);
 
@@ -277,8 +292,27 @@ describe("buildTelemetryStrip", () => {
     );
     assert.equal(strip[0]!.value, formatCurrency(7600, "INR", 0));
     assert.equal(strip[1]!.value, `${formatCurrency(102.92, "INR")}/L`);
-    // 4000 spent over 520 km.
-    assert.equal(strip[2]!.value, formatCurrency(4000 / 520, "INR", 2));
+    // Two partial-looking fills and no Tank Capacity: no Economy Range, so no cost per km.
+    assert.equal(strip[2]!.value, "--");
+  });
+
+  it("prices a km from a narrow Economy Range's middle", () => {
+    const analytics = computeVehicleAnalytics(FULL_CRETA, FULL_FILLS, NOW);
+    assert.equal(analytics.fuelEstimate.stage, "narrow");
+    const strip = buildTelemetryStrip(FULL_CRETA, analytics, quote);
+    // The range covers ₹7,860 for 75 L (₹104.80/L), over ~15.47 km/L: ₹6.78 a km.
+    assert.equal(strip[2]!.value, formatCurrency(6.78, "INR", 2));
+  });
+
+  it("gives a wide Economy Range's cost per km as a span", () => {
+    const analytics = computeVehicleAnalytics(WORKED_SCOOTER, WORKED_FILLS, NOW);
+    assert.equal(analytics.fuelEstimate.stage, "wide");
+    const strip = buildTelemetryStrip(WORKED_SCOOTER, analytics, quote);
+    // The range covers 3 L at ₹102.92/L: over 50.4 km/L ₹2.04, over 30 km/L ₹3.43.
+    assert.equal(
+      strip[2]!.value,
+      `${formatCurrency(2.04, "INR", 2)}–${formatCurrency(3.43, "INR", 2)}`
+    );
   });
 
   it("prices the Local Benchmark Price in the active Vehicle's volume unit", () => {
@@ -322,7 +356,10 @@ describe("buildFillUpLedger", () => {
     assert.equal(latest.odometerLabel, "18,520 km");
     // Whole-amount receipts drop the ".00".
     assert.equal(latest.totalCostLabel, formatCurrency(4000, "INR", 0));
-    assert.equal(latest.intervalEconomyLabel, "13.0 km/L");
+    // Neither fill is a Full Fill (round ₹ amounts guess partial): distance, not economy.
+    assert.equal(latest.intervalEconomyLabel, null);
+    assert.equal(latest.intervalDistanceLabel, "+520 km");
+    assert.equal(latest.intervalAccessibilityLabel, "520 km since the last Fill-Up");
     // Local calendar day of loggedAt (not the UTC slice).
     const logged = new Date("2026-01-20T10:00:00.000Z");
     assert.equal(
@@ -331,8 +368,28 @@ describe("buildFillUpLedger", () => {
     );
   });
 
-  it("omits Interval economy for the first Fill-Up", () => {
+  it("shows an Interval's economy only between two Full Fills", () => {
+    const fills = [
+      ...FULL_FILLS.map((f) => (f.id === "full-2" ? { ...f, fullFill: "partial" as const } : f)),
+      fill({ id: "full-4", fuelAmount: 26, totalCost: 2700, odometer: 11550, fullFill: "full", loggedAt: "2026-01-22T10:00:00.000Z" }),
+    ];
+    const ledger = buildFillUpLedger(FULL_CRETA, fills, computeVehicleAnalytics(FULL_CRETA, fills, NOW));
+    assert.deepEqual(
+      ledger.map((r) => [r.id, r.intervalEconomyLabel, r.intervalDistanceLabel]),
+      [
+        // 390 km on 26 L between two Full Fills: exact.
+        ["full-4", "15.0 km/L", null],
+        ["full-3", null, "+560 km"],
+        ["full-2", null, "+600 km"],
+        ["full-1", null, null],
+      ]
+    );
+  });
+
+  it("omits Interval economy and distance for the first Fill-Up", () => {
     assert.equal(rows[1]!.intervalEconomyLabel, null);
+    assert.equal(rows[1]!.intervalDistanceLabel, null);
+    assert.equal(rows[1]!.intervalAccessibilityLabel, "first Fill-Up");
   });
 
   it("guards the Pump Unit Price against a zero volume", () => {

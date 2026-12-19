@@ -151,6 +151,13 @@ describe("buildPreviewPass", () => {
     assert.equal(pass.subtitle, "2019");
     assert.equal(pass.economyUnit, "MPG");
   });
+
+  it("shows a Model Profile's claimed economy, greyed, before any Fill-Up", () => {
+    const pass = buildPreviewPass({ ...DRAFT, makeModel: "TVS Jupiter 125" });
+    assert.equal(pass.economyValue, "~50");
+    assert.equal(pass.economyNote, "claimed for this model");
+    assert.equal(pass.economyMuted, true);
+  });
 });
 
 describe("UNIT_PRESETS", () => {
@@ -317,19 +324,34 @@ describe("buildPreviewPass while editing", () => {
       units: SAVED_VEHICLE,
       fillUps: SAVED_FILL_UPS,
     });
-    // No Tank Capacity on the draft and no Full Fill: no honest Economy Range yet.
-    assert.equal(pass.economyValue, "--");
+    // Two ₹ top-ups into the draft's 50 L tank, 520 km apart: 25–50 L burned,
+    // the same Economy Range the overview shows.
+    assert.equal(pass.economyValue, "10–21");
+    assert.equal(pass.economyNote, "learning · 2 fills");
     assert.equal(pass.fillUpCountLabel, "2 Fill-Ups");
     assert.equal(pass.odometerLabel, "18,520 km");
   });
 
   it("re-expresses them in the units being chosen", () => {
+    // Switching units converts the typed capacity too, as the form does.
     const pass = buildPreviewPass(
-      { ...draftFromVehicle(SAVED_VEHICLE), unitPreset: "imperial" },
+      changeUnitPreset(draftFromVehicle(SAVED_VEHICLE), "imperial"),
       { units: SAVED_VEHICLE, fillUps: SAVED_FILL_UPS }
     );
     assert.equal(pass.economyUnit, "MPG");
     assert.equal(pass.odometerLabel, "11,508 mi");
+    // 10.4–20.8 km/L is 24.5–48.9 MPG.
+    assert.equal(pass.economyValue, "24–49");
+  });
+
+  it("follows the Tank Capacity being typed", () => {
+    const history = { units: SAVED_VEHICLE, fillUps: SAVED_FILL_UPS };
+    const draft = draftFromVehicle(SAVED_VEHICLE);
+    // Without a capacity two partial fills give no range at all.
+    assert.equal(buildPreviewPass({ ...draft, tankCapacity: "" }, history).economyValue, "--");
+    // A 45 L tank: the first fill left at most 10 L of room and the second at
+    // most 5 L, so the 40 L top-up burned 30–45 L over 520 km.
+    assert.equal(buildPreviewPass({ ...draft, tankCapacity: "45" }, history).economyValue, "12–17");
   });
 });
 

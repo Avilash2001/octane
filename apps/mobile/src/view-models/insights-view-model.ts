@@ -10,6 +10,7 @@ import {
   formatElapsed,
   getFuelVariantMeta,
   matchBenchmarkCity,
+  NO_ECONOMY_LABEL,
   pricesFromRateSheet,
   type FuelVariantId,
   type IntervalMetric,
@@ -22,7 +23,12 @@ import {
 } from "@octane/core";
 import { benchmarkPriceFor, formatUnitPrice } from "./fuel-pricing.ts";
 import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
-import { formatOdometer } from "./overview-view-model.ts";
+import {
+  claimedEconomyFromModelProfile,
+  economyHeadline,
+  formatOdometer,
+  type ClaimedEconomyLookup,
+} from "./overview-view-model.ts";
 
 const PLACEHOLDER = "--";
 const MONTH_NAMES = [
@@ -58,6 +64,20 @@ export interface SummaryCellModel {
   caption: string;
 }
 
+/** The Economy Range headline above the Fuel Economy chart, as the overview words it. */
+export interface EconomyRangeReadoutModel {
+  /** "42" (narrow), "30–50" (wide), "~50" (claimed) or "—" (nothing yet). */
+  value: string;
+  unit: string;
+  /** "± 3" when narrow. */
+  spread: string | null;
+  /** "learning · 3 fills" while wide; "claimed for this model" for a claim. */
+  note: string | null;
+  /** Greyed out: no Economy Range yet. */
+  muted: boolean;
+  accessibilityLabel: string;
+}
+
 export interface FuelVariantRowModel {
   variant: FuelVariantId;
   label: string;
@@ -65,7 +85,6 @@ export interface FuelVariantRowModel {
   fillCountLabel: string;
   volumeLabel: string;
   avgPumpUnitPriceLabel: string;
-  economyLabel: string | null;
   /** Share of this Vehicle's total fuel volume, 0–1, for the hairline meter. */
   volumeShare: number;
 }
@@ -128,8 +147,45 @@ function formatMonthYear(monthKey: string): string {
 }
 
 /**
- * Fuel economy per Interval, oldest first. Intervals without a measurable
- * economy (e.g. a zero-distance correction) are left out of the curve.
+ * The Vehicle's Economy Range at its stage: the same figure the Vehicle Pass
+ * shows, so the app never shows two economies.
+ */
+export function buildEconomyRangeReadout(
+  vehicle: Vehicle,
+  analytics: VehicleAnalytics,
+  claimedEconomyFor: ClaimedEconomyLookup = claimedEconomyFromModelProfile
+): EconomyRangeReadoutModel {
+  const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
+  const headline = economyHeadline(analytics.fuelEstimate, claimedEconomyFor(vehicle));
+  if (headline.economyValue === NO_ECONOMY_LABEL) {
+    return {
+      value: "—",
+      unit,
+      spread: null,
+      note: null,
+      muted: true,
+      accessibilityLabel: "No Economy Range yet",
+    };
+  }
+  const spoken = [
+    `Economy Range ${headline.economyValue.replace("–", " to ")} ${unit}`,
+    headline.economySpread,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return {
+    value: headline.economyValue,
+    unit,
+    spread: headline.economySpread,
+    note: headline.economyNote,
+    muted: headline.economyMuted,
+    accessibilityLabel: headline.economyNote ? `${spoken}, ${headline.economyNote}` : spoken,
+  };
+}
+
+/**
+ * Fuel economy per Interval, oldest first. Only Intervals between two Full
+ * Fills have an exact economy; the rest are left out of the curve.
  */
 export function buildEconomySeries(
   vehicle: Vehicle,
@@ -226,7 +282,6 @@ export function buildFuelVariantBreakdown(
   vehicle: Vehicle,
   analytics: VehicleAnalytics
 ): FuelVariantRowModel[] {
-  const economyUnit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
   const totalVolume = analytics.variantBreakdown.reduce((s, v) => s + v.totalFuel, 0);
   return analytics.variantBreakdown.map((summary) => {
     const meta = getFuelVariantMeta(summary.variant);
@@ -240,10 +295,6 @@ export function buildFuelVariantBreakdown(
         summary.totalFuel > 0
           ? formatUnitPrice(summary.avgPricePerUnit, vehicle.currency, vehicle.volumeUnit)
           : PLACEHOLDER,
-      economyLabel:
-        summary.avgEconomy !== null
-          ? `${summary.avgEconomy.toFixed(1)} ${economyUnit}`
-          : null,
       volumeShare: totalVolume > 0 ? summary.totalFuel / totalVolume : 0,
     };
   });
