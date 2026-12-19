@@ -23,7 +23,7 @@ import {
   buildCadenceSummary,
   buildDriftNote,
   buildEconomyRangeReadout,
-  buildEconomySeries,
+  buildEconomyBandSeries,
   buildFuelVariantBreakdown,
   buildPricesCheckedLine,
   buildPumpVsBenchmark,
@@ -39,6 +39,7 @@ export default function InsightsScreen() {
     vehicles,
     activeVehicle,
     activeVehicleAnalytics: analytics,
+    fillUps,
     location,
     localQuotes,
     rateSheet,
@@ -52,12 +53,12 @@ export default function InsightsScreen() {
       summary: buildCadenceSummary(activeVehicle, analytics),
       drift: buildDriftNote(analytics),
       economyRange: buildEconomyRangeReadout(activeVehicle, analytics),
-      economy: buildEconomySeries(activeVehicle, analytics.intervals),
+      economyBand: buildEconomyBandSeries(activeVehicle, fillUps),
       spend: buildSpendSeries(activeVehicle, analytics.spendByMonth),
       variants: buildFuelVariantBreakdown(activeVehicle, analytics),
       pumpVsBenchmark: buildPumpVsBenchmark(activeVehicle, analytics),
     };
-  }, [activeVehicle, analytics]);
+  }, [activeVehicle, analytics, fillUps]);
 
   const volumeUnit = activeVehicle?.volumeUnit ?? "L";
   const quoteRows = React.useMemo(
@@ -124,16 +125,15 @@ export default function InsightsScreen() {
             <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
               <InsightsSectionLabel title="Fuel Economy" />
               <EconomyRangeReadout model={model.economyRange} />
-              {/* Exact points only, between two Full Fills, until the range-band chart. */}
+              {/* The Economy Range after each Fill-Up: it narrows as Anchors arrive. */}
               <ScrubberChart
                 key={`economy-${chartKey}`}
-                kind="curve"
+                kind="band"
                 testID="economy-chart"
-                title="Fuel Economy between Full Fills"
-                series={model.economy}
+                title="Economy Range over time"
+                series={model.economyBand}
                 accent={obsidian.emerald}
-                minPoints={2}
-                emptyMessage="Exact Fuel Economy shows between Full Fills. Switch on Tank full when the pump stops on its own."
+                emptyMessage="The Economy Range appears once your Fill-Ups pin it down. Switch on Tank full when the pump stops on its own."
               />
             </View>
 

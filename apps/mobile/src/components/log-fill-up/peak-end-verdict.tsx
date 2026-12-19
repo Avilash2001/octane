@@ -19,8 +19,9 @@ const REVEAL_EASING = Easing.bezier(0.23, 1, 0.32, 1);
 const REVEAL_DURATION_MS = 420;
 
 /**
- * Signature Peak-End confirmation shown after "Seal Fill-Up": Interval economy
- * as the hero, then the benchmark savings or premium, then a single Done CTA.
+ * Signature Peak-End confirmation shown after "Seal Fill-Up": the Economy Range
+ * as the hero with how this Fill-Up moved it, then the benchmark savings or
+ * premium, then a single Done CTA.
  */
 export function PeakEndVerdict({
   verdict,
@@ -55,7 +56,7 @@ export function PeakEndVerdict({
     };
   }, [reduced]);
 
-  const { economy, benchmark } = verdict;
+  const { range, benchmark } = verdict;
 
   return (
     <View
@@ -109,25 +110,39 @@ export function PeakEndVerdict({
           </View>
         </View>
 
-        <View testID="peak-end-economy" style={{ gap: 4 }}>
+        <View testID="peak-end-range" style={{ gap: 4 }}>
           <Text style={[typography.micro, { color: obsidian.ivorySubtle }]}>
-            Interval Economy
+            Economy Range
           </Text>
           <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
             <Text
+              testID="peak-end-range-value"
               style={[
                 typography.heroMetric,
-                { fontSize: 64, lineHeight: 70, color: obsidian.champagne },
+                {
+                  fontSize: 64,
+                  lineHeight: 70,
+                  color:
+                    range.movement === "none" || range.movement === "lost"
+                      ? obsidian.ivoryMuted
+                      : obsidian.champagne,
+                },
               ]}
             >
-              {economy.value}
+              {range.value}
             </Text>
             <Text style={[typography.metricSmall, { color: obsidian.ivoryMuted }]}>
-              {economy.unit}
+              {range.spread ? `${range.unit} ${range.spread}` : range.unit}
             </Text>
           </View>
+          <Text
+            testID="peak-end-range-headline"
+            style={{ fontFamily: fonts.sansBold, fontSize: 18, color: obsidian.ivory }}
+          >
+            {range.headline}
+          </Text>
           <Text style={[typography.body, { color: obsidian.ivoryMuted }]}>
-            {economy.caption}
+            {range.caption}
           </Text>
         </View>
 

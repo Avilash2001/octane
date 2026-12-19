@@ -738,6 +738,35 @@ function economyShifts(
   return null;
 }
 
+/** The Economy Range as it stood right after one Fill-Up. */
+export interface EconomyRangeStep {
+  fillUpId: string;
+  loggedAt: string;
+  /** The engine's estimate from the history up to and including this Fill-Up. */
+  estimate: FuelEstimate;
+}
+
+/**
+ * The Economy Range after each of the Vehicle's Fill-Ups, oldest first in
+ * tank order: each step re-solved from the history up to that fill, so the
+ * series shows how the range narrowed as Anchors arrived. `maxSteps` keeps
+ * only the latest steps (each still solved over everything before it); every
+ * step is a full solve, so long histories should be capped.
+ */
+export function computeEconomyRangeHistory(
+  vehicle: Vehicle,
+  fillUps: readonly FillUp[],
+  { maxSteps = Infinity }: { maxSteps?: number } = {}
+): EconomyRangeStep[] {
+  const ordered = tankOrder(vehicle, fillUps);
+  const first = Math.max(0, ordered.length - maxSteps);
+  return ordered.slice(first).map((fillUp, i) => ({
+    fillUpId: fillUp.id,
+    loggedAt: fillUp.loggedAt,
+    estimate: computeFuelEstimate(vehicle, ordered.slice(0, first + i + 1)),
+  }));
+}
+
 /** The Vehicle's gauge with each Fill-Up's reading on it, or null without a gauge or a reading. */
 function gaugeReadingsOf(vehicle: Vehicle, ordered: readonly FillUp[]): TankGauge | null {
   if (!vehicle.gauge) return null;

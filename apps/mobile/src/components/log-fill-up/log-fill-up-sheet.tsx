@@ -3,6 +3,7 @@ import {
   MS_PER_DAY,
   getFuelVariantMeta,
   type FillUp,
+  type FuelEstimate,
   type FuelVariantId,
   type FullFill,
   type GaugeReading,
@@ -72,6 +73,8 @@ const EDIT_COPY: typeof LOG_COPY = {
 interface SealedFillUp {
   fillUp: FillUp;
   previousFillUp: FillUp | null;
+  /** The Vehicle's estimate as it stood before this Fill-Up was saved. */
+  before: FuelEstimate | null;
 }
 
 function formatLoggedDay(loggedAt: string): string {
@@ -269,7 +272,12 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
-      setSealed({ fillUp, previousFillUp });
+      // The closure still holds the analytics from before the save.
+      setSealed({
+        fillUp,
+        previousFillUp,
+        before: allVehicleAnalytics[vehicle.id]?.fuelEstimate ?? null,
+      });
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : "Could not save this Fill-Up.");
     } finally {
@@ -316,7 +324,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         verdict={buildPeakEndVerdict({
           vehicle,
           ...sealed,
-          analytics: allVehicleAnalytics[vehicle.id] ?? null,
+          after: allVehicleAnalytics[vehicle.id]?.fuelEstimate ?? null,
         })}
         onDone={closeFillUpSheet}
       />
