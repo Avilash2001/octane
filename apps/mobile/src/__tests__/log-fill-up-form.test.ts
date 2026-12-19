@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import type { FillUp } from "@octane/core";
 import {
   fillUpFormOf,
+  firstFieldToCheck,
   fillUpFormReducer,
   newFillUpForm,
   type FillUpForm,
@@ -33,6 +34,8 @@ describe("fillUpFormReducer", () => {
       daysAgo: 0,
       stationName: "",
       notes: "",
+      scanTags: {},
+      photos: {},
     });
   });
 
@@ -54,6 +57,8 @@ describe("fillUpFormReducer", () => {
       daysAgo: 0,
       stationName: "IOCL Indiranagar",
       notes: "Tyres checked",
+      scanTags: {},
+      photos: {},
     });
   });
 
@@ -112,6 +117,58 @@ describe("fillUpFormReducer", () => {
     for (const [action, changed] of cases) {
       assert.deepEqual(fillUpFormReducer(start, action), { ...start, ...changed }, action.type);
     }
+  });
+
+  describe("a Scan", () => {
+    const PUMP_READ: FillUpFormAction = {
+      type: "scanRead",
+      slot: "pump",
+      photoUri: "file:///cache/pump-1.jpg",
+      fields: {
+        fuel: { status: "read", value: "4.86" },
+        cost: { status: "unsure", value: "500.00" },
+        odometer: { status: "not-found" },
+      },
+    };
+
+    it("fills each value it read into the inputs as text, tagged by how sure it is", () => {
+      const form = fillUpFormReducer(newFillUpForm(), PUMP_READ);
+      assert.deepEqual(form.inputs, { fuel: "4.86", cost: "500.00", odometer: "" });
+      assert.deepEqual(form.scanTags, { fuel: "scanned", cost: "check", odometer: "unread" });
+      assert.deepEqual(form.photos, { pump: "file:///cache/pump-1.jpg" });
+    });
+
+    it("leaves a typed value alone where it couldn't read", () => {
+      const typed = fillUpFormReducer(newFillUpForm(), {
+        type: "inputTyped",
+        field: "odometer",
+        text: "18420",
+      });
+      const form = fillUpFormReducer(typed, PUMP_READ);
+      assert.equal(form.inputs.odometer, "18420");
+      assert.equal(form.scanTags.odometer, undefined);
+    });
+
+    it("drops a field's tag once the rider edits it, and only that field's", () => {
+      const scanned = fillUpFormReducer(newFillUpForm(), PUMP_READ);
+      const form = fillUpFormReducer(scanned, { type: "inputTyped", field: "fuel", text: "4.8" });
+      assert.deepEqual(form.scanTags, { cost: "check", odometer: "unread" });
+    });
+
+    it("leaves the Tank full answer unset, so the guess runs on the scanned amounts", () => {
+      assert.equal(fillUpFormReducer(newFillUpForm(), PUMP_READ).fullFillAnswer, null);
+    });
+
+    it("replaces the slot's photo when it is taken again", () => {
+      const once = fillUpFormReducer(newFillUpForm(), PUMP_READ);
+      const twice = fillUpFormReducer(once, { ...PUMP_READ, photoUri: "file:///cache/pump-2.jpg" } as FillUpFormAction);
+      assert.deepEqual(twice.photos, { pump: "file:///cache/pump-2.jpg" });
+    });
+
+    it("names the first field to check, in form order", () => {
+      assert.equal(firstFieldToCheck(fillUpFormReducer(newFillUpForm(), PUMP_READ)), "cost");
+      assert.equal(firstFieldToCheck(newFillUpForm()), null);
+    });
   });
 
   it("stays a plain serialisable value", () => {
