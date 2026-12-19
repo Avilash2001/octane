@@ -7,7 +7,11 @@ import {
   computeEconomyMetrics,
   formatCurrency,
   formatEconomyUnit,
+  gaugeMarkCount,
+  guessFullFill,
   type FillUp,
+  type FullFill,
+  type Gauge,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
@@ -129,6 +133,66 @@ export function validateFillUpInputs(
       ? { fuelAmount: parsed.fuel, totalCost: parsed.cost, odometer: parsed.odometer }
       : null,
   };
+}
+
+/** A past Fill-Up's amounts as the form's input text, for editing. */
+export function inputsOfFillUp(fillUp: FillUp): FillUpInputs {
+  return {
+    fuel: String(fillUp.fuelAmount),
+    cost: String(fillUp.totalCost),
+    odometer: String(fillUp.odometer),
+  };
+}
+
+/** Interval order: by odometer, then by when each was logged. */
+function isBefore(a: FillUp, b: FillUp): boolean {
+  return a.odometer !== b.odometer ? a.odometer < b.odometer : a.loggedAt < b.loggedAt;
+}
+
+/**
+ * The Fill-Up just before this one for its Vehicle, in Interval order: what an
+ * edited Fill-Up's Interval readout measures from. Null for the first one.
+ */
+export function fillUpBefore(fillUp: FillUp, fillUps: readonly FillUp[]): FillUp | null {
+  let previous: FillUp | null = null;
+  for (const f of fillUps) {
+    if (f.vehicleId !== fillUp.vehicleId || f.id === fillUp.id || f.deletedAt) continue;
+    if (isBefore(f, fillUp) && (!previous || isBefore(previous, f))) previous = f;
+  }
+  return previous;
+}
+
+/**
+ * What the Tank full toggle shows before the rider touches it: the shared Full
+ * Fill guess from the typed amounts. Until both amounts are valid it shows
+ * partial, so a lone round cost never flashes "full" while typing.
+ */
+export function prefillFullFill(inputs: Pick<FillUpInputs, "fuel" | "cost">): FullFill {
+  const fuelAmount = parsePositive(inputs.fuel);
+  const totalCost = parsePositive(inputs.cost);
+  if (fuelAmount === null || totalCost === null) return "partial";
+  return guessFullFill({ fuelAmount, totalCost });
+}
+
+export interface GaugeRowMark {
+  /** The Gauge Reading this mark records: marks showing before fuelling. */
+  reading: number;
+  accessibilityLabel: string;
+}
+
+/**
+ * The gauge row's tappable marks, one per bar (eighths for a needle), lowest
+ * first. Null when the Vehicle has no gauge set: the row is hidden. Reserve is
+ * a separate chip.
+ */
+export function gaugeRowMarks(gauge: Gauge | null | undefined): GaugeRowMark[] | null {
+  if (!gauge) return null;
+  const count = gaugeMarkCount(gauge);
+  return Array.from({ length: count }, (_, i) => ({
+    reading: i + 1,
+    accessibilityLabel:
+      gauge.type === "bars" ? `${i + 1} of ${count} bars` : `${i + 1}/${count} tank`,
+  }));
 }
 
 /** Signed % difference of the Pump Unit Price vs the benchmark, rounded to 0.1. */

@@ -330,6 +330,21 @@ describe("Overview — Vault Deck", () => {
       expect(first.getByText("First Fill-Up")).toBeTruthy();
     });
 
+    it("opens a Fill-Up for editing when its row is tapped", async () => {
+      await renderPopulated();
+
+      await fireEvent.press(
+        within(screen.getByTestId("fill-up-row-fill-2")).getByRole("button", {
+          name: /^Edit Fill-Up: /,
+        })
+      );
+
+      expect(router.push).toHaveBeenCalledWith({
+        pathname: "/edit-fillup",
+        params: { fillUpId: "fill-2" },
+      });
+    });
+
     it("asks for native confirmation before deleting a Fill-Up", async () => {
       const alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
       await renderPopulated();

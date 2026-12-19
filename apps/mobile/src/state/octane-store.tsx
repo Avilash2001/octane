@@ -12,7 +12,9 @@ import {
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
+  type FullFill,
   type Gauge,
+  type GaugeReading,
   type LocalFuelPriceQuote,
   type RateSheet,
   type Vehicle,
@@ -118,7 +120,24 @@ export interface AddFillUpInput {
   loggedAt?: string;
   stationName?: string;
   notes?: string;
+  /** The Tank full toggle's answer; omitted or null when unknown. */
+  fullFill?: FullFill | null;
+  /** Marks showing before fuelling; omitted or null when not recorded. */
+  gaugeReading?: GaugeReading | null;
 }
+
+/** What editing a past Fill-Up can change. Its Vehicle and time stay as logged. */
+export type FillUpEditInput = Pick<
+  AddFillUpInput,
+  | "fuelAmount"
+  | "totalCost"
+  | "odometer"
+  | "fuelVariant"
+  | "stationName"
+  | "notes"
+  | "fullFill"
+  | "gaugeReading"
+>;
 
 export interface SyncAccountState {
   isConfigured: boolean;
@@ -208,6 +227,11 @@ interface OctaneContextValue {
   dismissCapacityNudge: (vehicleId: string) => Promise<void>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
   addFillUp: (input: AddFillUpInput) => Promise<FillUp>;
+  /**
+   * Saves a past Fill-Up's edited values as a change made on this phone.
+   * Saving nothing new writes nothing.
+   */
+  updateFillUp: (fillUpId: string, input: FillUpEditInput) => Promise<FillUp>;
   deleteFillUp: (fillUpId: string) => Promise<void>;
   loadSampleData: () => Promise<void>;
   /**
@@ -1014,6 +1038,8 @@ export function OctaneStoreProvider({
           ? comparableBenchmarkPrice(vehicle, quote) ?? undefined
           : undefined,
         notes: input.notes?.trim() || undefined,
+        fullFill: input.fullFill ?? null,
+        gaugeReading: input.gaugeReading ?? null,
         createdAt: now,
         updatedAt: now,
         localChangedAt: now,
@@ -1024,6 +1050,37 @@ export function OctaneStoreProvider({
       return fillUp;
     },
     [localQuotes, location, storage]
+  );
+
+  const updateFillUp = useCallback(
+    async (fillUpId: string, input: FillUpEditInput) => {
+      const target = fillUpsRef.current.find((f) => f.id === fillUpId && !f.deletedAt);
+      if (!target) throw new Error("This Fill-Up is no longer in your ledger.");
+      const edited = {
+        fuelAmount: input.fuelAmount,
+        totalCost: input.totalCost,
+        odometer: input.odometer,
+        fuelVariant: input.fuelVariant,
+        stationName: input.stationName?.trim() || undefined,
+        notes: input.notes?.trim() || undefined,
+        fullFill: input.fullFill ?? null,
+        gaugeReading: input.gaugeReading ?? null,
+      } satisfies Partial<FillUp>;
+      const unchanged = (Object.keys(edited) as (keyof typeof edited)[]).every(
+        (key) => (target[key] ?? null) === (edited[key] ?? null)
+      );
+      if (unchanged) return target;
+
+      const now = new Date().toISOString();
+      const updated: FillUp = { ...target, ...edited, updatedAt: now, localChangedAt: now };
+      // The benchmark was captured for the old grade, and today's quotes don't
+      // say what the new one cost back then: keep none rather than a wrong one.
+      if (edited.fuelVariant !== target.fuelVariant) updated.localBenchmarkPrice = undefined;
+      await storage.upsertFillUp(updated);
+      setFillUps((prev) => prev.map((f) => (f.id === fillUpId ? updated : f)));
+      return updated;
+    },
+    [storage]
   );
 
   const deleteFillUp = useCallback(
@@ -1480,6 +1537,7 @@ export function OctaneStoreProvider({
       dismissCapacityNudge: retireCapacityNudge,
       deleteVehicle,
       addFillUp,
+      updateFillUp,
       deleteFillUp,
       loadSampleData,
       eraseData,
@@ -1519,6 +1577,7 @@ export function OctaneStoreProvider({
       retireCapacityNudge,
       deleteVehicle,
       addFillUp,
+      updateFillUp,
       deleteFillUp,
       loadSampleData,
       eraseData,

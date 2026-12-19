@@ -317,6 +317,129 @@ describe("Log Fill-Up — pump-fast flow", () => {
     });
   });
 
+  describe("Tank full toggle", () => {
+    function tankFull() {
+      return screen.getByTestId("fill-up-tank-full").props.accessibilityState;
+    }
+
+    async function typeAmounts(fuel: string, cost: string) {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), fuel);
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), cost);
+    }
+
+    async function sealAt(odometer: string) {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), odometer);
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+    }
+
+    it("follows the typed amounts live and saves what it showed", async () => {
+      const storage = await renderLogFillUp();
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await typeAmounts("4.73", "487.23");
+      expect(tankFull()).toMatchObject({ checked: true });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "200");
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "487.23");
+      await sealAt("18520");
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.fullFill).toBe("full");
+    });
+
+    it("keeps the rider's tap over the guess as the amounts change", async () => {
+      const storage = await renderLogFillUp();
+      await typeAmounts("4.73", "487.23");
+
+      await fireEvent.press(screen.getByTestId("fill-up-tank-full"));
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "487.24");
+      expect(tankFull()).toMatchObject({ checked: false });
+
+      await sealAt("18520");
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.fullFill).toBe("partial");
+    });
+  });
+
+  describe("gauge row", () => {
+    const BARS: Vehicle = { ...CRETA, gauge: { type: "bars", barCount: 5 } };
+
+    it("shows one mark per bar and a Reserve chip", async () => {
+      await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      const row = within(screen.getByTestId("fill-up-gauge-row"));
+      expect(row.getAllByTestId(/^fill-up-gauge-mark-\d+$/)).toHaveLength(5);
+      expect(row.getByTestId("fill-up-gauge-reserve")).toBeTruthy();
+    });
+
+    it("shows eighths for a needle gauge", async () => {
+      await renderLogFillUp({
+        vehicles: [{ ...CRETA, gauge: { type: "needle" } }],
+        fillUps: [PREVIOUS],
+      });
+
+      const row = within(screen.getByTestId("fill-up-gauge-row"));
+      expect(row.getAllByTestId(/^fill-up-gauge-mark-\d+$/)).toHaveLength(8);
+    });
+
+    it("is hidden when the Vehicle has no gauge", async () => {
+      await renderLogFillUp();
+      expect(screen.queryByTestId("fill-up-gauge-row")).toBeNull();
+    });
+
+    async function fillAndSeal() {
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "3800");
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+    }
+
+    it("saves no Gauge Reading when left blank", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading ?? null).toBeNull();
+    });
+
+    it("saves the marks tapped as the Gauge Reading", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-2"));
+      expect(
+        screen.getByTestId("fill-up-gauge-mark-2").props.accessibilityState
+      ).toMatchObject({ selected: true });
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading).toBe(2);
+    });
+
+    it("saves Reserve, and a second tap clears the reading", async () => {
+      const storage = await renderLogFillUp({ vehicles: [BARS], fillUps: [PREVIOUS] });
+
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+      expect(
+        screen.getByTestId("fill-up-gauge-mark-4").props.accessibilityState
+      ).toMatchObject({ selected: false });
+      await fireEvent.press(screen.getByTestId("fill-up-gauge-reserve"));
+      await fillAndSeal();
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved?.gaugeReading).toBe("reserve");
+    });
+  });
+
   it("asks for a Vehicle first when the garage is empty", async () => {
     await renderLogFillUp({ vehicles: [], fillUps: [] });
 
