@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -24,15 +25,25 @@ import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { VehiclePass } from "@/components/vehicle-pass";
 import { useOctaneStore } from "@/state/octane-store";
-import { fuelVariantTone, obsidian, typography } from "@/theme";
+import { fuelVariantTone, obsidian, radius, typography } from "@/theme";
 import {
+  BAR_COUNT_CHOICES,
   buildPreviewPass,
+  capacityExample,
+  changeUnitPreset,
   currencyChoices,
   describeFillUpImpact,
   draftFromVehicle,
+  GAUGE_CHOICES,
+  keepUnchangedCapacity,
   keepUnchangedFinish,
+  modelSuggestions,
+  selectModelProfile,
   UNIT_PRESETS,
+  unitPresetFor,
   validateVehicleDraft,
+  type ModelSuggestion,
+  type UnitPresetId,
   type VehicleDraft,
   type VehicleDraftValues,
 } from "@/view-models/add-vehicle-view-model";
@@ -41,6 +52,7 @@ const GUTTER = 20;
 const MAX_PREVIEW_WIDTH = 420;
 
 const UNIT_OPTIONS = UNIT_PRESETS.map((p) => ({ id: p.id, label: p.label }));
+const BAR_COUNT_OPTIONS = BAR_COUNT_CHOICES.map((n) => ({ id: String(n), label: String(n) }));
 const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
   id: meta.id,
   label: meta.shortLabel,
@@ -55,6 +67,9 @@ const NEW_VEHICLE_DRAFT: VehicleDraft = {
   currency: "INR",
   defaultFuelVariant: "petrol_normal",
   finishId: "obsidian-brass",
+  tankCapacity: "",
+  gaugeType: "none",
+  barCount: null,
 };
 
 const closeVehicleSheet = () => closeSheet("/(tabs)/garage");
@@ -137,6 +152,8 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   const savingRef = useRef(false);
   const makeModelRef = useRef<TextInputInstance>(null);
   const yearRef = useRef<TextInputInstance>(null);
+  // Suggestions follow typing only, so an edited Vehicle's saved name doesn't open them.
+  const [makeModelTyped, setMakeModelTyped] = useState(false);
   const [currentYear] = useState(() => new Date().getFullYear());
 
   const vehicleFillUps = useMemo(
@@ -167,6 +184,11 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     (value: VehicleDraft[K]) =>
       setDraft((prev) => ({ ...prev, [key]: value }));
 
+  const suggestions = makeModelTyped
+    ? modelSuggestions(draft.makeModel, draft.unitPreset)
+    : [];
+  const { volumeUnit } = unitPresetFor(draft.unitPreset);
+
   const persist = async (values: VehicleDraftValues) => {
     if (savingRef.current) return;
     savingRef.current = true;
@@ -196,7 +218,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     });
     if (!values) {
       // accessibilityLiveRegion is Android-only; announce for VoiceOver too.
-      const firstError = errors.name ?? errors.year;
+      const firstError = errors.name ?? errors.year ?? errors.tankCapacity;
       if (firstError) AccessibilityInfo.announceForAccessibility(firstError);
       return;
     }
@@ -205,7 +227,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
       return;
     }
 
-    const edited = keepUnchangedFinish(vehicle, values);
+    const edited = keepUnchangedCapacity(vehicle, keepUnchangedFinish(vehicle, values));
     const impact = describeFillUpImpact(vehicle, edited, vehicleFillUps.length);
     if (!impact) {
       void persist(edited);
@@ -270,8 +292,11 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
               inputRef={makeModelRef}
               label="Make & Model"
               value={draft.makeModel}
-              onChangeText={update("makeModel")}
-              placeholder="Hyundai Creta"
+              onChangeText={(text) => {
+                setMakeModelTyped(true);
+                update("makeModel")(text);
+              }}
+              placeholder="TVS Jupiter 125"
               onSubmitEditing={() => yearRef.current?.focus()}
               style={{ flex: 2 }}
             />
@@ -290,16 +315,76 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
               style={{ flex: 1 }}
             />
           </View>
+          {suggestions.length > 0 ? (
+            <ModelSuggestions
+              suggestions={suggestions}
+              onPick={(suggestion) => {
+                setDraft((prev) => selectModelProfile(prev, suggestion.profile));
+                setMakeModelTyped(false);
+              }}
+            />
+          ) : null}
+          <ObsidianField
+            testID="add-vehicle-tank-capacity"
+            label={`Tank Capacity (${volumeUnit})`}
+            value={draft.tankCapacity}
+            onChangeText={update("tankCapacity")}
+            placeholder={`Optional, e.g. ${capacityExample(volumeUnit)}`}
+            error={validation.errors.tankCapacity}
+            keyboardType="decimal-pad"
+            autoCapitalize="none"
+            returnKeyType="done"
+          />
         </View>
 
         <PresetSection title="Units">
-          <SelectorPills
+          <SelectorPills<UnitPresetId>
             accessibilityLabel="Units"
             testIDPrefix="unit-preset"
             options={UNIT_OPTIONS}
             selectedId={draft.unitPreset}
-            onSelect={update("unitPreset")}
+            onSelect={(id) => setDraft((prev) => changeUnitPreset(prev, id))}
           />
+        </PresetSection>
+
+        <PresetSection title="Fuel Gauge">
+          <SelectorPills
+            accessibilityLabel="Fuel Gauge"
+            testIDPrefix="gauge-type"
+            options={GAUGE_CHOICES}
+            selectedId={draft.gaugeType}
+            onSelect={update("gaugeType")}
+          />
+          {draft.gaugeType === "bars" ? (
+            <>
+              <Text
+                style={[
+                  typography.footnote,
+                  { color: obsidian.ivoryMuted, paddingHorizontal: GUTTER },
+                ]}
+              >
+                Bars on a full tank
+              </Text>
+              <SelectorPills
+                accessibilityLabel="Bars on a full tank"
+                testIDPrefix="bar-count"
+                options={BAR_COUNT_OPTIONS}
+                selectedId={draft.barCount === null ? "" : String(draft.barCount)}
+                onSelect={(id) => update("barCount")(Number(id))}
+              />
+              {draft.barCount === null ? (
+                <Text
+                  testID="bar-count-hint"
+                  style={[
+                    typography.footnote,
+                    { color: obsidian.ivorySubtle, paddingHorizontal: GUTTER },
+                  ]}
+                >
+                  Pick how many bars to save the gauge.
+                </Text>
+              ) : null}
+            </>
+          ) : null}
         </PresetSection>
 
         <PresetSection title="Currency">
@@ -353,6 +438,59 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
         />
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+/** Popular models matching the typed make and model; picking one prefills its tank and gauge. */
+function ModelSuggestions({
+  suggestions,
+  onPick,
+}: {
+  suggestions: ModelSuggestion[];
+  onPick: (suggestion: ModelSuggestion) => void;
+}) {
+  return (
+    <View
+      testID="model-suggestions"
+      style={{
+        borderRadius: radius.md,
+        borderCurve: "continuous",
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: obsidian.hairlineBright,
+        backgroundColor: obsidian.surface,
+        overflow: "hidden",
+      }}
+    >
+      {suggestions.map((suggestion, index) => {
+        return (
+          <Pressable
+            key={suggestion.id}
+            testID={`model-suggestion-${suggestion.id}`}
+            accessibilityRole="button"
+            accessibilityLabel={suggestion.label}
+            accessibilityHint="Prefills its tank capacity and fuel gauge"
+            onPress={() => {
+              if (process.env.EXPO_OS === "ios") void Haptics.selectionAsync();
+              onPick(suggestion);
+            }}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              paddingHorizontal: 14,
+              paddingVertical: 8,
+              justifyContent: "center",
+              borderTopWidth: index === 0 ? 0 : StyleSheet.hairlineWidth,
+              borderColor: obsidian.hairline,
+              opacity: pressed ? 0.7 : 1,
+            })}
+          >
+            <Text style={[typography.body, { color: obsidian.ivory }]}>{suggestion.label}</Text>
+            <Text style={[typography.footnote, { color: obsidian.ivorySubtle }]}>
+              {suggestion.detail}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

@@ -12,6 +12,7 @@ import {
   type FillUp,
   type FleetAnalytics,
   type FuelVariantId,
+  type Gauge,
   type LocalFuelPriceQuote,
   type RateSheet,
   type Vehicle,
@@ -71,6 +72,7 @@ import {
   type UpdateStatus,
   type UpdaterPort,
 } from "@/services/updater-port";
+import { capacityNudgeVehicle as findCapacityNudgeVehicle } from "@/view-models/add-vehicle-view-model";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -82,11 +84,17 @@ export interface AddVehicleInput {
   volumeUnit: "L" | "gal";
   currency: string;
   defaultFuelVariant: FuelVariantId;
-  tankCapacity?: number;
+  /** In `volumeUnit`; null or absent when not known. */
+  tankCapacity?: number | null;
+  gauge?: Gauge | null;
   accentColor: string;
 }
 
-/** The details the Add Vehicle form sets, and edits later. */
+/**
+ * The details the Add Vehicle form sets, and edits later. Tank Capacity and
+ * gauge left out (undefined) keep the Vehicle's own, the capacity converted
+ * to the new units; null clears them.
+ */
 export type VehicleDetailsInput = Pick<
   AddVehicleInput,
   | "name"
@@ -97,6 +105,8 @@ export type VehicleDetailsInput = Pick<
   | "currency"
   | "defaultFuelVariant"
   | "accentColor"
+  | "tankCapacity"
+  | "gauge"
 >;
 
 export interface AddFillUpInput {
@@ -189,6 +199,13 @@ interface OctaneContextValue {
    * new writes nothing.
    */
   updateVehicle: (vehicleId: string, input: VehicleDetailsInput) => Promise<Vehicle>;
+  /**
+   * The Vehicle the one-time Tank Capacity and gauge nudge asks about, or
+   * null. Saving a Vehicle through the form, or dismissing the nudge, retires
+   * it for that Vehicle for good (device-only, never synced).
+   */
+  capacityNudgeVehicle: Vehicle | null;
+  dismissCapacityNudge: (vehicleId: string) => Promise<void>;
   deleteVehicle: (vehicleId: string) => Promise<void>;
   addFillUp: (input: AddFillUpInput) => Promise<FillUp>;
   deleteFillUp: (fillUpId: string) => Promise<void>;
@@ -255,6 +272,18 @@ function syncMetaKeys(userId: string) {
 const BENCHMARK_CITY_META_KEY = "benchmark_city";
 // Set once the Location Primer has been answered, whatever the answer.
 const LOCATION_PRIMER_META_KEY = "location_primer_answered";
+// JSON array of the Vehicle ids whose Tank Capacity nudge was answered or dismissed.
+const CAPACITY_NUDGE_META_KEY = "capacity_nudge_retired";
+
+function parseRetiredIds(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
 // The last downloaded Rate Sheet that passed the check (its JSON), and when
 // the last successful download happened (epoch ms).
 const RATE_SHEET_META_KEY = "rate_sheet";
@@ -394,6 +423,9 @@ export function OctaneStoreProvider({
   const [isLocationPrimerPending, setIsLocationPrimerPending] = useState(false);
   // Set by any answer, so a hydration still in flight can't raise the primer after it.
   const primerAnsweredRef = useRef(false);
+  const [retiredCapacityNudges, setRetiredCapacityNudges] = useState<string[]>([]);
+  // Read and written synchronously, so retiring merges with a hydration in flight.
+  const retiredCapacityNudgesRef = useRef<string[]>([]);
 
   const [userId, setUserId] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -520,6 +552,7 @@ export function OctaneStoreProvider({
         savedActiveId,
         savedBenchmarkCity,
         savedPrimerAnswer,
+        savedRetiredNudges,
         savedRateSheet,
         savedRateSheetDownloadedAt,
         permissionStatus,
@@ -529,6 +562,7 @@ export function OctaneStoreProvider({
         storage.getMetaValue(ACTIVE_VEHICLE_META_KEY),
         storage.getMetaValue(BENCHMARK_CITY_META_KEY),
         storage.getMetaValue(LOCATION_PRIMER_META_KEY),
+        storage.getMetaValue(CAPACITY_NUDGE_META_KEY).catch(() => null),
         // An unreadable cache only costs the downloaded prices until the next download.
         storage.getMetaValue(RATE_SHEET_META_KEY).catch(() => null),
         storage.getMetaValue(RATE_SHEET_DOWNLOADED_AT_META_KEY).catch(() => null),
@@ -561,6 +595,10 @@ export function OctaneStoreProvider({
           permissionStatus !== "granted" &&
           !benchmarkCityRef.current
       );
+      retiredCapacityNudgesRef.current = [
+        ...new Set([...parseRetiredIds(savedRetiredNudges), ...retiredCapacityNudgesRef.current]),
+      ];
+      setRetiredCapacityNudges(retiredCapacityNudgesRef.current);
       setVehicles(loadedVehicles);
       setFillUps(loadedFills);
 
@@ -815,6 +853,22 @@ export function OctaneStoreProvider({
     [storage]
   );
 
+  /** Retires the Tank Capacity nudge for this Vehicle, for good. */
+  const retireCapacityNudge = useCallback(
+    async (vehicleId: string) => {
+      if (retiredCapacityNudgesRef.current.includes(vehicleId)) return;
+      const retired = [...retiredCapacityNudgesRef.current, vehicleId];
+      retiredCapacityNudgesRef.current = retired;
+      setRetiredCapacityNudges(retired);
+      try {
+        await storage.setMetaValue(CAPACITY_NUDGE_META_KEY, JSON.stringify(retired));
+      } catch {
+        // Not saved: hidden this session, and asks once more on the next launch.
+      }
+    },
+    [storage]
+  );
+
   const addVehicle = useCallback(
     async (input: AddVehicleInput) => {
       const now = new Date().toISOString();
@@ -828,7 +882,8 @@ export function OctaneStoreProvider({
         volumeUnit: input.volumeUnit,
         currency: input.currency,
         defaultFuelVariant: input.defaultFuelVariant,
-        tankCapacity: input.tankCapacity,
+        tankCapacity: input.tankCapacity ?? undefined,
+        gauge: input.gauge ?? null,
         accentColor: input.accentColor,
         createdAt: now,
         updatedAt: now,
@@ -836,12 +891,14 @@ export function OctaneStoreProvider({
         deletedAt: null,
       };
       await storage.upsertVehicle(vehicle);
+      // The form just asked for its capacity and gauge: no nudge for it later.
+      await retireCapacityNudge(vehicle.id);
       setVehicles((prev) => [...prev, vehicle]);
       setActiveVehicleId(vehicle.id);
       await storage.setMetaValue(ACTIVE_VEHICLE_META_KEY, vehicle.id);
       return vehicle;
     },
-    [storage]
+    [retireCapacityNudge, storage]
   );
 
   const updateVehicle = useCallback(
@@ -849,6 +906,13 @@ export function OctaneStoreProvider({
       const target = vehiclesRef.current.find((v) => v.id === vehicleId && !v.deletedAt);
       if (!target) throw new Error("This Vehicle is no longer in your Garage.");
 
+      const tankCapacity =
+        input.tankCapacity !== undefined
+          ? (input.tankCapacity ?? undefined)
+          : typeof target.tankCapacity === "number"
+            ? convertVolume(target.tankCapacity, target.volumeUnit, input.volumeUnit)
+            : target.tankCapacity;
+      const gauge = input.gauge !== undefined ? input.gauge : (target.gauge ?? null);
       const details = {
         name: input.name.trim(),
         makeModel: input.makeModel?.trim() || undefined,
@@ -858,21 +922,24 @@ export function OctaneStoreProvider({
         currency: input.currency,
         defaultFuelVariant: input.defaultFuelVariant,
         accentColor: input.accentColor,
+        tankCapacity,
+        gauge,
       };
+      // Gauge is a small object, so compare every detail by value.
       const unchanged = (Object.keys(details) as (keyof typeof details)[]).every(
-        (key) => (details[key] ?? null) === (target[key] ?? null)
+        (key) => JSON.stringify(details[key] ?? null) === JSON.stringify(target[key] ?? null)
       );
-      if (unchanged) return target;
+      // Saving the form answers the Tank Capacity nudge, changed or not.
+      if (unchanged) {
+        await retireCapacityNudge(vehicleId);
+        return target;
+      }
 
       const now = new Date().toISOString();
       const unitsChanged = unitsDiffer(details, target);
       const updated: Vehicle = {
         ...target,
         ...details,
-        tankCapacity:
-          typeof target.tankCapacity === "number"
-            ? convertVolume(target.tankCapacity, target.volumeUnit, details.volumeUnit)
-            : target.tankCapacity,
         updatedAt: now,
         localChangedAt: now,
       };
@@ -887,6 +954,7 @@ export function OctaneStoreProvider({
         : [];
 
       await storage.upsertVehicleWithFillUps(updated, convertedFillUps);
+      await retireCapacityNudge(vehicleId);
       setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
       if (convertedFillUps.length > 0) {
         const byId = new Map(convertedFillUps.map((f) => [f.id, f]));
@@ -894,7 +962,7 @@ export function OctaneStoreProvider({
       }
       return updated;
     },
-    [storage]
+    [retireCapacityNudge, storage]
   );
 
   const deleteVehicle = useCallback(
@@ -1382,6 +1450,12 @@ export function OctaneStoreProvider({
     [supabaseConfigured, userId, userEmail, lastSyncedAt, isSyncing, syncError, syncNotice]
   );
 
+  const capacityNudgeVehicle = useMemo(
+    () =>
+      findCapacityNudgeVehicle(activeVehicles, retiredCapacityNudges, activeVehicle?.id ?? null),
+    [activeVehicles, retiredCapacityNudges, activeVehicle]
+  );
+
   const value = useMemo<OctaneContextValue>(
     () => ({
       isHydrated,
@@ -1402,6 +1476,8 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
+      capacityNudgeVehicle,
+      dismissCapacityNudge: retireCapacityNudge,
       deleteVehicle,
       addFillUp,
       deleteFillUp,
@@ -1439,6 +1515,8 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
+      capacityNudgeVehicle,
+      retireCapacityNudge,
       deleteVehicle,
       addFillUp,
       deleteFillUp,
