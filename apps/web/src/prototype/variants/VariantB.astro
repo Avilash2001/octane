@@ -272,6 +272,23 @@ const stepCopy = [
           </button>
         ))}
       </div>
+      <!-- Phones: a sticky switcher replaces the list, always within reach -->
+      <div class="b-gsel" data-gsel>
+        <div class="b-gsel__bar">
+          <button type="button" class="b-gsel__cur" aria-haspopup="true" aria-expanded="false" data-gsel-open>
+            <span class="b-gsel__n t-mono" data-gsel-n>01 / {String(featureGroups.length).padStart(2, "0")}</span>
+            <span class="b-gsel__t" data-gsel-t>{featureGroups[0].title}</span>
+            <svg class="b-gsel__chev" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="m3 5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <button type="button" class="b-gsel__step" data-gsel-step="-1" aria-label="Previous group"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" class="b-gsel__step" data-gsel-step="1" aria-label="Next group"><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <ul class="b-gsel__menu" data-gsel-menu hidden>
+          {featureGroups.map((g, i) => (
+            <li><button type="button" data-gsel-pick={i} aria-current={i === 0 ? "true" : undefined}><span>{g.title}</span><span class="t-mono">{String(g.features.length).padStart(2, "0")}</span></button></li>
+          ))}
+        </ul>
+      </div>
       <div class="b-explorer__panels">
         {featureGroups.map((g, i) => (
           <div role="tabpanel" id={`b-panel-${i}`} aria-labelledby={`b-tab-${i}`} hidden={i !== 0} class="b-gpanel" tabindex="0">
@@ -288,30 +305,6 @@ const stepCopy = [
           </div>
         ))}
       </div>
-    </div>
-    <!-- Phones: the same groups as an accordion, styled like the desktop list -->
-    <div class="b-accordion">
-      {featureGroups.map((g, i) => (
-        <details class="b-acc" name="b-feature-groups" open={i === 0}>
-          <summary class="b-acc__sum">
-            <span class="b-acc__t">{g.title}</span>
-            <span class="b-acc__n t-mono">{String(g.features.length).padStart(2, "0")}</span>
-            <svg class="b-acc__ic" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-          </summary>
-          <div class="b-acc__body">
-            <FeatureVignette i={i} />
-            <ul class="b-frows">
-              {g.features.map((f) => (
-                <li class="b-frow">
-                  <span class="b-frow__name">{f.name}</span>
-                  <span class="b-frow__detail">{f.detail}</span>
-                  <a class="b-frow__ref t-mono" href={issue(f.issue)} aria-label={`${f.name}: issue ${f.issue}`}>#{f.issue}</a>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </details>
-      ))}
     </div>
   </section>
 
@@ -349,7 +342,7 @@ const stepCopy = [
         <button type="button" class="b-rail__btn" data-rail="1" aria-label="Later releases"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       </div>
     </div>
-    <ol class="b-rail" tabindex="0" aria-label="Releases, newest first" data-lenis-prevent>
+    <ol class="b-rail" tabindex="0" aria-label="Releases, newest first">
       {shipped.map((r) => (
         <li class="b-rail__item">
           <p class="b-rail__ver"><span class="t-display">{r.version}</span></p>
@@ -452,8 +445,8 @@ const stepCopy = [
       const desk = isDesktop() && !ch.classList.contains("b-ch--letter");
       ScrollTrigger.create({
         trigger: desk ? ch.querySelector(".b-ch__panel")! : ch,
-        start: desk ? "top 68%" : isDesktop() ? "top 60%" : "top 80%",
-        end: desk ? "bottom 32%" : isDesktop() ? "bottom 60%" : "bottom 80%",
+        start: desk ? "top 68%" : isDesktop() ? "top 60%" : "top 74%",
+        end: desk ? "bottom 32%" : isDesktop() ? "bottom 60%" : "bottom 74%",
         onToggle: (self) => {
           if (!self.isActive) return;
           show(ch.dataset.screen!);
@@ -536,12 +529,16 @@ const stepCopy = [
     rail.addEventListener("scroll", railState, { passive: true });
     window.addEventListener("resize", railState);
     railState();
+    // Only on desktop, and only while the rail can still move that way. A consumed
+    // wheel is defaultPrevented, so Lenis leaves the page alone; otherwise Lenis
+    // scrolls the page as usual (on phones the log is vertical and never consumes).
     rail.addEventListener("wheel", (e) => {
-      if (!isDesktop() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (!isDesktop()) return;
+      const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       const max = rail.scrollWidth - rail.clientWidth;
-      if ((e.deltaY > 0 && rail.scrollLeft < max - 1) || (e.deltaY < 0 && rail.scrollLeft > 1)) {
+      if ((d > 0 && rail.scrollLeft < max - 1) || (d < 0 && rail.scrollLeft > 1)) {
         e.preventDefault();
-        rail.scrollLeft += e.deltaY;
+        rail.scrollLeft += d;
       }
     }, { passive: false });
     let drag: { x: number; left: number } | null = null;
@@ -556,18 +553,6 @@ const stepCopy = [
     rail.addEventListener("pointerup", endDrag);
     rail.addEventListener("pointercancel", endDrag);
 
-    /* ---- Phone feature accordion: keep the opened group in view ---- */
-    root.querySelectorAll<HTMLDetailsElement>(".b-acc").forEach((d) =>
-      d.addEventListener("toggle", () => {
-        if (!d.open) return;
-        window.setTimeout(() => {
-          const top = d.getBoundingClientRect().top;
-          if (top < 70 || top > window.innerHeight * 0.6) scrollTo(d as unknown as HTMLElement);
-          ScrollTrigger.refresh();
-        }, 60);
-      }),
-    );
-
     /* ---- Tabs ---- */
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
@@ -576,7 +561,43 @@ const stepCopy = [
       panels.forEach((p, n) => (p.hidden = n !== i));
       if (focus) tabs[i].focus();
       if (!rm) gsap.from(panels[i].children, { autoAlpha: 0, y: 10, stagger: 0.03, duration: 0.5, ease: "expo.out" });
+      current = i;
+      gselN.textContent = `${String(i + 1).padStart(2, "0")} / ${String(tabs.length).padStart(2, "0")}`;
+      gselT.textContent = tabs[i].querySelector(".b-gtab__t")!.textContent;
+      gselPicks.forEach((b, n) => (n === i ? b.setAttribute("aria-current", "true") : b.removeAttribute("aria-current")));
+      ScrollTrigger.refresh();
     };
+    /* ---- Phones: the sticky switcher (current group, previous, next, full list) ---- */
+    let current = 0;
+    const gsel = root.querySelector<HTMLElement>("[data-gsel]")!;
+    const gselN = gsel.querySelector<HTMLElement>("[data-gsel-n]")!;
+    const gselT = gsel.querySelector<HTMLElement>("[data-gsel-t]")!;
+    const gselOpen = gsel.querySelector<HTMLButtonElement>("[data-gsel-open]")!;
+    const gselMenu = gsel.querySelector<HTMLElement>("[data-gsel-menu]")!;
+    const gselPicks = [...gsel.querySelectorAll<HTMLButtonElement>("[data-gsel-pick]")];
+    const explorer = root.querySelector<HTMLElement>(".b-explorer")!;
+    const setMenu = (open: boolean) => { gselMenu.hidden = !open; gselOpen.setAttribute("aria-expanded", String(open)); };
+    const goGroup = (i: number) => {
+      setMenu(false);
+      select((i + tabs.length) % tabs.length);
+      // If the reader is deep in a long group, bring the new group's top back into view.
+      if (explorer.getBoundingClientRect().top < 0) scrollTo(explorer);
+    };
+    gselOpen.addEventListener("click", () => setMenu(gselMenu.hidden));
+    gselPicks.forEach((b) => b.addEventListener("click", () => goGroup(Number(b.dataset.gselPick))));
+    gsel.querySelectorAll<HTMLButtonElement>("[data-gsel-step]").forEach((b) => b.addEventListener("click", () => goGroup(current + Number(b.dataset.gselStep))));
+    document.addEventListener("click", (e) => { if (!gsel.contains(e.target as Node)) setMenu(false); });
+    // Swipe sideways across a group to move to the next or previous one.
+    let sw: { x: number; y: number } | null = null;
+    panels.forEach((p) => {
+      p.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") sw = { x: e.clientX, y: e.clientY }; });
+      p.addEventListener("pointerup", (e) => {
+        if (!sw) return;
+        const dx = e.clientX - sw.x, dy = e.clientY - sw.y;
+        sw = null;
+        if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.6) goGroup(current + (dx < 0 ? 1 : -1));
+      });
+    });
     tabs.forEach((t, i) => {
       t.addEventListener("click", () => select(i));
       t.addEventListener("keydown", (e) => {
@@ -989,11 +1010,12 @@ const stepCopy = [
       -webkit-mask-image: linear-gradient(#000 calc(var(--pm, 560px) - 190px), transparent var(--pm, 560px));
       mask-image: linear-gradient(#000 calc(var(--pm, 560px) - 190px), transparent var(--pm, 560px));
     }
-    .b-chapters { grid-area: 1 / 1; padding-top: calc(var(--sh, 56svh) + 8px); }
-    .b-ch { padding: 40px var(--gut) 0; min-height: 64svh; }
-    .b-ch--hero { min-height: 0; padding-top: 40px; padding-bottom: 16svh; }
-    .b-ch--letter, .b-ch--letter2 { padding-bottom: 14svh; }
-    .b-ch--step, .b-ch--range-intro { min-height: 50svh; }
+    .b-chapters { grid-area: 1 / 1; padding-top: calc(var(--sh, 56svh) + 8px); padding-bottom: 26svh; }
+    .b-ch { padding: 30px var(--gut); }
+    .b-ch--hero { padding-top: 40px; padding-bottom: 34px; }
+    .b-ch--step .b-ch__panel { border-top: 1px solid var(--hair); padding-top: 22px; }
+    .b-ch--step { padding-top: 6px; padding-bottom: 6px; }
+    .b-ch--range-intro { padding-bottom: 6px; }
     .b-ch__panel { opacity: .3; transition: opacity 500ms var(--ease-out); }
     .b-ch.is-active .b-ch__panel, .b-ch--hero .b-ch__panel { opacity: 1; }
     :global(html.rm) .b-ch .b-ch__panel { opacity: 1; }
@@ -1012,8 +1034,10 @@ const stepCopy = [
     .b-scr--sheet { justify-content: flex-start; padding-top: 70px; }
 
     /* Features: the desktop list, as an accordion */
-    .b-explorer { display: none; }
-    .b-accordion { display: block; margin-top: 40px; border-top: 1px solid var(--hair-bright); interpolate-size: allow-keywords; }
+    .b-explorer { gap: 0; margin-top: 36px; }
+    .b-explorer__list { display: none; }
+    .b-gsel { display: block; }
+    .b-gpanel { padding-top: 18px; touch-action: pan-y; }
     .b-features__head { gap: 14px; }
     .b-count__n { font-size: clamp(6rem, 34vw, 8.5rem); }
     .b-count__t { font-size: clamp(1.9rem, 9vw, 2.6rem); }
@@ -1027,27 +1051,23 @@ const stepCopy = [
     .b-rail__item::before { top: 14px; left: -31px; }
     .b-rail__ver .t-display { font-size: 2.4rem; }
   }
-  @media (min-width: 900px) { .b-accordion { display: none; } }
-  .b-acc { border-bottom: 1px solid var(--hair); }
-  .b-acc__sum {
-    list-style: none; position: relative; cursor: pointer;
-    display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center;
-    min-height: 66px; padding-left: 18px; font: 700 1.2rem/1.2 var(--f-display); color: var(--muted);
-    transition: color 220ms;
-  }
-  .b-acc__sum::-webkit-details-marker { display: none; }
-  .b-acc__sum::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--champ); transform: scale(0); transition: transform 360ms var(--ease-expo); }
-  .b-acc__sum:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 2px; }
-  .b-acc[open] .b-acc__sum { color: var(--ivory); }
-  .b-acc[open] .b-acc__sum::before { transform: scale(1); }
-  .b-acc__n { font-size: 12px; color: var(--subtle); }
-  .b-acc[open] .b-acc__n { color: var(--champ); }
-  .b-acc__ic { color: var(--subtle); transition: transform 360ms var(--ease-expo); }
-  .b-acc[open] .b-acc__ic { transform: rotate(45deg); color: var(--ivory); }
-  .b-acc__body { padding: 4px 0 28px; }
-  .b-acc::details-content { block-size: 0; overflow: hidden; transition: block-size 520ms var(--ease-expo), content-visibility 520ms allow-discrete; }
-  .b-acc[open]::details-content { block-size: auto; }
-  :global(html.rm) .b-acc::details-content { transition: none; }
+  /* Phone feature switcher */
+  @media (min-width: 900px) { .b-gsel { display: none; } }
+  .b-gsel { position: sticky; top: 66px; z-index: 20; margin: 0 calc(-1 * var(--gut)); padding: 10px var(--gut); background: rgba(7, 7, 9, 0.92); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--hair); }
+  .b-gsel__bar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+  .b-gsel__cur { all: unset; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "n chev" "t chev"; align-items: center; column-gap: 10px; row-gap: 3px; min-height: 56px; padding: 8px 14px; border-radius: 16px; border: 1px solid rgba(223, 192, 124, 0.45); background: var(--champ-soft); min-width: 0; }
+  .b-gsel__n { grid-area: n; font-size: 10px; letter-spacing: 1px; color: var(--champ); }
+  .b-gsel__t { grid-area: t; font: 700 1.04rem/1.15 var(--f-display); color: var(--ivory); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .b-gsel__chev { grid-area: chev; color: var(--champ); transition: transform 300ms var(--ease-expo); }
+  .b-gsel__cur[aria-expanded="true"] .b-gsel__chev { transform: rotate(180deg); }
+  .b-gsel__step { all: unset; cursor: pointer; display: grid; place-items: center; width: 46px; height: 56px; border-radius: 16px; border: 1px solid var(--hair-bright); color: var(--ivory); }
+  .b-gsel__step:active { background: var(--raised); }
+  .b-gsel button:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 2px; }
+  .b-gsel__menu { list-style: none; margin: 10px 0 4px; padding: 6px; border-radius: 18px; border: 1px solid var(--hair-bright); background: var(--elevated); box-shadow: 0 24px 50px rgba(0, 0, 0, 0.7); }
+  .b-gsel__menu button { all: unset; box-sizing: border-box; cursor: pointer; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; padding: 0 14px; border-radius: 12px; font: 700 1.05rem/1.2 var(--f-display); color: var(--muted); }
+  .b-gsel__menu button .t-mono { font-size: 11px; color: var(--subtle); }
+  .b-gsel__menu button[aria-current="true"] { color: var(--ivory); background: var(--champ-soft); }
+  .b-gsel__menu button[aria-current="true"] .t-mono { color: var(--champ); }
 
   /* Desktop shipped rail: arrows, drag and wheel */
   @media (min-width: 900px) {

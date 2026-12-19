@@ -19,7 +19,8 @@ The owner's reasons, in their words where possible:
    - The phone is pinned at the top and fades into the dark.
    - The story flows on the bare canvas beneath it, with no cards, and slips under the fade as you read.
    - The phone always shows the screen for the text in view.
-   - Features use the desktop's Playfair group list as an accordion, with no horizontal chip scroller.
+   - Chapters sit close together. They have no fixed heights, so a one-line Economy Range step takes one line, not half a screen.
+   - Features keep the desktop's panels. A sticky switcher shows the current group (for example "02 / 07, The Economy Range engine") with previous and next buttons. Tapping it opens the full list of seven groups, and a sideways swipe also changes group, so a reader can switch from anywhere in a long group. An accordion was tried first; it gave no clear line between the controls and the content.
    - The shipped log runs vertically.
    - The owner froze desktop as "literally perfect". The only later desktop change is the shipped rail: it now scrolls with the mouse wheel, by dragging, and with arrow buttons, and its right edge fades while more releases remain.
 3. **The letter ("what it is and where I'm coming from"), made more premium:**
@@ -41,7 +42,7 @@ The owner's reasons, in their words where possible:
 
   The prototype does the second.
 - **The letter reveal (story 13)** becomes: words light up, the three questions are each tied to an Insights highlight on the phone, and the signature draws. Each pillar also gets its own phone screen: Your data, Live Readout with sources and a Conflict, Log Fill-Up, and licence.
-- **Features (stories 29–30)** become a grouped explorer (an accordion on phones): tabs, each with a rebuilt app vignette and its rows. This replaces one long ledger that prints in like a receipt. The odometer roll moves to the "45" count. Every row still links to its issue.
+- **Features (stories 29–30)** become a grouped explorer (a sticky group switcher on phones): tabs, each with a rebuilt app vignette and its rows. This replaces one long ledger that prints in like a receipt. The odometer roll moves to the "45" count. Every row still links to its issue.
 - **The shipped log (story 45)** is a horizontal rail on desktop (wheel, drag and arrows) and a vertical log on phones.
 - **The try-it demo (stories 18–24)** comes straight after the sequence, as "Your turn at the pump." It has the Live Readout, the Full Fill guess from round or odd amounts, a NeoPOP Seal button, haptics, and a verdict or a Conflict.
 - **"Building now" (story 40)** puts the CSS pump display inside a second phone frame, as the Scan camera view.
