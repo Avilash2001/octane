@@ -25,14 +25,15 @@ export default function BenchmarkSelectorScreen() {
     activeVehicle,
     location,
     localQuotes,
+    rateSheet,
     isRefreshingPrices,
     clearBenchmarkCity,
     setBenchmarkCity,
   } = useOctaneStore();
 
   const cities = React.useMemo(
-    () => buildBenchmarkCityOptions(location.regionLabel),
-    [location.regionLabel]
+    () => buildBenchmarkCityOptions(rateSheet, location.regionLabel),
+    [rateSheet, location.regionLabel]
   );
   const volumeUnit = activeVehicle?.volumeUnit ?? "L";
   const quoteRows = React.useMemo(

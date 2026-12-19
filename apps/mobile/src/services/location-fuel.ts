@@ -1,10 +1,10 @@
 import {
   FUEL_VARIANTS,
-  fetchLocationFuelPrice,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type FuelVariantId,
   type LocalFuelPriceQuote,
+  type RateSheet,
   type VolumeUnit,
   toLiters,
 } from "@octane/core";
@@ -106,65 +106,37 @@ export function computeCommunityAvgPerLiter(
   return totalLiters > 0 ? totalCost / totalLiters : null;
 }
 
-export async function fetchQuotesForAllVariants(params: {
+/**
+ * The Local Benchmark Price of every Fuel Variant at a location. In India the
+ * Rate Sheet prices them all; elsewhere the user's own recent Fill-Ups of a
+ * variant, when there are any, beat the regional baseline.
+ */
+export function quoteAllVariants(params: {
   location: DetectedLocation;
+  rateSheet: RateSheet;
   volumeUnit: VolumeUnit;
   currency: string;
-  selectedVariant: FuelVariantId;
   fillUps: FillUp[];
   volumeUnitResolver: (vehicleId: string) => VolumeUnit;
-}): Promise<Record<FuelVariantId, LocalFuelPriceQuote>> {
-  const {
-    location,
-    volumeUnit,
-    currency,
-    selectedVariant,
-    fillUps,
-    volumeUnitResolver,
-  } = params;
-
-  const selectedCommunity = computeCommunityAvgPerLiter(
-    fillUps,
-    selectedVariant,
-    location.countryCode,
-    volumeUnitResolver
-  );
-
-  const selectedQuote = await fetchLocationFuelPrice({
-    variant: selectedVariant,
-    countryCode: location.countryCode,
-    regionLabel: location.regionLabel,
-    volumeUnit,
-    targetCurrency: currency,
-    communityAveragePerLiter: selectedCommunity,
-  });
-
-  const entries = await Promise.all(
-    FUEL_VARIANTS.map(async (meta) => {
-      if (meta.id === selectedVariant) {
-        return [meta.id, selectedQuote] as const;
-      }
-      const comm = computeCommunityAvgPerLiter(
-        fillUps,
-        meta.id,
-        location.countryCode,
-        volumeUnitResolver
-      );
-      const quote = resolveLocalFuelPriceQuote({
+}): Record<FuelVariantId, LocalFuelPriceQuote> {
+  const { location, rateSheet, volumeUnit, currency, fillUps, volumeUnitResolver } = params;
+  return Object.fromEntries(
+    FUEL_VARIANTS.map((meta) => [
+      meta.id,
+      resolveLocalFuelPriceQuote({
         variant: meta.id,
+        rateSheet,
         countryCode: location.countryCode,
         regionLabel: location.regionLabel,
         volumeUnit,
         targetCurrency: currency,
-        livePricePerLiter: comm,
-        source: comm ? "community-cache" : "regional-index",
-      });
-      return [meta.id, quote] as const;
-    })
-  );
-
-  return Object.fromEntries(entries) as Record<
-    FuelVariantId,
-    LocalFuelPriceQuote
-  >;
+        communityAveragePerLiter: computeCommunityAvgPerLiter(
+          fillUps,
+          meta.id,
+          location.countryCode,
+          volumeUnitResolver
+        ),
+      }),
+    ])
+  ) as Record<FuelVariantId, LocalFuelPriceQuote>;
 }

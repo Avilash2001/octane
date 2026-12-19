@@ -2,12 +2,14 @@ import { router } from "expo-router";
 import { MapPin, UserX } from "lucide-react-native";
 import React from "react";
 import { ScrollView, View } from "react-native";
+import { PricesCheckedLine } from "@/components/insights/insights-sections";
 import { EraseDataRow } from "@/components/settings/erase-data-row";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { canCheckForUpdate, type UpdateStatus } from "@/services/updater-port";
 import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, spacing } from "@/theme";
+import { buildPricesCheckedLine } from "@/view-models/insights-view-model";
 
 /**
  * Settings sheet, opened from the gear in the Garage header: the Benchmark
@@ -15,8 +17,9 @@ import { obsidian, spacing } from "@/theme";
  * and the danger zone.
  */
 export default function SettingsScreen() {
-  const { location, syncState, updates, checkForUpdate } = useOctaneStore();
+  const { location, rateSheet, syncState, updates, checkForUpdate } = useOctaneStore();
   const isSignedIn = Boolean(syncState.userId);
+  const pricesChecked = buildPricesCheckedLine(rateSheet, location.countryCode, new Date());
 
   return (
     <View style={{ flex: 1, backgroundColor: obsidian.canvas }}>
@@ -36,16 +39,21 @@ export default function SettingsScreen() {
           onClose={() => closeSheet("/(tabs)/garage")}
         />
 
-        <SettingsSection title="Benchmark City">
-          <SettingsRow
-            testID="settings-benchmark-city"
-            label={location.regionLabel}
-            detail="Sets your Local Benchmark Price"
-            accessibilityLabel={`Benchmark City: ${location.regionLabel}. Opens the Benchmark Selector`}
-            leading={<MapPin size={16} color={obsidian.emerald} strokeWidth={2.2} />}
-            onPress={() => router.push("/benchmark-selector")}
-          />
-        </SettingsSection>
+        <View>
+          <SettingsSection title="Benchmark City">
+            <SettingsRow
+              testID="settings-benchmark-city"
+              label={location.regionLabel}
+              detail="Sets your Local Benchmark Price"
+              accessibilityLabel={`Benchmark City: ${location.regionLabel}. Opens the Benchmark Selector`}
+              leading={<MapPin size={16} color={obsidian.emerald} strokeWidth={2.2} />}
+              onPress={() => router.push("/benchmark-selector")}
+            />
+          </SettingsSection>
+          {pricesChecked ? (
+            <PricesCheckedLine model={pricesChecked} testID="settings-prices-checked" />
+          ) : null}
+        </View>
 
         <SettingsSection title="Sync Profile">
           <SettingsRow

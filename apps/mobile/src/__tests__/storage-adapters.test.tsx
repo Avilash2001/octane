@@ -206,6 +206,52 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
     });
   });
 
+  describe("upsertVehicleWithFillUps", () => {
+    const EDITED_AT = "2026-05-01T00:00:00.000Z";
+
+    it("saves the edited Vehicle and its converted Fill-Ups together", async () => {
+      await storage.upsertVehicle(vehicle("veh-1", { year: 2021, makeModel: "Hyundai Creta" }));
+
+      await storage.upsertVehicleWithFillUps(
+        vehicle("veh-1", {
+          name: "Weekend Creta",
+          distanceUnit: "mi",
+          volumeUnit: "gal",
+          updatedAt: EDITED_AT,
+          localChangedAt: EDITED_AT,
+        }),
+        [fillUp("fill-1", "veh-1", { odometer: 621, updatedAt: EDITED_AT, localChangedAt: EDITED_AT })]
+      );
+
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(v).toMatchObject({
+        name: "Weekend Creta",
+        distanceUnit: "mi",
+        volumeUnit: "gal",
+        updatedAt: EDITED_AT,
+        localChangedAt: EDITED_AT,
+      });
+      // Cleared fields stay cleared.
+      expect(v?.year ?? null).toBeNull();
+      expect(v?.makeModel ?? null).toBeNull();
+      const fills = await storage.loadAllFillUps();
+      expect(fills.find((f) => f.id === "fill-1")).toMatchObject({
+        odometer: 621,
+        localChangedAt: EDITED_AT,
+      });
+      expect(fills.find((f) => f.id === "fill-deleted")?.odometer).toBe(1000);
+    });
+
+    it("saves a Vehicle edit that touches no Fill-Ups", async () => {
+      await storage.upsertVehicleWithFillUps(
+        vehicle("veh-1", { name: "Renamed", updatedAt: EDITED_AT, localChangedAt: EDITED_AT }),
+        []
+      );
+      const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+      expect(v?.name).toBe("Renamed");
+    });
+  });
+
   describe("eraseRecords", () => {
     it("hard-deletes only the given Vehicles and Fill-Ups", async () => {
       await storage.upsertFillUp(fillUp("fill-2", "veh-archived"));
@@ -235,6 +281,27 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
         "2026-04-01T00:00:00.000Z"
       );
     });
+  });
+});
+
+describe("SQLite Vehicle edits", () => {
+  it("save all or none: a Fill-Up that fails leaves the Vehicle as it was", async () => {
+    const storage = freshModuleAdapter("../services/storage");
+    await storage.upsertVehicle(vehicle("veh-1"));
+    await storage.upsertFillUp(fillUp("fill-1", "veh-1"));
+
+    await expect(
+      storage.upsertVehicleWithFillUps(vehicle("veh-1", { distanceUnit: "mi" }), [
+        fillUp("fill-1", "veh-1", { odometer: 621 }),
+        // fuel_amount is NOT NULL: this row fails after the others were written.
+        fillUp("fill-bad", "veh-1", { fuelAmount: null as unknown as number }),
+      ])
+    ).rejects.toThrow();
+
+    const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
+    expect(v?.distanceUnit).toBe("km");
+    const fills = await storage.loadAllFillUps();
+    expect(fills.map((f) => [f.id, f.odometer])).toEqual([["fill-1", 1000]]);
   });
 });
 

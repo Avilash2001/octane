@@ -57,6 +57,8 @@ export default function GarageScreen() {
 
   const totalFillUps = countFillUps(vehicles, allVehicleAnalytics);
   const openAddVehicle = () => router.push("/add-vehicle");
+  const openEditVehicle = (vehicleId: string) =>
+    router.push({ pathname: "/edit-vehicle", params: { vehicleId } });
   const archiveVehicle = (vehicleId: string) => {
     deleteVehicle(vehicleId).catch((err: unknown) => {
       Alert.alert(
@@ -120,6 +122,7 @@ export default function GarageScreen() {
             <VaultPassList
               passes={passes}
               onSelectVehicle={selectVehicle}
+              onEditVehicle={openEditVehicle}
               onArchiveVehicle={archiveVehicle}
             />
             <View style={{ paddingHorizontal: GUTTER, gap: 12 }}>

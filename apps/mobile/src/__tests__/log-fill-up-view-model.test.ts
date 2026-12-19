@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BUNDLED_RATE_SHEET,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
@@ -47,8 +48,8 @@ function quote(partial: Partial<LocalFuelPriceQuote> = {}): LocalFuelPriceQuote 
     currency: "INR",
     regionLabel: "Bengaluru, IN",
     countryCode: "IN",
-    source: "regional-index",
-    confidence: "estimated",
+    source: "rate-sheet",
+    rateKind: "manual",
     updatedAt: "2026-01-20T00:00:00.000Z",
     ...partial,
   };
@@ -146,6 +147,7 @@ describe("buildLiveReadout", () => {
   it("benchmarks against the Benchmark City's current pump rate", () => {
     const delhiPetrol = resolveLocalFuelPriceQuote({
       variant: "petrol_normal",
+      rateSheet: BUNDLED_RATE_SHEET,
       countryCode: "IN",
       regionLabel: "Delhi, IN",
       volumeUnit: "L",

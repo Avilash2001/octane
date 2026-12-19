@@ -22,7 +22,7 @@ import type { VehiclePassModel } from "@/view-models/overview-view-model";
 export const PASS_HEIGHT = 214;
 export const PASS_RADIUS = radius.xl;
 const PASS_PADDING = 20;
-/** Room kept clear in the header for a 44pt accessory (e.g. Archive). */
+/** Room kept clear in the header for each 44pt accessory control (e.g. Archive). */
 const ACCESSORY_SIZE = 44;
 const INACTIVE_SCALE_DROP = 0.04;
 const INACTIVE_OPACITY_DROP = 0.38;
@@ -43,6 +43,8 @@ export interface VehiclePassProps {
    * screen readers reach it separately. Replaces the elapsed-time pill.
    */
   accessory?: React.ReactNode;
+  /** How many 44pt controls the accessory holds side by side. */
+  accessorySlots?: number;
   testID?: string;
 }
 
@@ -59,6 +61,7 @@ export function VehiclePass({
   recedeWhenInactive = true,
   showActiveBadge = false,
   accessory,
+  accessorySlots = 1,
   testID = `vehicle-pass-${pass.vehicleId}`,
 }: VehiclePassProps) {
   const { finish, isActive, vehicleId } = pass;
@@ -140,7 +143,7 @@ export function VehiclePass({
             alignItems: "flex-start",
             gap: 12,
             // Keep the name clear of the pinned accessory.
-            paddingRight: accessory ? ACCESSORY_SIZE - 8 : 0,
+            paddingRight: accessory ? ACCESSORY_SIZE * accessorySlots - 8 : 0,
           }}
         >
           <View style={{ gap: 3, flex: 1, minWidth: 0 }}>

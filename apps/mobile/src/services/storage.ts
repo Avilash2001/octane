@@ -191,7 +191,10 @@ export async function loadAllVehicles(): Promise<Vehicle[]> {
 }
 
 export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
-  const db = await getDb();
+  await writeVehicle(await getDb(), vehicle);
+}
+
+async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promise<void> {
   await db.runAsync(
     `INSERT INTO vehicles (
       id, name, make_model, year, license_plate, distance_unit, volume_unit,
@@ -241,7 +244,10 @@ export async function loadAllFillUps(): Promise<FillUp[]> {
 }
 
 export async function upsertFillUp(fillUp: FillUp): Promise<void> {
-  const db = await getDb();
+  await writeFillUp(await getDb(), fillUp);
+}
+
+async function writeFillUp(db: SQLite.SQLiteDatabase, fillUp: FillUp): Promise<void> {
   await db.runAsync(
     `INSERT INTO fill_ups (
       id, vehicle_id, fuel_amount, total_cost, odometer, fuel_variant,
@@ -287,6 +293,17 @@ export async function upsertFillUp(fillUp: FillUp): Promise<void> {
       fillUp.localChangedAt ?? null,
     ]
   );
+}
+
+export async function upsertVehicleWithFillUps(
+  vehicle: Vehicle,
+  fillUps: FillUp[]
+): Promise<void> {
+  const db = await getDb();
+  await db.withTransactionAsync(async () => {
+    await writeVehicle(db, vehicle);
+    for (const fillUp of fillUps) await writeFillUp(db, fillUp);
+  });
 }
 
 export async function getMetaValue(key: string): Promise<string | null> {

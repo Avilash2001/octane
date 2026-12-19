@@ -185,6 +185,13 @@ export interface FleetAnalytics {
   insights: InsightCard[];
 }
 
+/**
+ * Where a Local Benchmark Price came from: a Rate Sheet kind (Published,
+ * Derived, Manual) for normal petrol, normal diesel and CNG, or Estimated for
+ * the multiplier grades, the India average and every non-Rate-Sheet price.
+ */
+export type QuoteRateKind = "published" | "derived" | "manual" | "estimated";
+
 export interface LocalFuelPriceQuote {
   variant: FuelVariantId;
   pricePerLiter: number;
@@ -193,7 +200,12 @@ export interface LocalFuelPriceQuote {
   currency: string;
   regionLabel: string;
   countryCode: string;
-  source: "live-api" | "regional-index" | "community-cache";
-  confidence: "high" | "estimated";
+  /**
+   * rate-sheet: the Rate Sheet (India). regional-index: a static country
+   * baseline. community-cache: the user's own recent Fill-Ups (outside India).
+   */
+  source: "rate-sheet" | "regional-index" | "community-cache";
+  rateKind: QuoteRateKind;
+  /** When the rate was last set (midnight UTC of its date for Rate Sheet prices). */
   updatedAt: string;
 }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { FillUp, Vehicle } from "@octane/core";
 import {
   act,
@@ -203,6 +203,70 @@ describe("Settings", () => {
         await renderWithStore(<SettingsScreen />, { signedInAs });
         expect(row("settings-app-version").getByText("Version")).toBeTruthy();
         expect(row("settings-app-version").getByText("0.3.0")).toBeTruthy();
+      });
+    });
+
+    describe("Prices checked line under Benchmark City", () => {
+      /** Fakes only the clock, so the Rate Sheet's age is fixed while timers stay real. */
+      function fakeToday(iso: string) {
+        jest.useFakeTimers({
+          now: new Date(iso),
+          doNotFake: [
+            "hrtime",
+            "nextTick",
+            "performance",
+            "queueMicrotask",
+            "requestAnimationFrame",
+            "cancelAnimationFrame",
+            "requestIdleCallback",
+            "cancelIdleCallback",
+            "setImmediate",
+            "clearImmediate",
+            "setInterval",
+            "clearInterval",
+            "setTimeout",
+            "clearTimeout",
+          ],
+        });
+      }
+
+      afterEach(() => {
+        jest.useRealTimers();
+      });
+
+      // The bundled Rate Sheet was checked on 11 Dec 2026 (00:00 UTC).
+      it("shows the day the prices were checked, credited to PPAC", async () => {
+        fakeToday("2026-12-18T00:00:00.000Z");
+        await renderWithStore(<SettingsScreen />);
+
+        const line = await screen.findByTestId("settings-prices-checked");
+        expect(line).toHaveTextContent("Prices checked 11 Dec · Source: PPAC");
+        expect(line.props.accessibilityRole).toBe("text");
+      });
+
+      it("warns once the prices were checked more than 7 days ago", async () => {
+        fakeToday("2026-12-18T00:00:00.001Z");
+        await renderWithStore(<SettingsScreen />);
+
+        const line = await screen.findByTestId("settings-prices-checked");
+        expect(line).toHaveTextContent("Prices last checked 11 Dec, may be out of date · Source: PPAC");
+        expect(line.props.accessibilityRole).toBe("alert");
+        expect(line.props.accessibilityLabel).toMatch(/^Warning: fuel prices last checked 11 Dec/);
+      });
+
+      it("gives no PPAC credit outside India", async () => {
+        fakeToday("2026-12-13T00:00:00.000Z");
+        await renderWithStore(<SettingsScreen />, {
+          locationPort: createFixedLocationPort({
+            location: { countryCode: "GB", regionLabel: "London, GB" },
+          }),
+        });
+
+        await waitFor(() => {
+          expect(row("settings-benchmark-city").getByText("London, GB")).toBeTruthy();
+        });
+        expect(screen.queryByTestId("settings-prices-checked")).toBeNull();
+        expect(screen.queryByText(/PPAC/)).toBeNull();
       });
     });
 

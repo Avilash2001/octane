@@ -2,7 +2,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  BUNDLED_RATE_SHEET,
   computeVehicleAnalytics,
+  resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
@@ -13,6 +15,7 @@ import {
   buildCadenceSummary,
   buildEconomySeries,
   buildFuelVariantBreakdown,
+  buildPricesCheckedLine,
   buildPumpVsBenchmark,
   buildSpendSeries,
 } from "../view-models/insights-view-model.ts";
@@ -67,8 +70,8 @@ function quote(partial: Partial<LocalFuelPriceQuote> = {}): LocalFuelPriceQuote 
     currency: "INR",
     regionLabel: "Bengaluru, IN",
     countryCode: "IN",
-    source: "regional-index",
-    confidence: "estimated",
+    source: "rate-sheet",
+    rateKind: "manual",
     updatedAt: "2026-02-08T10:00:00.000Z",
     ...partial,
   };
@@ -184,36 +187,119 @@ describe("buildPumpVsBenchmark", () => {
 
 describe("buildBenchmarkQuoteRows", () => {
   it("prices every quoted Fuel Variant in the requested volume unit", () => {
-    const quotes = { petrol_normal: quote(), diesel_normal: quote({ variant: "diesel_normal", pricePerLiter: 89.02, pricePerGallon: 336.98, source: "community-cache" }) };
+    const quotes = { petrol_normal: quote(), diesel_normal: quote({ variant: "diesel_normal", pricePerLiter: 89.02, pricePerGallon: 336.98 }) };
     const litres = buildBenchmarkQuoteRows("L", quotes);
     assert.deepEqual(
-      litres.map((r) => [r.label, r.priceLabel, r.sourceLabel]),
+      litres.map((r) => [r.label, r.priceLabel]),
       [
-        ["Petrol", "₹102.92/L", "Regional estimate"],
-        ["Diesel", "₹89.02/L", "Local Fill-Ups"],
+        ["Petrol", "₹102.92/L"],
+        ["Diesel", "₹89.02/L"],
       ]
     );
     assert.equal(buildBenchmarkQuoteRows("gal", quotes)[0]!.priceLabel, "₹389.59/gal");
+  });
+
+  it("labels Rate Sheet rows by their rate kind", () => {
+    const quotes = {
+      petrol_normal: quote({ rateKind: "published" }),
+      petrol_xp95: quote({ variant: "petrol_xp95", rateKind: "estimated" }),
+      diesel_normal: quote({ variant: "diesel_normal", rateKind: "derived" }),
+      cng: quote({ variant: "cng", rateKind: "manual" }),
+    };
+    assert.deepEqual(
+      buildBenchmarkQuoteRows("L", quotes).map((r) => [r.variant, r.sourceLabel, r.sourceAccessibilityLabel]),
+      [
+        ["petrol_normal", "PPAC", "published by PPAC"],
+        ["petrol_xp95", "Estimated", "estimated"],
+        ["diesel_normal", "Estimated", "estimated"],
+        ["cng", "Checked by hand", "checked by hand"],
+      ]
+    );
+  });
+
+  it("labels every Benchmark City's CNG row Checked by hand", () => {
+    for (const { city } of BUNDLED_RATE_SHEET.cities) {
+      const cng = resolveLocalFuelPriceQuote({
+        variant: "cng",
+        rateSheet: BUNDLED_RATE_SHEET,
+        countryCode: "IN",
+        regionLabel: `${city}, IN`,
+        volumeUnit: "L",
+      });
+      assert.equal(buildBenchmarkQuoteRows("L", { cng })[0]!.sourceLabel, "Checked by hand", city);
+    }
+  });
+
+  it("keeps the baseline and own-Fill-Up labels outside India", () => {
+    const quotes = {
+      petrol_normal: quote({ source: "regional-index", rateKind: "estimated", countryCode: "US" }),
+      diesel_normal: quote({ variant: "diesel_normal", source: "community-cache", rateKind: "estimated", countryCode: "US" }),
+    };
+    assert.deepEqual(
+      buildBenchmarkQuoteRows("L", quotes).map((r) => r.sourceLabel),
+      ["Regional estimate", "Local Fill-Ups"]
+    );
+  });
+});
+
+describe("buildPricesCheckedLine", () => {
+  // The bundled sheet was checked at 2026-12-11T00:00Z, 05:30 on 11 Dec in India.
+  const CHECKED = Date.parse(BUNDLED_RATE_SHEET.checkedAt);
+  const DAY = 86_400_000;
+
+  it("credits the source with the day the sheet was checked", () => {
+    const line = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 2 * DAY))!;
+    assert.equal(line.tone, "fresh");
+    assert.equal(line.text, "Prices checked 11 Dec · Source: PPAC");
+    assert.match(line.accessibilityLabel, /^Fuel prices checked 11 Dec\. Source: PPAC \(Petroleum/);
+  });
+
+  it("dates the check as the day falls in India", () => {
+    const sheet = { ...BUNDLED_RATE_SHEET, checkedAt: "2026-12-14T20:00:00.000Z" };
+    assert.equal(
+      buildPricesCheckedLine(sheet, "IN", new Date("2026-12-15T06:00:00.000Z"))!.text,
+      "Prices checked 15 Dec · Source: PPAC"
+    );
+  });
+
+  it("warns exactly when the sheet was checked more than 7 days ago", () => {
+    const atSevenDays = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 7 * DAY))!;
+    assert.equal(atSevenDays.tone, "fresh");
+    const justOver = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 7 * DAY + 1))!;
+    assert.equal(justOver.tone, "stale");
+    assert.equal(justOver.text, "Prices last checked 11 Dec, may be out of date · Source: PPAC");
+    assert.match(justOver.accessibilityLabel, /^Warning: fuel prices last checked 11 Dec, may be out of date\./);
+  });
+
+  it("adds the year when the check was in an earlier year", () => {
+    const line = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date("2027-01-20T00:00:00.000Z"))!;
+    assert.equal(line.text, "Prices last checked 11 Dec 2026, may be out of date · Source: PPAC");
+  });
+
+  it("gives no PPAC credit where benchmarks come from a static baseline", () => {
+    for (const code of ["US", "AE", "SG", "GB"]) {
+      assert.equal(buildPricesCheckedLine(BUNDLED_RATE_SHEET, code, new Date(CHECKED)), null, code);
+    }
   });
 });
 
 describe("buildBenchmarkCityOptions", () => {
   it("marks the city named by the region label", () => {
-    const active = buildBenchmarkCityOptions("Pune, IN").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Pune, IN").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Pune"]);
   });
 
   it("marks the state's benchmark city when only the state matches", () => {
-    const active = buildBenchmarkCityOptions("Nagpur, Maharashtra").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Nagpur, Maharashtra").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Mumbai"]);
   });
 
   it("marks nothing outside the Indian city list", () => {
-    assert.deepEqual(buildBenchmarkCityOptions("Singapore").filter((c) => c.isActive), []);
+    assert.deepEqual(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Singapore").filter((c) => c.isActive), []);
   });
 
   it("understands legacy city names", () => {
-    assert.ok(buildBenchmarkCityOptions("Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
-    assert.ok(buildBenchmarkCityOptions("Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
   });
 });

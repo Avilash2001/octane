@@ -33,11 +33,16 @@ export async function loadAllVehicles(): Promise<Vehicle[]> {
   return readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
 }
 
+/** Puts the record in place of the stored one with its id, or adds it. */
+function upsertInto<T extends Vehicle | FillUp>(items: T[], record: T): void {
+  const idx = items.findIndex((x) => x.id === record.id);
+  if (idx >= 0) items[idx] = keepLocalChangeMarker(record, items[idx]);
+  else items.push(record);
+}
+
 export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
   const items = readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
-  const idx = items.findIndex((x) => x.id === vehicle.id);
-  if (idx >= 0) items[idx] = keepLocalChangeMarker(vehicle, items[idx]);
-  else items.push(vehicle);
+  upsertInto(items, vehicle);
   writeWebJson(WEB_VEHICLES_KEY, items);
 }
 
@@ -47,10 +52,21 @@ export async function loadAllFillUps(): Promise<FillUp[]> {
 
 export async function upsertFillUp(fillUp: FillUp): Promise<void> {
   const items = readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
-  const idx = items.findIndex((x) => x.id === fillUp.id);
-  if (idx >= 0) items[idx] = keepLocalChangeMarker(fillUp, items[idx]);
-  else items.push(fillUp);
+  upsertInto(items, fillUp);
   writeWebJson(WEB_FILLUPS_KEY, items);
+}
+
+// Each key is written whole; web has no transaction across the two.
+export async function upsertVehicleWithFillUps(
+  vehicle: Vehicle,
+  fillUps: FillUp[]
+): Promise<void> {
+  const vehicles = readWebJson<Vehicle[]>(WEB_VEHICLES_KEY, []);
+  upsertInto(vehicles, vehicle);
+  const storedFillUps = readWebJson<FillUp[]>(WEB_FILLUPS_KEY, []);
+  for (const fillUp of fillUps) upsertInto(storedFillUps, fillUp);
+  if (fillUps.length > 0) writeWebJson(WEB_FILLUPS_KEY, storedFillUps);
+  writeWebJson(WEB_VEHICLES_KEY, vehicles);
 }
 
 export async function getMetaValue(key: string): Promise<string | null> {

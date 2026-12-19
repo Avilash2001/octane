@@ -17,6 +17,12 @@ export interface OctaneStorageAdapter {
   loadAllFillUps: () => Promise<FillUp[]>;
   /** Saves the Fill-Up whole, keeping the stored marker like `upsertVehicle`. */
   upsertFillUp: (fillUp: FillUp) => Promise<void>;
+  /**
+   * Saves an edited Vehicle and these of its Fill-Ups, all or none where the
+   * platform allows (SQLite): a unit change converts the Fill-Ups with it.
+   * Markers are kept like `upsertVehicle`.
+   */
+  upsertVehicleWithFillUps: (vehicle: Vehicle, fillUps: FillUp[]) => Promise<void>;
   getMetaValue: (key: string) => Promise<string | null>;
   setMetaValue: (key: string, value: string) => Promise<void>;
   /**
@@ -83,6 +89,18 @@ export function createMemoryStorageAdapter(seed?: {
         fillUp.id,
         keepLocalChangeMarker(fillUp, fillUpsMap.get(fillUp.id))
       );
+    },
+    async upsertVehicleWithFillUps(vehicle, fillUps) {
+      vehiclesMap.set(
+        vehicle.id,
+        keepLocalChangeMarker(vehicle, vehiclesMap.get(vehicle.id))
+      );
+      for (const fillUp of fillUps) {
+        fillUpsMap.set(
+          fillUp.id,
+          keepLocalChangeMarker(fillUp, fillUpsMap.get(fillUp.id))
+        );
+      }
     },
     async getMetaValue(key) {
       return metaMap.get(key) ?? null;

@@ -144,8 +144,8 @@ describe("buildTelemetryStrip", () => {
     currency: "INR",
     regionLabel: "Bengaluru, IN",
     countryCode: "IN",
-    source: "regional-index",
-    confidence: "estimated",
+    source: "rate-sheet",
+    rateKind: "manual",
     updatedAt: "2026-01-23T00:00:00.000Z",
   };
 

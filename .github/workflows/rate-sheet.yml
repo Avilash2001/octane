@@ -1,0 +1,146 @@
+# Keeps the Rate Sheet (docs/rate-sheet-v1.json on GitHub Pages, and the bundled
+# copy in packages/core) current from PPAC's daily metro price PDF. ADR 0003.
+# Handoff notes: docs/RELEASE_HANDOFF.md, "Daily Rate Sheet workflow".
+name: Rate Sheet
+
+on:
+  schedule:
+    - cron: "30 7 * * *" # 07:30 UTC = 13:00 IST, after PPAC's late-morning posting
+  workflow_dispatch:
+    inputs:
+      listing_url:
+        description: "PPAC listing page to find the metro PDF on. Leave blank for the real one; a bad URL tests the price-feed-broken path."
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: rate-sheet-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PRICES_MOVED_TITLE: "Prices moved: check derived cities and CNG"
+      PRICE_FEED_BROKEN_TITLE: "Price feed broken: the daily Rate Sheet update failed"
+    steps:
+      - uses: actions/checkout@v5
+
+      # Core has no runtime dependencies, and Node 24 runs its TypeScript directly.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          # v5 caches the package.json packageManager (pnpm) by default; the
+          # runner has no pnpm and the job installs nothing, so skip it.
+          package-manager-cache: false
+
+      - name: Install poppler-utils
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends poppler-utils
+          pdftotext -v
+
+      - name: Update the Rate Sheet from PPAC
+        id: update
+        env:
+          LISTING_URL: ${{ inputs.listing_url }}
+          REPORT_DIR: ${{ runner.temp }}/rate-sheet
+        run: node packages/core/scripts/update-rate-sheet.ts --listing-url "$LISTING_URL" --report-dir "$REPORT_DIR"
+
+      - name: Keep the run's PPAC text
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: rate-sheet-run
+          path: |
+            ${{ runner.temp }}/rate-sheet/*.txt
+            ${{ runner.temp }}/rate-sheet/*.md
+            ${{ runner.temp }}/rate-sheet/*.html
+          if-no-files-found: ignore
+          retention-days: 14
+
+      # Commits every successful run, even when only checkedAt moved: it shows
+      # the job is alive and stops GitHub disabling the schedule for inactivity.
+      - name: Commit both copies
+        env:
+          COMMIT_MESSAGE: ${{ steps.update.outputs.commit_message }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add packages/core/src/rate-sheet-v1.json docs/rate-sheet-v1.json
+          if git diff --cached --quiet; then
+            echo "::error::the update succeeded but changed nothing; checkedAt should always move"
+            exit 1
+          fi
+          git commit -q -m "$COMMIT_MESSAGE"
+          git push -q origin "HEAD:${GITHUB_REF}" || {
+            git pull -q --rebase origin "${GITHUB_REF}"
+            git push -q origin "HEAD:${GITHUB_REF}"
+          }
+          git log -1 --format='Committed %h: %s'
+
+      # Pushes made with the workflow token start the branch-based Pages build.
+      # If this ever warns, see "Pages build" in docs/RELEASE_HANDOFF.md.
+      - name: Check Pages serves the new sheet
+        if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        env:
+          CHECKED_AT: ${{ steps.update.outputs.checked_at }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          url="https://${OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/rate-sheet-v1.json"
+          for attempt in $(seq 1 30); do
+            served=$(curl -fsS "${url}?run=${GITHUB_RUN_ID}-${attempt}" | jq -r .checkedAt || true)
+            if [ "$served" = "$CHECKED_AT" ]; then
+              echo "Pages serves checkedAt ${served} at ${url}"
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::warning title=Pages not updated::${url} still serves checkedAt '${served}' 10 minutes after the push, not ${CHECKED_AT}. See 'Pages build' in docs/RELEASE_HANDOFF.md."
+
+      # On a revision, or a Manual Rate set more than 60 days ago (checked on
+      # failed runs too), opens one issue for the owner unless one is open.
+      - name: Open the Prices moved issue
+        if: always() && steps.update.outputs.prices_moved == 'true'
+        env:
+          BODY_FILE: ${{ runner.temp }}/rate-sheet/prices-moved.md
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          gh label create prices-moved --color FBCA04 --force \
+            --description "PPAC revised prices or a Manual Rate is old: check derived cities and CNG"
+          open=$(gh issue list --label prices-moved --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            echo "\"${PRICES_MOVED_TITLE}\" is already open as #${open}; not opening another."
+          else
+            gh issue create --title "$PRICES_MOVED_TITLE" --body-file "$BODY_FILE" \
+              --label prices-moved --assignee "$OWNER"
+          fi
+
+      # Any failure above (a fail-closed result, a network error, a failed push)
+      # lands here. The job still fails, so GitHub emails the owner too.
+      - name: Open or update the price-feed-broken issue
+        if: failure()
+        env:
+          BODY_FILE: ${{ runner.temp }}/rate-sheet/broken.md
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ ! -s "$BODY_FILE" ]; then
+            mkdir -p "$(dirname "$BODY_FILE")"
+            printf '%s\n\n- **Run:** %s\n' \
+              "**A step of the daily Rate Sheet workflow failed on $(date -u '+%Y-%m-%d %H:%M') UTC, outside the PPAC update itself.** The run's log says which step, and whether the Rate Sheet was committed before it." \
+              "$RUN_URL" > "$BODY_FILE"
+          fi
+          gh label create price-feed-broken --color B60205 --force \
+            --description "The daily Rate Sheet update failed; nothing was published"
+          open=$(gh issue list --label price-feed-broken --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue comment "$open" --body-file "$BODY_FILE"
+          else
+            gh issue create --title "$PRICE_FEED_BROKEN_TITLE" --body-file "$BODY_FILE" --label price-feed-broken
+          fi
