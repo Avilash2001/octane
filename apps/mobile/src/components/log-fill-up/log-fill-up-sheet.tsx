@@ -4,14 +4,11 @@ import {
   getFuelVariantMeta,
   type FillUp,
   type FuelEstimate,
-  type FuelVariantId,
-  type FullFill,
-  type GaugeReading,
 } from "@octane/core";
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import React, { useMemo, useRef, useState } from "react";
+import React, { useMemo, useReducer, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -37,8 +34,10 @@ import {
   buildLiveReadout,
   buildPeakEndVerdict,
   fillUpBefore,
+  fillUpFormOf,
+  fillUpFormReducer,
   gaugeRowMarks,
-  inputsOfFillUp,
+  newFillUpForm,
   prefillFullFill,
   validateFillUpInputs,
   type FillUpInputs,
@@ -49,8 +48,6 @@ const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
   label: meta.shortLabel,
   dotColor: fuelVariantTone(meta.id),
 }));
-
-const EMPTY_INPUTS: FillUpInputs = { fuel: "", cost: "", odometer: "" };
 
 const closeFillUpSheet = () => closeSheet("/(tabs)");
 
@@ -152,38 +149,22 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     updateFillUp,
   } = useOctaneStore();
 
-  const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(
-    editing?.vehicleId ?? null
+  const [form, dispatch] = useReducer(fillUpFormReducer, editing, (fillUp) =>
+    fillUp ? fillUpFormOf(fillUp) : newFillUpForm()
   );
+  const { inputs, fullFillAnswer, gaugeReading, daysAgo, stationName, notes } = form;
   const vehicle =
-    vehicles.find((v) => v.id === selectedVehicleId) ??
+    vehicles.find((v) => v.id === form.vehicleId) ??
     activeVehicle ??
     vehicles[0] ??
     null;
+  const fuelVariant =
+    form.fuelVariantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
 
-  // Null follows the Vehicle's preferred grade; a pill tap overrides it.
-  const [variantOverride, setVariantOverride] = useState<FuelVariantId | null>(
-    editing?.fuelVariant ?? null
-  );
-  const fuelVariant = variantOverride ?? vehicle?.defaultFuelVariant ?? "petrol_normal";
-
-  const [inputs, setInputs] = useState<FillUpInputs>(() =>
-    editing ? inputsOfFillUp(editing) : EMPTY_INPUTS
-  );
-  // The rider's own Tank full answer; null shows (and when logging, saves) the guess.
-  const [fullFillAnswer, setFullFillAnswer] = useState<FullFill | null>(
-    editing?.fullFill ?? null
-  );
-  const [gaugeReading, setGaugeReading] = useState<GaugeReading | null>(
-    editing?.gaugeReading ?? null
-  );
   const [submitted, setSubmitted] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [daysAgo, setDaysAgo] = useState(0);
   // Anchors backfill day labels (stable across re-renders).
   const [openedAtMs] = useState(() => Date.now());
-  const [stationName, setStationName] = useState(editing?.stationName ?? "");
-  const [notes, setNotes] = useState(editing?.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [sealed, setSealed] = useState<SealedFillUp | null>(null);
@@ -224,14 +205,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const validation = validateFillUpInputs(inputs, { submitted, ...validationOptions });
 
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
-    setInputs((prev) => ({ ...prev, [field]: text }));
-
-  const handleSelectVehicle = (vehicleId: string) => {
-    setSelectedVehicleId(vehicleId);
-    setVariantOverride(null);
-    // Marks belong to the last Vehicle's gauge.
-    setGaugeReading(null);
-  };
+    dispatch({ type: "inputTyped", field, text });
 
   const handleSave = async () => {
     setSubmitted(true);
@@ -372,7 +346,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             testIDPrefix="fill-up-vehicle"
             options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
             selectedId={vehicle.id}
-            onSelect={handleSelectVehicle}
+            onSelect={(vehicleId) => dispatch({ type: "vehicleSelected", vehicleId })}
           />
         ) : null}
 
@@ -381,7 +355,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           testIDPrefix="fuel-variant-pill"
           options={FUEL_VARIANT_OPTIONS}
           selectedId={fuelVariant}
-          onSelect={setVariantOverride}
+          onSelect={(fuelVariant) => dispatch({ type: "fuelVariantSelected", fuelVariant })}
         />
 
         <View style={{ paddingHorizontal: 20, gap: 12 }}>
@@ -428,10 +402,14 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           <TankFullToggle
             value={fullFillShown}
             guessed={fullFillGuessed}
-            onChange={setFullFillAnswer}
+            onChange={(fullFill) => dispatch({ type: "fullFillAnswered", fullFill })}
           />
           {gaugeMarks ? (
-            <GaugeRow marks={gaugeMarks} value={gaugeReading} onChange={setGaugeReading} />
+            <GaugeRow
+              marks={gaugeMarks}
+              value={gaugeReading}
+              onChange={(reading) => dispatch({ type: "gaugeReadingSet", gaugeReading: reading })}
+            />
           ) : null}
         </View>
 
@@ -444,14 +422,14 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               : {
                   kind: "backfill",
                   daysAgo,
-                  onDaysAgoChange: setDaysAgo,
+                  onDaysAgoChange: (days) => dispatch({ type: "daysAgoSet", daysAgo: days }),
                   referenceMs: openedAtMs,
                 }
           }
           stationName={stationName}
-          onStationNameChange={setStationName}
+          onStationNameChange={(text) => dispatch({ type: "stationNameTyped", text })}
           notes={notes}
-          onNotesChange={setNotes}
+          onNotesChange={(text) => dispatch({ type: "notesTyped", text })}
         />
       </ScrollView>
 
