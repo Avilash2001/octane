@@ -4,12 +4,12 @@
  * it runs directly under `node --test`.
  */
 import {
+  economyShiftLabel,
   FUEL_VARIANTS,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
-  economyShiftLabel,
   matchBenchmarkCity,
   NO_ECONOMY_LABEL,
   pricesFromRateSheet,
@@ -85,7 +85,7 @@ export interface EconomyRangeReadoutModel {
  */
 export interface DriftNoteModel {
   tone: "warning" | "positive";
-  /** "Drift" or "Economy up". */
+  /** "Drift" or "Economy Up". */
   title: string;
   /** "Down ~12%" or "Up ~8%". */
   headline: string;
@@ -202,9 +202,7 @@ export function buildEconomyRangeReadout(
 export function buildDriftNote(analytics: VehicleAnalytics): DriftNoteModel | null {
   const label = economyShiftLabel(analytics.fuelEstimate);
   if (!label) return null;
-  return label.kind === "drift"
-    ? { tone: "warning", title: "Drift", headline: label.headline, text: label.sentence }
-    : { tone: "positive", title: "Economy up", headline: label.headline, text: label.sentence };
+  return { tone: label.tone, title: label.title, headline: label.headline, text: label.sentence };
 }
 
 /**

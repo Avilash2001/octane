@@ -387,7 +387,7 @@ describe("buildDriftNote", () => {
   it("a rise is only a quiet positive note", () => {
     assert.deepEqual(noteFor(weekly((w) => (w < 16 ? 396 : 450))), {
       tone: "positive",
-      title: "Economy up",
+      title: "Economy Up",
       headline: "Up ~14%",
       text: "Economy up ~14% since April",
     });

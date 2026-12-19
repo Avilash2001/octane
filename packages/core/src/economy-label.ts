@@ -85,6 +85,10 @@ export function economyRangeLabel(
  */
 export interface EconomyShiftLabel {
   kind: "drift" | "rise";
+  /** "Drift", or "Economy Up" for a rise. */
+  title: string;
+  /** Drift warns; a rise is a quiet positive note. */
+  tone: "warning" | "positive";
   /** "Down ~12%" or "Up ~8%". */
   headline: string;
   /** The whole sentence, naming the month the current window began. */
@@ -96,14 +100,16 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** The month the current window began (UTC, as Monthly Spend groups months). */
-const sinceMonth = (shift: EconomyShift) => MONTHS[new Date(shift.since).getUTCMonth()]!;
+/** The month the current window began, on the rider's own clock. */
+const sinceMonth = (shift: EconomyShift) => MONTHS[new Date(shift.since).getMonth()]!;
 
 export function economyShiftLabel(estimate: FuelEstimate | undefined): EconomyShiftLabel | null {
   if (estimate?.drift) {
     const percent = Math.round(-estimate.drift.change * 100);
     return {
       kind: "drift",
+      title: "Drift",
+      tone: "warning",
       headline: `Down ~${percent}%`,
       sentence: `Economy down ~${percent}% since ${sinceMonth(estimate.drift)}: tyre pressure, chain or air filter worth a look`,
     };
@@ -112,6 +118,8 @@ export function economyShiftLabel(estimate: FuelEstimate | undefined): EconomySh
     const percent = Math.round(estimate.rise.change * 100);
     return {
       kind: "rise",
+      title: "Economy Up",
+      tone: "positive",
       headline: `Up ~${percent}%`,
       sentence: `Economy up ~${percent}% since ${sinceMonth(estimate.rise)}`,
     };

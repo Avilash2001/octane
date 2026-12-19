@@ -242,8 +242,8 @@ function smallestFitting(floor: number, cap: number, fits: (v: number) => boolea
 export function computeFuelEstimate(
   vehicle: Vehicle,
   fillUps: readonly FillUp[],
-  /** Set false to skip Drift, which re-solves the previous window. */
-  compareWithPreviousWindow = true
+  /** withDrift: false skips Drift and the rise, which re-solve the previous window. */
+  { withDrift = true }: { withDrift?: boolean } = {}
 ): FuelEstimate {
   const ordered = tankOrder(vehicle, fillUps);
   const largestFill = ordered.reduce((max, f) => Math.max(max, f.fuelAmount), 0);
@@ -370,7 +370,7 @@ export function computeFuelEstimate(
   const gaugeCurve = tank.gauge
     ? learnedGaugeCurve(tank, fullFillTolerance, burn, volumeScale)
     : null;
-  const shifts = compareWithPreviousWindow
+  const shifts = withDrift
     ? economyShifts(vehicle, ordered, start, economyRange)
     : null;
   return { ...noRange(ridingVariation), economyRange, stage, gaugeCurve, ...shifts };
@@ -392,7 +392,9 @@ function economyShifts(
   // The previous window must be a whole one: a few fills' worth of riding
   // differs from the next by chance alone.
   if (start + 1 < ECONOMY_WINDOW_MIN_FILLS) return null;
-  const previous = computeFuelEstimate(vehicle, ordered.slice(0, start + 1), false).economyRange;
+  const previous = computeFuelEstimate(vehicle, ordered.slice(0, start + 1), {
+    withDrift: false,
+  }).economyRange;
   if (!previous) return null;
   const shift: EconomyShift = {
     change: current.middle / previous.middle - 1,

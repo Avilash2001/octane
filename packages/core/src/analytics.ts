@@ -52,7 +52,7 @@ function keptFullFillIds(estimate: FuelEstimate): ReadonlySet<string> {
 export function computeIntervals(
   vehicle: Vehicle,
   fillUps: FillUp[],
-  fullFillIds: ReadonlySet<string> = keptFullFillIds(computeFuelEstimate(vehicle, fillUps, false))
+  fullFillIds: ReadonlySet<string> = keptFullFillIds(computeFuelEstimate(vehicle, fillUps, { withDrift: false }))
 ): IntervalMetric[] {
   const ordered = sortFillUpsAsc(
     fillUps.filter((f) => f.vehicleId === vehicle.id)
@@ -368,13 +368,12 @@ function economyRangeCard(vehicle: Vehicle, estimate: FuelEstimate): InsightCard
 function economyShiftCard(estimate: FuelEstimate): InsightCard | null {
   const label = economyShiftLabel(estimate);
   if (!label) return null;
-  const drift = label.kind === "drift";
   return {
-    id: drift ? "drift" : "economy-rise",
-    title: drift ? "Drift" : "Economy Up",
+    id: label.kind === "drift" ? "drift" : "economy-rise",
+    title: label.title,
     metric: label.headline,
     detail: label.sentence,
-    tone: drift ? "warning" : "positive",
+    tone: label.tone,
     category: "efficiency",
   };
 }
