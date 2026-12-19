@@ -16,6 +16,7 @@ import {
   buildFillUpLedger,
   buildTelemetryStrip,
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
 } from "@/view-models/overview-view-model";
 
 /** Overview — Vault Deck (spec #1, Variant A). */
@@ -39,7 +40,12 @@ export default function OverviewScreen() {
   } = useOctaneStore();
 
   const passes = React.useMemo(
-    () => buildVehiclePasses(vehicles, allVehicleAnalytics, activeVehicle?.id ?? null),
+    () => buildVehiclePasses(
+        vehicles,
+        allVehicleAnalytics,
+        activeVehicle?.id ?? null,
+        claimedEconomyFromModelProfile
+      ),
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
 

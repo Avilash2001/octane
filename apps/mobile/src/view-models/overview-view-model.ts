@@ -4,9 +4,12 @@
  * No React Native imports, so it runs directly under `node --test`.
  */
 import {
+  findModelProfile,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
+  fromKilometers,
+  fromLiters,
   getFuelVariantMeta,
   type FillUp,
   type FuelEstimate,
@@ -106,6 +109,19 @@ function formatEconomyFigure(value: number, wholeFrom = 10): string {
 
 /** A Vehicle's Model Profile claimed Fuel Economy, in its economy unit, if any. */
 export type ClaimedEconomyLookup = (vehicle: Vehicle) => number | null;
+
+/**
+ * The claimed Fuel Economy of the Vehicle's Model Profile (stored in km/L),
+ * re-expressed in the Vehicle's own distance-per-volume unit; null without one.
+ */
+export const claimedEconomyFromModelProfile: ClaimedEconomyLookup = (vehicle) => {
+  const profile = findModelProfile(vehicle.makeModel);
+  if (!profile) return null;
+  return (
+    fromKilometers(profile.claimedEconomyKmPerLitre, vehicle.distanceUnit) /
+    fromLiters(1, vehicle.volumeUnit)
+  );
+};
 
 type EconomyHeadline = Pick<
   VehiclePassModel,

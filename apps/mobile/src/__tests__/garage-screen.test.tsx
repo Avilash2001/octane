@@ -110,8 +110,8 @@ async function renderGarage(
   return storage;
 }
 
-async function renderPopulated() {
-  const storage = await renderGarage({ vehicles: VEHICLES, fillUps: FILL_UPS });
+async function renderPopulated(vehicles: Vehicle[] = VEHICLES) {
+  const storage = await renderGarage({ vehicles, fillUps: FILL_UPS });
   await waitFor(() => {
     expect(screen.getByTestId("vehicle-pass-veh-1")).toBeTruthy();
   });
@@ -319,8 +319,11 @@ describe("Garage — Tank Capacity nudge", () => {
     return within(screen.getByTestId("capacity-nudge"));
   }
 
+  /** Every Vehicle as saved before Octane asked for a Tank Capacity. */
+  const UNCAPPED = VEHICLES.map(({ tankCapacity: _capacity, ...v }) => v);
+
   it("asks a Vehicle saved before Octane asked for its capacity and gauge", async () => {
-    await renderPopulated();
+    await renderPopulated(UNCAPPED);
     expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId("capacity-nudge-add"));
@@ -331,7 +334,7 @@ describe("Garage — Tank Capacity nudge", () => {
   });
 
   it("never returns for a Vehicle once dismissed", async () => {
-    const storage = await renderPopulated();
+    const storage = await renderPopulated(UNCAPPED);
     await fireEvent.press(screen.getByTestId("capacity-nudge-dismiss"));
     // The next Vehicle without a capacity gets its own one-time nudge.
     expect(nudge().getByText(/Himalayan 450/)).toBeTruthy();

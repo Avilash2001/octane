@@ -13,6 +13,7 @@ import {
   buildFillUpLedger,
   buildTelemetryStrip,
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
   resolvePassIndex,
 } from "../view-models/overview-view-model.ts";
 
@@ -380,5 +381,32 @@ describe("resolvePassIndex", () => {
   it("returns -1 for an empty garage or invalid interval", () => {
     assert.equal(resolvePassIndex(0, 432, 0), -1);
     assert.equal(resolvePassIndex(100, 0, 2), -1);
+  });
+});
+
+describe("claimedEconomyFromModelProfile", () => {
+  const jupiter: Vehicle = { ...CRETA, makeModel: "TVS Jupiter 125" };
+
+  it("gives the Model Profile's claimed economy in km/L for a km/L Vehicle", () => {
+    assert.equal(claimedEconomyFromModelProfile(jupiter), 50);
+  });
+
+  it("converts the claimed economy to MPG for a miles-and-gallons Vehicle", () => {
+    const mpg = claimedEconomyFromModelProfile({
+      ...jupiter,
+      distanceUnit: "mi",
+      volumeUnit: "gal",
+    });
+    assert.ok(mpg !== null && Math.abs(mpg - 117.6) < 0.1, `got ${mpg}`);
+  });
+
+  it("is null for a make and model with no Model Profile", () => {
+    assert.equal(claimedEconomyFromModelProfile(CRETA), null);
+    assert.equal(claimedEconomyFromModelProfile({ ...CRETA, makeModel: undefined }), null);
+  });
+
+  it("feeds the none-stage headline of a Vehicle Pass", () => {
+    const [pass] = buildVehiclePasses([jupiter], {}, null, claimedEconomyFromModelProfile);
+    assert.equal(pass?.economyNote, "claimed for this model");
   });
 });

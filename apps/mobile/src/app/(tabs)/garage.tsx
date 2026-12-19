@@ -13,6 +13,7 @@ import { useOctaneStore } from "@/state/octane-store";
 import { obsidian, typography } from "@/theme";
 import {
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
   countFillUps,
   pluralize,
 } from "@/view-models/overview-view-model";
@@ -54,7 +55,12 @@ export default function GarageScreen() {
   } = useOctaneStore();
 
   const passes = React.useMemo(
-    () => buildVehiclePasses(vehicles, allVehicleAnalytics, activeVehicle?.id ?? null),
+    () => buildVehiclePasses(
+        vehicles,
+        allVehicleAnalytics,
+        activeVehicle?.id ?? null,
+        claimedEconomyFromModelProfile
+      ),
     [vehicles, allVehicleAnalytics, activeVehicle]
   );
 
