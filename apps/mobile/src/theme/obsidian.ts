@@ -25,6 +25,9 @@ export const obsidian = {
   emeraldSoft: "rgba(52, 211, 153, 0.12)",
   crimson: "#F87171",
   crimsonSoft: "rgba(248, 113, 113, 0.12)",
+  /** A value to check: warmer than champagne, short of an error's crimson. */
+  amber: "#F5A524",
+  amberSoft: "rgba(245, 165, 36, 0.12)",
   sky: "#7DD3FC",
   skySoft: "rgba(125, 211, 252, 0.12)",
 } as const;

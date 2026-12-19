@@ -8,7 +8,7 @@ import {
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import { Plus } from "lucide-react-native";
-import React, { useMemo, useReducer, useRef, useState } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Keyboard,
@@ -24,23 +24,29 @@ import { FillUpDetails } from "@/components/log-fill-up/fill-up-details";
 import { LiveReadout } from "@/components/log-fill-up/live-readout";
 import { PeakEndVerdict } from "@/components/log-fill-up/peak-end-verdict";
 import { PumpInput } from "@/components/log-fill-up/pump-input";
+import { ScanCamera, type ScanCapture } from "@/components/log-fill-up/scan-camera";
+import { ScanSlots } from "@/components/log-fill-up/scan-slots";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
 import { GaugeRow, TankFullToggle } from "@/components/log-fill-up/tank-controls";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
 import { useOctaneStore } from "@/state/octane-store";
 import { fuelVariantTone, obsidian, typography } from "@/theme";
+import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 import {
   buildLiveReadout,
   buildPeakEndVerdict,
   fillUpBefore,
   fillUpFormOf,
   fillUpFormReducer,
+  firstFieldToCheck,
   gaugeRowMarks,
   newFillUpForm,
   prefillFullFill,
   validateFillUpInputs,
+  type FillUpField,
   type FillUpInputs,
+  type ScanSlot,
 } from "@/view-models/log-fill-up-view-model";
 
 const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
@@ -50,6 +56,11 @@ const FUEL_VARIANT_OPTIONS = FUEL_VARIANTS.map((meta) => ({
 }));
 
 const closeFillUpSheet = () => closeSheet("/(tabs)");
+
+const SCAN_GUIDES: Record<ScanSlot, string> = {
+  dashboard: "Ignition on, before fuelling",
+  pump: "Wait until the pump stops",
+};
 
 const LOG_COPY = {
   title: "Log Fill-Up",
@@ -147,6 +158,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     localQuotes,
     addFillUp,
     updateFillUp,
+    scanPort,
   } = useOctaneStore();
 
   const [form, dispatch] = useReducer(fillUpFormReducer, editing, (fillUp) =>
@@ -171,8 +183,41 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
 
   // Synchronous in-flight guard: `saving` only disables the button after a re-render.
   const sealingRef = useRef(false);
+  const fuelRef = useRef<TextInputInstance>(null);
   const costRef = useRef<TextInputInstance>(null);
   const odometerRef = useRef<TextInputInstance>(null);
+
+  // Scan is for logging; Edit Fill-Up never offers it.
+  const scanOffered = !editing && scanPort.available;
+  const [camera, setCamera] = useState<ScanSlot | null>(null);
+  const [cameraDenied, setCameraDenied] = useState(false);
+  // Bumped by each Scan, so its "Check this" focus runs once on the new values.
+  const [scanCount, setScanCount] = useState(0);
+
+  // Photos live in the private cache only while this form is open (ADR 0005).
+  const deletePhotos = (photos: Partial<Record<ScanSlot, string>> = form.photos) => {
+    for (const uri of Object.values(photos)) {
+      if (uri) void scanPort.deletePhoto(uri);
+    }
+  };
+  // Closing the sheet any way at all deletes them.
+  const photosRef = useRef(form.photos);
+  useEffect(() => {
+    photosRef.current = form.photos;
+  }, [form.photos]);
+  useEffect(() => () => deletePhotos(photosRef.current), []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (scanCount === 0) return;
+    const refs: Record<FillUpField, React.RefObject<TextInputInstance | null>> = {
+      fuel: fuelRef,
+      cost: costRef,
+      odometer: odometerRef,
+    };
+    const field = firstFieldToCheck(form);
+    if (field) refs[field].current?.focus();
+    // Only a new Scan moves focus, not the typing that follows it.
+  }, [scanCount]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const previousFillUp = useMemo(
     () =>
@@ -206,6 +251,29 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
 
   const setInput = (field: keyof FillUpInputs) => (text: string) =>
     dispatch({ type: "inputTyped", field, text });
+
+  const openCamera = async (slot: ScanSlot) => {
+    // The first slot tap is the only place Octane asks for the camera.
+    let status = await scanPort.getPermissionStatus();
+    if (status !== "granted") status = await scanPort.requestPermission();
+    setCameraDenied(status !== "granted");
+    if (status === "granted") setCamera(slot);
+  };
+
+  const onCaptured = (slot: ScanSlot, { photoUri, reading }: ScanCapture) => {
+    setCamera(null);
+    const replaced = form.photos[slot];
+    if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
+    // The pump's price per unit only checked the amounts: it fills no field.
+    const fields = slot === "pump" ? { fuel: reading.fields.fuel, cost: reading.fields.cost } : {};
+    dispatch({ type: "scanRead", slot, photoUri, fields });
+    setScanCount((count) => count + 1);
+  };
+
+  const closeForm = () => {
+    deletePhotos();
+    closeFillUpSheet();
+  };
 
   const handleSave = async () => {
     setSubmitted(true);
@@ -243,6 +311,8 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
         fullFill: fullFillShown,
         gaugeReading,
       });
+      // Sealed: the photos have done their job.
+      deletePhotos();
       if (process.env.EXPO_OS === "ios") {
         void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       }
@@ -325,7 +395,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           title={copy.title}
           closeTestID={copy.closeTestID}
           closeLabel={copy.closeLabel}
-          onClose={closeFillUpSheet}
+          onClose={closeForm}
         />
       </View>
       <LiveReadout readout={readout} caption={`${vehicle.name} • ${variantLabel}`} />
@@ -340,6 +410,15 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           gap: 18,
         }}
       >
+        {scanOffered ? (
+          <ScanSlots
+            photos={form.photos}
+            cameraDenied={cameraDenied}
+            onOpenCamera={(slot) => void openCamera(slot)}
+            onOpenSettings={() => void scanPort.openSettings()}
+          />
+        ) : null}
+
         {!editing && vehicles.length > 1 ? (
           <SelectorPills
             accessibilityLabel="Vehicle"
@@ -362,13 +441,14 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           <View style={{ flexDirection: "row", gap: 12 }}>
             <PumpInput
               testID="fill-up-input-fuel"
+              inputRef={fuelRef}
               label="Fuel"
               unit={vehicle.volumeUnit}
               value={inputs.fuel}
               onChangeText={setInput("fuel")}
               placeholder="35.0"
               error={validation.errors.fuel}
-              autoFocus={!editing}
+              scanTag={form.scanTags.fuel}
               onSubmitEditing={() => costRef.current?.focus()}
             />
             <PumpInput
@@ -380,6 +460,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               onChangeText={setInput("cost")}
               placeholder="3500"
               error={validation.errors.cost}
+              scanTag={form.scanTags.cost}
               onSubmitEditing={() => odometerRef.current?.focus()}
             />
           </View>
@@ -394,6 +475,7 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
               previousFillUp ? String(Math.round(previousFillUp.odometer)) : "25800"
             }
             error={validation.errors.odometer}
+            scanTag={form.scanTags.odometer}
             returnKeyType="done"
           />
         </View>
@@ -461,6 +543,16 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           onPress={() => void handleSave()}
         />
       </View>
+
+      {camera ? (
+        <ScanCamera
+          port={scanPort}
+          guide={SCAN_GUIDES[camera]}
+          context={{ benchmarkPrice: comparableBenchmarkPrice(vehicle, quote) }}
+          onCaptured={(capture) => onCaptured(camera, capture)}
+          onClose={() => setCamera(null)}
+        />
+      ) : null}
     </KeyboardAvoidingView>
   );
 }

@@ -8,8 +8,18 @@ import {
 } from "react-native";
 import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { fonts, obsidian, radius, typography } from "@/theme";
+import type { ScanTag } from "@/view-models/log-fill-up-view-model";
 
-/** Large thumb-zone numeric input with a unit suffix and an inline error. */
+const SCAN_TAG_COPY: Record<ScanTag, { label: string; color: string; background: string }> = {
+  scanned: { label: "Scanned", color: obsidian.emerald, background: obsidian.emeraldSoft },
+  check: { label: "Check this", color: obsidian.amber, background: obsidian.amberSoft },
+  unread: { label: "Couldn't read", color: obsidian.ivoryMuted, background: obsidian.surfaceRaised },
+};
+
+/**
+ * Large thumb-zone numeric input with a unit suffix, an inline error, and the
+ * tag a Scan left on it.
+ */
 export function PumpInput({
   testID,
   label,
@@ -22,6 +32,7 @@ export function PumpInput({
   returnKeyType = "next",
   onSubmitEditing,
   inputRef,
+  scanTag,
 }: {
   testID: string;
   label: string;
@@ -34,11 +45,40 @@ export function PumpInput({
   returnKeyType?: ReturnKeyTypeOptions;
   onSubmitEditing?: () => void;
   inputRef?: React.Ref<TextInputInstance>;
+  scanTag?: ScanTag;
 }) {
   const { focused, onFocus, onBlur } = useFieldFocus();
+  const tag = scanTag ? SCAN_TAG_COPY[scanTag] : null;
+  // A value to check is outlined amber until the rider edits it; errors still win.
+  const border =
+    scanTag === "check" && !error && !focused
+      ? { borderWidth: 1, borderColor: obsidian.amber }
+      : fieldBorder(focused, error);
   return (
     <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-      <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>{label}</Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 }}>
+        <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>{label}</Text>
+        {tag ? (
+          <Text
+            testID={`${testID}-tag`}
+            numberOfLines={1}
+            style={[
+              typography.micro,
+              {
+                flexShrink: 1,
+                color: tag.color,
+                backgroundColor: tag.background,
+                borderRadius: radius.full,
+                overflow: "hidden",
+                paddingHorizontal: 6,
+                paddingVertical: 1,
+              },
+            ]}
+          >
+            {tag.label}
+          </Text>
+        ) : null}
+      </View>
       <View
         style={{
           minHeight: 60,
@@ -49,14 +89,14 @@ export function PumpInput({
           borderRadius: radius.md,
           borderCurve: "continuous",
           backgroundColor: obsidian.surface,
-          ...fieldBorder(focused, error),
+          ...border,
         }}
       >
         <TextInput
           ref={inputRef}
           testID={testID}
           accessibilityLabel={label}
-          accessibilityHint={error}
+          accessibilityHint={error ?? tag?.label}
           value={value}
           onChangeText={onChangeText}
           placeholder={placeholder}
