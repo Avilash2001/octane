@@ -4,7 +4,7 @@ import { obsidian, radius } from "@/theme";
 
 /**
  * Round 40pt icon control on a hairline-bordered surface, with hitSlop for a
- * 44pt touch target: the sheet close button and the Garage's Settings gear.
+ * 44pt touch target: the sheet close button and the tab header's Settings gear.
  */
 export function CircleIconButton({
   testID,
