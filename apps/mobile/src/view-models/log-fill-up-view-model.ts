@@ -18,7 +18,7 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
-import type { ScanFieldReading } from "../scan/scan-reader.ts";
+import type { ScanFieldReading, ScanReading } from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
@@ -287,6 +287,23 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
   return (Object.keys(FIELD_NAMES) as FillUpField[]).find(
     (field) => form.scanTags[field] === "check"
   ) ?? null;
+}
+
+/**
+ * Where a Scan photo belongs and which fields it fills: a dashboard is the
+ * Dashboard Photo and fills the Odometer, a pump display is the Pump Photo
+ * and fills Fuel and Cost, whichever slot it was taken in. A photo the Scan
+ * Reader can't tell stays in its slot. The pump's price per unit only
+ * checked the amounts, so no field takes it.
+ */
+export function scanPlacement(
+  slot: ScanSlot,
+  reading: Pick<ScanReading, "kind" | "fields">
+): { slot: ScanSlot; fields: Partial<Record<FillUpField, ScanFieldReading>> } {
+  const kind = reading.kind ?? slot;
+  return kind === "dashboard"
+    ? { slot: "dashboard", fields: { odometer: reading.fields.odometer } }
+    : { slot: "pump", fields: { fuel: reading.fields.fuel, cost: reading.fields.cost } };
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

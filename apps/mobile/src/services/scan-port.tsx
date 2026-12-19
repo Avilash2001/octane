@@ -79,7 +79,9 @@ export interface FakeScanPort extends ScanPort {
 /**
  * In-memory Scan port for tests and previews: starts at `status`, answers a
  * permission request with `requestResult`, and each viewfinder replays
- * `frames` as soon as it opens, as a live camera would stream them.
+ * `frames` as soon as it opens, as a live camera would stream them. Given
+ * `sessions`, the first viewfinder opened replays the first list, the next
+ * the second, and so on (the last list repeats).
  */
 export function createFakeScanPort(
   options: {
@@ -87,11 +89,13 @@ export function createFakeScanPort(
     status?: CameraPermissionStatus;
     requestResult?: CameraPermissionStatus;
     frames?: readonly ScanFrame[];
+    sessions?: readonly (readonly ScanFrame[])[];
   } = {}
 ): FakeScanPort {
   let status = options.status ?? "granted";
   const requestResult = options.requestResult ?? "granted";
-  const frames = options.frames ?? [];
+  const sessions = options.sessions ?? [options.frames ?? []];
+  let opened = 0;
   const photos = new Set<string>();
   let captured = 0;
   let requests = 0;
@@ -110,6 +114,8 @@ export function createFakeScanPort(
         },
       }));
       useEffect(() => {
+        const frames = sessions[Math.min(opened, sessions.length - 1)] ?? [];
+        opened += 1;
         for (const frame of frames) onFrameRef.current(frame);
       }, []);
       return (

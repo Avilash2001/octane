@@ -18,7 +18,7 @@ import { createFakeScanPort, type ScanPort } from "../services/scan-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
-import { pumpFrame } from "./scan-frames";
+import { dashboardFrame, pumpFrame } from "./scan-frames";
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -714,6 +714,139 @@ describe("Log Fill-Up — pump-fast flow", () => {
       expect(screen.getByTestId("scan-photo-full")).toBeTruthy();
       await fireEvent.press(screen.getByTestId("scan-photo-full-close"));
       expect(screen.queryByTestId("scan-photo-full")).toBeNull();
+    });
+
+    describe("Dashboard Photo", () => {
+      // The Creta was last filled at 18,000 km.
+      const STEADY_DASHBOARD = [1, 2, 3].map(() =>
+        dashboardFrame(["10:45", "28°C"], ["TRIP", "A", "520.4"], ["ODO", "18520", "km"])
+      );
+
+      async function scanInto(slot: "dashboard" | "pump", photoSlot: "dashboard" | "pump" = slot) {
+        await fireEvent.press(screen.getByTestId(`scan-slot-${slot}`));
+        await waitFor(() => {
+          expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+          expect(screen.getByTestId(`scan-slot-${photoSlot}-thumbnail`)).toBeTruthy();
+        });
+      }
+
+      it("fills the Odometer as Scanned and closes the camera so the rider can pocket the phone", async () => {
+        const port = createFakeScanPort({ frames: STEADY_DASHBOARD });
+        await renderWithScan(port);
+
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await waitFor(() => {
+          expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+        });
+        expect(Haptics.selectionAsync).toHaveBeenCalled();
+        expect(screen.getByTestId("scan-slot-dashboard-thumbnail")).toBeTruthy();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        // The dashboard has no pump values: Fuel and Cost are left as they were.
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("");
+        expect(tag("fuel")).toBeNull();
+        expect(tag("cost")).toBeNull();
+        expect(focusedInputs()).toEqual([]);
+      });
+
+      it("shows the ignition framing guide on the dashboard camera", async () => {
+        await renderWithScan(createFakeScanPort({ frames: [] }));
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-viewfinder")).toBeTruthy();
+        });
+        expect(screen.getByText("Ignition on, before fuelling")).toBeTruthy();
+      });
+
+      it("uses a pump photo taken in the dashboard slot as the Pump Photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        await renderWithScan(port);
+        await scanInto("dashboard", "pump");
+
+        expect(screen.queryByTestId("scan-slot-dashboard-thumbnail")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("4.48");
+        expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+        expect(tag("cost")).toHaveTextContent("Scanned");
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("");
+        expect(tag("odometer")).toBeNull();
+      });
+
+      it("uses a dashboard photo taken in the pump slot as the Dashboard Photo", async () => {
+        const port = createFakeScanPort({ frames: STEADY_DASHBOARD });
+        await renderWithScan(port);
+        await scanInto("pump", "dashboard");
+
+        expect(screen.queryByTestId("scan-slot-pump-thumbnail")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        expect(tag("fuel")).toBeNull();
+        expect(tag("cost")).toBeNull();
+      });
+
+      it("takes both photos one after the other and seals what they read", async () => {
+        const port = createFakeScanPort({ sessions: [STEADY_DASHBOARD, STEADY_PUMP] });
+        const storage = await renderWithScan(port);
+        await scanInto("dashboard");
+        await scanInto("pump");
+        expect(port.livePhotos()).toHaveLength(2);
+
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+        expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+        expect(port.livePhotos()).toEqual([]);
+      });
+
+      it("marks an odometer that failed the checks Check this and focuses it", async () => {
+        // Below the last odometer: a misread, or the wrong Vehicle.
+        const below = dashboardFrame(["ODO", "17520"]);
+        await renderWithScan(createFakeScanPort({ frames: [below] }));
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-shutter")).toBeTruthy();
+        });
+        await fireEvent.press(screen.getByTestId("scan-shutter"));
+        await waitFor(() => {
+          expect(tag("odometer")).toHaveTextContent("Check this");
+        });
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("17520");
+        await waitFor(() => {
+          expect(focusedInputs()).toEqual(["fill-up-input-odometer"]);
+        });
+      });
+
+      it("skips the Pump Photo: the rider types Fuel and Cost and seals as today", async () => {
+        const port = createFakeScanPort({ frames: STEADY_DASHBOARD });
+        const storage = await renderWithScan(port);
+        await scanInto("dashboard");
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+        expect(saved).toMatchObject({ fuelAmount: 4.2, totalCost: 469.06, odometer: 18520 });
+      });
+
+      it("skips the Dashboard Photo: the rider types the Odometer and seals as today", async () => {
+        const port = createFakeScanPort({ frames: STEADY_PUMP });
+        const storage = await renderWithScan(port);
+        await scanInto("pump");
+        expect(screen.queryByTestId("scan-slot-dashboard-thumbnail")).toBeNull();
+        expect(tag("odometer")).toBeNull();
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+        expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+      });
     });
   });
 });
