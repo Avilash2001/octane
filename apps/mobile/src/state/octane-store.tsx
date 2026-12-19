@@ -351,6 +351,8 @@ export interface OctaneStoreProviderProps {
   locationPort?: LocationPort;
   /** Downloads the published Rate Sheet. */
   rateSheetPort?: RateSheetPort;
+  /** The Rate Sheet shipped with the app; tests pass a fixed one. */
+  bundledRateSheet?: RateSheet;
   supabaseClient?: ReturnType<typeof createOctaneSupabaseClient>;
   supabaseConfigured?: boolean;
   syncRunner?: typeof syncWithSupabase;
@@ -362,6 +364,7 @@ export function OctaneStoreProvider({
   storage = defaultStorageAdapter,
   locationPort = deviceLocationPort,
   rateSheetPort = deviceRateSheetPort,
+  bundledRateSheet = BUNDLED_RATE_SHEET,
   supabaseClient: supabaseClientOverride,
   supabaseConfigured,
   syncRunner = syncWithSupabase,
@@ -379,7 +382,7 @@ export function OctaneStoreProvider({
   >({});
   // The Rate Sheet benchmarks are priced from: the Bundled Rate Sheet until
   // hydration reads a newer stored one or a download lands.
-  const [rateSheet, setRateSheet] = useState<RateSheet>(BUNDLED_RATE_SHEET);
+  const [rateSheet, setRateSheet] = useState<RateSheet>(bundledRateSheet);
   // Read by pricing callbacks, so a new sheet doesn't rebuild them. Moved
   // together with the state, so a re-price right after sees the new sheet.
   const rateSheetRef = useRef(rateSheet);
@@ -540,7 +543,7 @@ export function OctaneStoreProvider({
       // so a store build or OTA update with a newer bundle wins.
       const fromStorage = chooseRateSheet(
         parseStoredRateSheet(savedRateSheet),
-        BUNDLED_RATE_SHEET
+        bundledRateSheet
       );
       if (rateSheetDownloadedAtRef.current === undefined) {
         applyRateSheet(fromStorage);
@@ -574,7 +577,7 @@ export function OctaneStoreProvider({
     return () => {
       mounted = false;
     };
-  }, [locationPort, refreshPricesInternal, storage, applyRateSheet]);
+  }, [locationPort, refreshPricesInternal, storage, applyRateSheet, bundledRateSheet]);
 
   const lastSyncedAt =
     userId && savedLastSync?.userId === userId ? savedLastSync.at : null;

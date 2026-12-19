@@ -26,6 +26,7 @@ import {
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 
 jest.mock("expo-constants", () => ({
   __esModule: true,
@@ -97,6 +98,7 @@ async function renderWithStore(
         supabaseClient={supabase as never}
         supabaseConfigured={Boolean(supabase)}
         locationPort={locationPort}
+        bundledRateSheet={RATE_SHEET_10_DEC}
       >
         {ui}
       </OctaneStoreProvider>
@@ -234,7 +236,7 @@ describe("Settings", () => {
         jest.useRealTimers();
       });
 
-      // The bundled Rate Sheet was checked on 11 Dec 2026 (00:00 UTC).
+      // The store bundles the 10 Dec 2026 test sheet, checked on 11 Dec 2026 (00:00 UTC).
       it("shows the day the prices were checked, credited to PPAC", async () => {
         fakeToday("2026-12-18T00:00:00.000Z");
         await renderWithStore(<SettingsScreen />);
@@ -682,6 +684,7 @@ describe("Settings", () => {
             supabaseConfigured
             syncRunner={syncRunner as never}
             locationPort={createFixedLocationPort({})}
+            bundledRateSheet={RATE_SHEET_10_DEC}
           >
             <SyncProfileScreen />
             <SettingsScreen />

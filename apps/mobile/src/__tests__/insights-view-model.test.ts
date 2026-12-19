@@ -2,13 +2,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  BUNDLED_RATE_SHEET,
   computeVehicleAnalytics,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture.ts";
 import {
   buildBenchmarkCityOptions,
   buildBenchmarkQuoteRows,
@@ -218,10 +218,10 @@ describe("buildBenchmarkQuoteRows", () => {
   });
 
   it("labels every Benchmark City's CNG row Checked by hand", () => {
-    for (const { city } of BUNDLED_RATE_SHEET.cities) {
+    for (const { city } of RATE_SHEET_10_DEC.cities) {
       const cng = resolveLocalFuelPriceQuote({
         variant: "cng",
-        rateSheet: BUNDLED_RATE_SHEET,
+        rateSheet: RATE_SHEET_10_DEC,
         countryCode: "IN",
         regionLabel: `${city}, IN`,
         volumeUnit: "L",
@@ -243,19 +243,19 @@ describe("buildBenchmarkQuoteRows", () => {
 });
 
 describe("buildPricesCheckedLine", () => {
-  // The bundled sheet was checked at 2026-12-11T00:00Z, 05:30 on 11 Dec in India.
-  const CHECKED = Date.parse(BUNDLED_RATE_SHEET.checkedAt);
+  // The test sheet was checked at 2026-12-11T00:00Z, 05:30 on 11 Dec in India.
+  const CHECKED = Date.parse(RATE_SHEET_10_DEC.checkedAt);
   const DAY = 86_400_000;
 
   it("credits the source with the day the sheet was checked", () => {
-    const line = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 2 * DAY))!;
+    const line = buildPricesCheckedLine(RATE_SHEET_10_DEC, "IN", new Date(CHECKED + 2 * DAY))!;
     assert.equal(line.tone, "fresh");
     assert.equal(line.text, "Prices checked 11 Dec · Source: PPAC");
     assert.match(line.accessibilityLabel, /^Fuel prices checked 11 Dec\. Source: PPAC \(Petroleum/);
   });
 
   it("dates the check as the day falls in India", () => {
-    const sheet = { ...BUNDLED_RATE_SHEET, checkedAt: "2026-12-14T20:00:00.000Z" };
+    const sheet = { ...RATE_SHEET_10_DEC, checkedAt: "2026-12-14T20:00:00.000Z" };
     assert.equal(
       buildPricesCheckedLine(sheet, "IN", new Date("2026-12-15T06:00:00.000Z"))!.text,
       "Prices checked 15 Dec · Source: PPAC"
@@ -263,43 +263,43 @@ describe("buildPricesCheckedLine", () => {
   });
 
   it("warns exactly when the sheet was checked more than 7 days ago", () => {
-    const atSevenDays = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 7 * DAY))!;
+    const atSevenDays = buildPricesCheckedLine(RATE_SHEET_10_DEC, "IN", new Date(CHECKED + 7 * DAY))!;
     assert.equal(atSevenDays.tone, "fresh");
-    const justOver = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date(CHECKED + 7 * DAY + 1))!;
+    const justOver = buildPricesCheckedLine(RATE_SHEET_10_DEC, "IN", new Date(CHECKED + 7 * DAY + 1))!;
     assert.equal(justOver.tone, "stale");
     assert.equal(justOver.text, "Prices last checked 11 Dec, may be out of date · Source: PPAC");
     assert.match(justOver.accessibilityLabel, /^Warning: fuel prices last checked 11 Dec, may be out of date\./);
   });
 
   it("adds the year when the check was in an earlier year", () => {
-    const line = buildPricesCheckedLine(BUNDLED_RATE_SHEET, "IN", new Date("2027-01-20T00:00:00.000Z"))!;
+    const line = buildPricesCheckedLine(RATE_SHEET_10_DEC, "IN", new Date("2027-01-20T00:00:00.000Z"))!;
     assert.equal(line.text, "Prices last checked 11 Dec 2026, may be out of date · Source: PPAC");
   });
 
   it("gives no PPAC credit where benchmarks come from a static baseline", () => {
     for (const code of ["US", "AE", "SG", "GB"]) {
-      assert.equal(buildPricesCheckedLine(BUNDLED_RATE_SHEET, code, new Date(CHECKED)), null, code);
+      assert.equal(buildPricesCheckedLine(RATE_SHEET_10_DEC, code, new Date(CHECKED)), null, code);
     }
   });
 });
 
 describe("buildBenchmarkCityOptions", () => {
   it("marks the city named by the region label", () => {
-    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Pune, IN").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(RATE_SHEET_10_DEC, "Pune, IN").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Pune"]);
   });
 
   it("marks the state's benchmark city when only the state matches", () => {
-    const active = buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Nagpur, Maharashtra").filter((c) => c.isActive);
+    const active = buildBenchmarkCityOptions(RATE_SHEET_10_DEC, "Nagpur, Maharashtra").filter((c) => c.isActive);
     assert.deepEqual(active.map((c) => c.city), ["Mumbai"]);
   });
 
   it("marks nothing outside the Indian city list", () => {
-    assert.deepEqual(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Singapore").filter((c) => c.isActive), []);
+    assert.deepEqual(buildBenchmarkCityOptions(RATE_SHEET_10_DEC, "Singapore").filter((c) => c.isActive), []);
   });
 
   it("understands legacy city names", () => {
-    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
-    assert.ok(buildBenchmarkCityOptions(BUNDLED_RATE_SHEET, "Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(RATE_SHEET_10_DEC, "Bangalore Urban").find((c) => c.city === "Bengaluru")!.isActive);
+    assert.ok(buildBenchmarkCityOptions(RATE_SHEET_10_DEC, "Gurgaon, Haryana").find((c) => c.city === "Gurugram")!.isActive);
   });
 });

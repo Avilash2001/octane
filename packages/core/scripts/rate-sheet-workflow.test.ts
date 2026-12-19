@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { BUNDLED_RATE_SHEET, type RateSheet } from "../src/rate-sheet.ts";
+import type { RateSheet } from "../src/rate-sheet.ts";
+import { RATE_SHEET_10_DEC } from "../src/__tests__/rate-sheet-fixture.ts";
 import {
   PPAC_LISTING_URL,
   PRICES_MOVED_TITLE,
@@ -85,15 +86,15 @@ describe("pickPpacMetroPdfLink", () => {
 
 describe("serializeRateSheet", () => {
   it("writes the sheet as two-space JSON with a final newline", () => {
-    const text = serializeRateSheet(BUNDLED_RATE_SHEET);
-    assert.equal(text, `${JSON.stringify(BUNDLED_RATE_SHEET, null, 2)}\n`);
+    const text = serializeRateSheet(RATE_SHEET_10_DEC);
+    assert.equal(text, `${JSON.stringify(RATE_SHEET_10_DEC, null, 2)}\n`);
   });
 });
 
 describe("pricesMovedIssue", () => {
   const NOW = new Date("2026-12-19T07:30:00.000Z");
   const revisedSheet: RateSheet = {
-    ...structuredClone(BUNDLED_RATE_SHEET),
+    ...structuredClone(RATE_SHEET_10_DEC),
     lastPostingDate: "2026-12-18",
   };
   const delhi = revisedSheet.cities.find((c) => c.city === "Delhi")!;
@@ -103,7 +104,7 @@ describe("pricesMovedIssue", () => {
   it("has the one fixed title", () => {
     const issue = pricesMovedIssue({
       sheet: revisedSheet,
-      previous: BUNDLED_RATE_SHEET,
+      previous: RATE_SHEET_10_DEC,
       revised: true,
       now: NOW,
     });
@@ -112,7 +113,7 @@ describe("pricesMovedIssue", () => {
   });
 
   it("lists all 14 Benchmark Cities as unticked checklist items, in sheet order", () => {
-    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: BUNDLED_RATE_SHEET, revised: true, now: NOW });
+    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: RATE_SHEET_10_DEC, revised: true, now: NOW });
     const items = body.split("\n").filter((line) => line.startsWith("- [ ] "));
     assert.equal(items.length, 14);
     assert.deepEqual(
@@ -124,7 +125,7 @@ describe("pricesMovedIssue", () => {
   });
 
   it("says what moved on a revision", () => {
-    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: BUNDLED_RATE_SHEET, revised: true, now: NOW });
+    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: RATE_SHEET_10_DEC, revised: true, now: NOW });
     assert.match(body, /PPAC posted new prices on 2026-12-18/);
     assert.match(body, /Delhi petrol ₹102\.12 → ₹104\.62 \(\+₹2\.50\)/);
     assert.match(body, /Delhi diesel ₹95\.20 → ₹96\.20 \(\+₹1\.00\)/);
@@ -132,8 +133,8 @@ describe("pricesMovedIssue", () => {
 
   it("names the overdue Manual Rates when they are the reason", () => {
     const { body } = pricesMovedIssue({
-      sheet: BUNDLED_RATE_SHEET,
-      previous: BUNDLED_RATE_SHEET,
+      sheet: RATE_SHEET_10_DEC,
+      previous: RATE_SHEET_10_DEC,
       revised: false,
       now: new Date("2027-02-10T07:30:00Z"),
     });
@@ -143,7 +144,7 @@ describe("pricesMovedIssue", () => {
   });
 
   it("sends the checker to official channels only and asks for a PR as Manual Rates", () => {
-    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: BUNDLED_RATE_SHEET, revised: true, now: NOW });
+    const { body } = pricesMovedIssue({ sheet: revisedSheet, previous: RATE_SHEET_10_DEC, revised: true, now: NOW });
     assert.match(body, /IndianOil ONE/);
     assert.match(body, /SMS/);
     assert.match(body, /city gas company's own site/);
@@ -185,11 +186,11 @@ describe("brokenFeedReport", () => {
 describe("commitMessage", () => {
   it("names the result and the posting date", () => {
     assert.equal(
-      commitMessage("no-price-change", BUNDLED_RATE_SHEET),
+      commitMessage("no-price-change", RATE_SHEET_10_DEC),
       "chore(rate-sheet): checked PPAC, no price change (posted 2026-12-10)"
     );
     assert.equal(
-      commitMessage("revision", BUNDLED_RATE_SHEET),
+      commitMessage("revision", RATE_SHEET_10_DEC),
       "feat(rate-sheet): PPAC revision posted 2026-12-10"
     );
   });

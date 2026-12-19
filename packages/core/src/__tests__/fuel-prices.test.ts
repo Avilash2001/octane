@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { FuelVariantId } from "../types.ts";
 import { pricesFromRateSheet, resolveLocalFuelPriceQuote } from "../fuel-prices.ts";
-import { BUNDLED_RATE_SHEET, matchBenchmarkCity, type RateSheet } from "../rate-sheet.ts";
+import { matchBenchmarkCity, type RateSheet } from "../rate-sheet.ts";
+import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture.ts";
 
-const sheet = BUNDLED_RATE_SHEET;
+const sheet = RATE_SHEET_10_DEC;
 
 function quote(
   variant: FuelVariantId,
@@ -193,7 +194,7 @@ describe("pricesFromRateSheet", () => {
     for (const code of ["IN", "NP", "US", "GB"]) {
       const quote = resolveLocalFuelPriceQuote({
         variant: "petrol_normal",
-        rateSheet: BUNDLED_RATE_SHEET,
+        rateSheet: RATE_SHEET_10_DEC,
         countryCode: code,
         volumeUnit: "L",
       });
