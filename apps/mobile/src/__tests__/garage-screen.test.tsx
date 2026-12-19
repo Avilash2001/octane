@@ -306,3 +306,53 @@ describe("Garage — Collector Vault", () => {
     });
   });
 });
+
+describe("Garage — Tank Capacity nudge", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    process.env.EXPO_OS = "ios";
+    jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+
+  function nudge() {
+    return within(screen.getByTestId("capacity-nudge"));
+  }
+
+  it("asks a Vehicle saved before Octane asked for its capacity and gauge", async () => {
+    await renderPopulated();
+    expect(nudge().getByText(/Daily Creta/)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId("capacity-nudge-add"));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: "/edit-vehicle",
+      params: { vehicleId: "veh-1" },
+    });
+  });
+
+  it("never returns for a Vehicle once dismissed", async () => {
+    const storage = await renderPopulated();
+    await fireEvent.press(screen.getByTestId("capacity-nudge-dismiss"));
+    // The next Vehicle without a capacity gets its own one-time nudge.
+    expect(nudge().getByText(/Himalayan 450/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId("capacity-nudge-dismiss"));
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
+
+    await screen.unmount();
+    await renderGarage(undefined, storage);
+    await waitFor(() => {
+      expect(screen.getByTestId("vehicle-pass-veh-1")).toBeTruthy();
+    });
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
+  });
+
+  it("doesn't nudge Vehicles that have a capacity", async () => {
+    await renderGarage({
+      vehicles: VEHICLES.map((v) => ({ ...v, tankCapacity: 40 })),
+      fillUps: FILL_UPS,
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId("vehicle-pass-veh-1")).toBeTruthy();
+    });
+    expect(screen.queryByTestId("capacity-nudge")).toBeNull();
+  });
+});

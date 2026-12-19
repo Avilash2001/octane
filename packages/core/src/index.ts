@@ -7,3 +7,4 @@ export * from "./analytics.ts";
 export * from "./full-fill.ts";
 export * from "./gauge.ts";
 export * from "./column-codecs.ts";
+export * from "./model-profiles.ts";
