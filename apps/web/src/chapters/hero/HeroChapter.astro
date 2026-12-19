@@ -1,0 +1,66 @@
+---
+// The hero (spec #63, stories 3 and 9): one headline, its subline and the call
+// to action. The phone beside it opens on the Overview screen.
+import Chapter from "../../components/Chapter.astro";
+import PlayCta from "../../components/PlayCta.astro";
+import { site } from "../../content/site.ts";
+---
+
+<Chapter screen="overview" class="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title" class="hero__title t-display">
+    {
+      site.headline.map((line, i) => (
+        <>
+          {i > 0 && " "}
+          <span class="hero__line">{line}</span>
+        </>
+      ))
+    }
+  </h1>
+  <p class="hero__sub">{site.subline}</p>
+  <PlayCta class="hero__cta" />
+</Chapter>
+
+<style>
+  .hero__title {
+    font-size: clamp(2.9rem, 12.5vw, 5.6rem);
+    letter-spacing: -0.04em;
+    line-height: 0.95;
+  }
+  .hero__line {
+    display: block;
+  }
+  .hero__sub {
+    margin-top: 20px;
+    max-width: 46ch;
+    font-size: clamp(1rem, 1.25vw, 1.3rem);
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .hero__cta {
+    margin-top: 26px;
+  }
+
+  @media (min-width: 900px) {
+    .hero__title {
+      font-size: clamp(3.4rem, 5.4vw, 5.8rem);
+    }
+  }
+
+  @media (max-width: 899px) {
+    .hero {
+      --chapter-pad-top: 40px;
+      --chapter-pad-bottom: 34px;
+    }
+    .hero__title {
+      font-size: clamp(2.55rem, 11.6vw, 3.6rem);
+    }
+    .hero__sub {
+      margin-top: 14px;
+      font-size: 15.5px;
+    }
+    .hero__cta {
+      margin-top: 20px;
+    }
+  }
+</style>

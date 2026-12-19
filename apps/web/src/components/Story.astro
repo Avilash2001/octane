@@ -1,0 +1,59 @@
+---
+// The pinned story (spec #63, "Layout" and "One pinned phone, many screens").
+// On desktop it is a two-column grid: the chapters in a wider text column
+// (1.15fr) beside the phone stage (1fr, at least 400px), which stays pinned
+// while the chapters scroll past. On phones it is one column.
+//
+// Chapters go in the default slot, in story order, each a <Chapter> naming
+// the phone screen it shows. The phone stage goes in the "stage" slot.
+//
+// Hooks for the stage on phones: set --story-top on .story to the height the
+// pinned phone covers, and the chapters start below it.
+---
+
+<div class="story">
+  {
+    Astro.slots.has("stage") && (
+      <div class="story__stage">
+        <slot name="stage" />
+      </div>
+    )
+  }
+  <div class="story__chapters">
+    <slot />
+  </div>
+</div>
+
+<style>
+  .story {
+    position: relative;
+    display: grid;
+  }
+  .story__stage,
+  .story__chapters {
+    grid-area: 1 / 1;
+  }
+  .story__chapters {
+    position: relative;
+    z-index: 1;
+    padding-top: var(--story-top, var(--header-h));
+  }
+
+  @media (min-width: 900px) {
+    .story {
+      grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
+      column-gap: clamp(48px, 6vw, 120px);
+      padding-inline: var(--gut);
+    }
+    .story__stage {
+      grid-area: 1 / 2;
+      position: sticky;
+      top: 0;
+      height: 100svh;
+    }
+    .story__chapters {
+      grid-area: 1 / 1;
+      padding-top: 0;
+    }
+  }
+</style>

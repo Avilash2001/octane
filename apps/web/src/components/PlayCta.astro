@@ -1,0 +1,129 @@
+---
+// The call to action, decided by the launch setting (spec #63, stories 55–57):
+// - before production: a "Coming to Google Play" badge that is not a link (so
+//   nobody lands on "item not found"), with a smaller "Join the closed test"
+// - in production: "Get it on Google Play", with "Rate it on Google Play"
+import { launchStage } from "../site/launch.ts";
+import { links } from "../site/links.ts";
+
+interface Props {
+  align?: "start" | "center";
+  class?: string;
+}
+
+const { align = "start", class: className } = Astro.props;
+const live = launchStage() === "in-production";
+---
+
+<div class:list={["play-cta", `play-cta--${align}`, className]}>
+  {
+    live ? (
+      <a class="play-badge play-badge--link" href={links.playStore}>
+        <svg class="play-badge__logo" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
+          <path d="M1.2 1.1 12.3 12 1.2 22.9c-.3-.3-.5-.8-.5-1.4V2.5c0-.6.2-1.1.5-1.4Z" fill="#DFC07C" />
+          <path d="m15.9 8.4-3.6 3.6 3.6 3.6 4.1-2.3c1.2-.7 1.2-1.9 0-2.6l-4.1-2.3Z" fill="#F3D999" />
+          <path d="M15.9 15.6 12.3 12 1.2 22.9c.4.4 1.1.5 1.8.1l12.9-7.4Z" fill="#7E6431" />
+          <path d="M15.9 8.4 3 1c-.7-.4-1.4-.3-1.8.1L12.3 12l3.6-3.6Z" fill="#A39E93" />
+        </svg>
+        <span class="play-badge__text">
+          <span class="play-badge__small">Get it on</span>{" "}
+          <span class="play-badge__big">Google Play</span>
+        </span>
+      </a>
+    ) : (
+      <p class="play-badge">
+        <svg class="play-badge__logo" width="22" height="24" viewBox="0 0 22 24" aria-hidden="true" focusable="false">
+          <path d="M1.2 1.1 12.3 12 1.2 22.9c-.3-.3-.5-.8-.5-1.4V2.5c0-.6.2-1.1.5-1.4Z" fill="#DFC07C" />
+          <path d="m15.9 8.4-3.6 3.6 3.6 3.6 4.1-2.3c1.2-.7 1.2-1.9 0-2.6l-4.1-2.3Z" fill="#F3D999" />
+          <path d="M15.9 15.6 12.3 12 1.2 22.9c.4.4 1.1.5 1.8.1l12.9-7.4Z" fill="#7E6431" />
+          <path d="M15.9 8.4 3 1c-.7-.4-1.4-.3-1.8.1L12.3 12l3.6-3.6Z" fill="#A39E93" />
+        </svg>
+        <span class="play-badge__text">
+          <span class="play-badge__small">Coming to</span>{" "}
+          <span class="play-badge__big">Google Play</span>
+        </span>
+      </p>
+    )
+  }
+  <a class="play-cta__link" href={live ? links.playStore : links.closedTest}>
+    <span>{live ? "Rate it on Google Play" : "Join the closed test"}</span>
+    <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+      <path d="M3 11 11 3M5 3h6v6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+    </svg>
+  </a>
+</div>
+
+<style>
+  .play-cta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px 22px;
+  }
+  .play-cta--center {
+    justify-content: center;
+  }
+  @media (max-width: 899px) {
+    .play-cta {
+      gap: 12px 18px;
+    }
+  }
+
+  .play-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
+    padding: 0 20px 0 16px;
+    border-radius: var(--r-button);
+    border: 1px solid var(--hair-bright);
+    background: var(--surface);
+    color: var(--ivory);
+    text-decoration: none;
+  }
+  .play-badge--link {
+    transition: border-color var(--t-base) var(--ease-out);
+  }
+  .play-badge--link:hover {
+    border-color: var(--champ);
+  }
+  .play-badge__logo {
+    flex: none;
+  }
+  .play-badge__text {
+    display: grid;
+    gap: 2px;
+  }
+  .play-badge__small {
+    font: 700 9px/1 var(--f-mono);
+    letter-spacing: 1.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .play-badge__big {
+    font: 700 17px/1 var(--f-sans);
+    letter-spacing: -0.2px;
+  }
+
+  .play-cta__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font: 600 14px/1.2 var(--f-sans);
+    color: var(--champ);
+    text-decoration: none;
+    border-bottom: 1px solid rgba(223, 192, 124, 0.35);
+    transition: border-color var(--t-base) var(--ease-out);
+  }
+  .play-cta__link:hover {
+    border-bottom-color: var(--champ);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .play-badge--link,
+    .play-cta__link {
+      transition: none;
+    }
+  }
+</style>

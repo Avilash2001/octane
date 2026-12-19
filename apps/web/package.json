@@ -1,0 +1,29 @@
+{
+  "name": "@octane/web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Octane landing site at octane.avilash.org (spec #63). Static Astro, deployed on Vercel with this folder as the root directory.",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "test": "node --test --test-global-setup=test/global-setup.ts test/*.test.ts",
+    "typecheck": "astro check"
+  },
+  "dependencies": {
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "@fontsource/plus-jakarta-sans": "^5.3.1",
+    "astro": "^7.5.2"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.4",
+    "@types/node": "^24.0.0",
+    "node-html-parser": "^7.0.1",
+    "typescript": "^5.8.2"
+  }
+}

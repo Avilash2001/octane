@@ -1,0 +1,78 @@
+/*
+ * Design tokens: "The Gilded Logbook" (DESIGN.md), taken from the app's own
+ * theme (apps/mobile/src/theme). When they disagree, the app wins.
+ *
+ * Breakpoint: the desktop composition starts at 900px wide. Media queries
+ * cannot read custom properties, so it is written as `(min-width: 900px)` and
+ * `(max-width: 899px)` wherever it is used.
+ */
+:root {
+  /* Obsidian neutrals */
+  --canvas: #070709;
+  --elevated: #0e0e12;
+  --surface: #121216;
+  --raised: #18181e;
+  --hair: rgba(255, 255, 255, 0.08);
+  --hair-bright: rgba(255, 255, 255, 0.16);
+  --specular: rgba(255, 255, 255, 0.22);
+  --ivory: #f5f1e8;
+  --muted: #a39e93;
+  --subtle: #6e6a61;
+  --ink: #0a0a0c;
+
+  /* Warm Champagne, rationed to the primary action and the key figure */
+  --champ: #dfc07c;
+  --champ-bright: #f3d999;
+  --champ-shadow: #7e6431;
+  --champ-soft: rgba(223, 192, 124, 0.13);
+
+  /* Meaningful colours only */
+  --emerald: #34d399;
+  --crimson: #f87171;
+  --amber: #f5a524;
+  --sky: #7dd3fc;
+
+  /* Fuel Variant tones (apps/mobile/src/theme/fuel-variant-tones.ts) */
+  --variant-petrol: #dfc07c;
+  --variant-xp95: #e2a06e;
+  --variant-xp100: #ee9ca4;
+  --variant-diesel: #8db8d6;
+  --variant-diesel-premium: #c3cfdc;
+  --variant-cng: #b3a3db;
+  --variant-e20: #86c9a6;
+
+  /* Type families; the faces are declared in components/Fonts.astro */
+  --f-display: "Playfair Display", Georgia, serif;
+  --f-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Motion: the app's 120–340ms tokens, exponential ease-out */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 120ms;
+  --t-press: 110ms;
+  --t-base: 220ms;
+  --t-slow: 340ms;
+
+  /* Shapes */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-button: 14px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+
+  /* Layout: every section sits in one centred 1280px column */
+  --maxw: 1280px;
+  --pad: clamp(20px, 5vw, 72px);
+  --gut: max(var(--pad), calc((100vw - var(--maxw)) / 2));
+  /* Height the fixed site header covers at the top of the page */
+  --header-h: 70px;
+
+  color-scheme: dark;
+}
+
+@media (max-width: 899px) {
+  :root {
+    --gut: 22px;
+  }
+}

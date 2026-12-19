@@ -5,6 +5,7 @@ Octane is a local-first React Native (Expo) monorepo for multi-vehicle refueling
 ## Monorepo Layout
 
 - `apps/mobile` — Expo Router React Native app (iOS, Android, Web)
+- `apps/web` — Astro landing site for `octane.avilash.org` (static, on Vercel; spec #63). `apps/web/DESIGN.md` and `apps/web/PRODUCT.md` are its design authority; its tests build the site and read the output (`apps/web/test/`)
 - `packages/core` — Pure TypeScript domain models, fuel analytics engine, unit conversions, and location fuel-price intelligence
 - `packages/sync` — Optional Supabase client, auth session bridge, and local-to-cloud sync engine + SQL migrations
 
@@ -14,6 +15,7 @@ Octane is a local-first React Native (Expo) monorepo for multi-vehicle refueling
 - `pnpm test` — Run unit tests across workspace packages
 - `pnpm typecheck` — Run TypeScript checks across workspace packages
 - `pnpm --filter @octane/mobile start` — Start Expo dev server
+- `pnpm web` — Start the landing site's dev server at `http://localhost:4321`
 
 ## Agent skills
 
