@@ -18,8 +18,15 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
-import type { DashboardLayoutCandidate } from "../scan/dashboard-layout.ts";
-import type { ScanFieldReading, ScanGaugeReading, ScanReading } from "../scan/scan-reader.ts";
+import type { DashboardLayout, DashboardLayoutCandidate } from "../scan/dashboard-layout.ts";
+import {
+  SCAN_PHOTO_KINDS,
+  type ScanContext,
+  type ScanFieldReading,
+  type ScanGaugeReading,
+  type ScanPhotoKind,
+  type ScanReading,
+} from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
@@ -151,9 +158,6 @@ export type ScanTag = "scanned" | "check" | "unread";
 /** What a Scan can tag: the three inputs, and the Gauge Reading picker. */
 export type ScanTagged = FillUpField | "gauge";
 
-/** The two Scan photo slots, in the order they are taken. */
-export type ScanSlot = "dashboard" | "pump";
-
 const SCAN_TAG_OF: Record<ScanFieldReading["status"], ScanTag> = {
   read: "scanned",
   unsure: "check",
@@ -182,17 +186,22 @@ export interface FillUpForm {
   /** How a Scan left each field it touched, the Gauge Reading included. */
   scanTags: Partial<Record<ScanTagged, ScanTag>>;
   /** Each slot's photo, a file in the app's private cache. */
-  photos: Partial<Record<ScanSlot, string>>;
+  photos: Partial<Record<ScanPhotoKind, string>>;
   /**
    * The gallery photo whose taken-at time set `daysAgo` ("Date from photo"),
    * or null once the rider sets the day (or no photo had a date).
    */
-  dateFromPhoto: ScanSlot | null;
+  dateFromPhoto: ScanPhotoKind | null;
   /**
    * The Dashboard Layout the Dashboard Photo read, with the values it read:
    * Seal saves it only if those are sealed unchanged.
    */
   layoutCandidate: DashboardLayoutCandidate | null;
+  /**
+   * The rider skipped "What gauge does this Vehicle have?": this form asks no
+   * more, a reopened Fill-Up Draft included, until another Vehicle is picked.
+   */
+  gaugeQuestionSkipped: boolean;
 }
 
 export type FillUpFormAction =
@@ -204,21 +213,44 @@ export type FillUpFormAction =
   | { type: "daysAgoSet"; daysAgo: number }
   | { type: "stationNameTyped"; text: string }
   | { type: "notesTyped"; text: string }
+  /** "What gauge does this Vehicle have?" was skipped. */
+  | { type: "gaugeQuestionSkipped" }
   /** Back to a blank form: the Fill-Up Draft it held has ended. */
   | { type: "formCleared" }
   /** A Scan photo was taken in `slot` and read into the fields it found. */
   | {
       type: "scanRead";
-      slot: ScanSlot;
+      slot: ScanPhotoKind;
       photoUri: string;
       fields: Partial<Record<FillUpField, ScanFieldReading>>;
       /** The Gauge Reading a Dashboard Photo suggests, when the Vehicle has a gauge. */
       gauge?: ScanGaugeReading;
       /** A gallery photo's day, from its taken-at time (see `photoDaysAgo`). */
       daysAgo?: number;
-      /** A Dashboard Photo's layout candidate, for the Vehicle it was read for. */
-      layout?: { vehicleId: string; layout: NonNullable<ScanReading["layout"]> };
+      /** The Vehicle the photo was read for: the form is for it from now on. */
+      vehicleId?: string;
+      /**
+       * The odometer matched `vehicleId`, not the Vehicle the form was on: the
+       * form switches to it first, by the Vehicle-select rules.
+       */
+      switchesVehicle?: boolean;
+      /** A Dashboard Photo's layout candidate, for `vehicleId`. */
+      layout?: DashboardLayout;
     };
+
+/** What a Scan has left on a form: nothing, on a new form or an Edit Fill-Up. */
+function blankScan(): Pick<
+  FillUpForm,
+  "scanTags" | "photos" | "dateFromPhoto" | "layoutCandidate" | "gaugeQuestionSkipped"
+> {
+  return {
+    scanTags: {},
+    photos: {},
+    dateFromPhoto: null,
+    layoutCandidate: null,
+    gaugeQuestionSkipped: false,
+  };
+}
 
 /** A blank Log Fill-Up form. */
 export function newFillUpForm(): FillUpForm {
@@ -231,10 +263,7 @@ export function newFillUpForm(): FillUpForm {
     daysAgo: 0,
     stationName: "",
     notes: "",
-    scanTags: {},
-    photos: {},
-    dateFromPhoto: null,
-    layoutCandidate: null,
+    ...blankScan(),
   };
 }
 
@@ -249,10 +278,7 @@ export function fillUpFormOf(fillUp: FillUp): FillUpForm {
     daysAgo: 0,
     stationName: fillUp.stationName ?? "",
     notes: fillUp.notes ?? "",
-    scanTags: {},
-    photos: {},
-    dateFromPhoto: null,
-    layoutCandidate: null,
+    ...blankScan(),
   };
 }
 
@@ -266,7 +292,8 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
     case "vehicleSelected": {
       // The grade follows the new Vehicle, and marks belong to the last one's
       // gauge. The rider picking another Vehicle says the Dashboard Photo
-      // wasn't this one's: its layout teaches nothing.
+      // wasn't this one's: its layout teaches nothing. Its gauge question is
+      // a new one.
       const { gauge: _gauge, ...scanTags } = form.scanTags;
       return {
         ...form,
@@ -275,6 +302,7 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
         gaugeReading: null,
         scanTags,
         layoutCandidate: null,
+        gaugeQuestionSkipped: false,
       };
     }
     case "fuelVariantSelected":
@@ -292,10 +320,20 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       return { ...form, stationName: action.text };
     case "notesTyped":
       return { ...form, notes: action.text };
+    case "gaugeQuestionSkipped":
+      return { ...form, gaugeQuestionSkipped: true };
     case "formCleared":
       return newFillUpForm();
-    case "scanRead":
-      return applyScan(form, action);
+    case "scanRead": {
+      const { vehicleId, switchesVehicle } = action;
+      if (vehicleId === undefined) return applyScan(form, action);
+      // The odometer fits another Vehicle: switch first, so its reset
+      // doesn't clear the gauge read off the matched Vehicle.
+      const forVehicle = switchesVehicle
+        ? fillUpFormReducer(form, { type: "vehicleSelected", vehicleId })
+        : { ...form, vehicleId };
+      return applyScan(forVehicle, action);
+    }
   }
 }
 
@@ -307,6 +345,7 @@ function applyScan(
     fields,
     gauge,
     daysAgo,
+    vehicleId,
     layout,
   }: Extract<FillUpFormAction, { type: "scanRead" }>
 ): FillUpForm {
@@ -331,14 +370,18 @@ function applyScan(
     scanTags[field] = SCAN_TAG_OF[reading.status];
   }
   const photos = { ...form.photos, [slot]: photoUri };
-  const layoutCandidate: DashboardLayoutCandidate | null = layout
-    ? {
-        ...layout,
-        odometer:
-          fields.odometer && fields.odometer.status !== "not-found" ? fields.odometer.value : null,
-        gaugeReading: gauge && gauge.status !== "not-found" ? gauge.value : null,
-      }
-    : form.layoutCandidate;
+  const layoutCandidate: DashboardLayoutCandidate | null =
+    layout && vehicleId
+      ? {
+          vehicleId,
+          layout,
+          odometer:
+            fields.odometer && fields.odometer.status !== "not-found"
+              ? fields.odometer.value
+              : null,
+          gaugeReading: gauge && gauge.status !== "not-found" ? gauge.value : null,
+        }
+      : form.layoutCandidate;
   const scanned = { ...form, inputs, gaugeReading, scanTags, photos, layoutCandidate };
   // The Pump Photo's time wins: that is when the rider paid.
   if (daysAgo !== undefined && (slot === "pump" || form.dateFromPhoto !== "pump")) {
@@ -375,48 +418,164 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
 }
 
 /**
- * Where a Scan photo belongs and which fields it fills: a dashboard is the
- * Dashboard Photo and fills the Odometer (and the Gauge Reading, when the
- * Vehicle has a gauge), a pump display is the Pump Photo and fills Fuel and
- * Cost, whichever slot it was taken in. A photo the Scan Reader can't tell
- * stays in its slot. The pump's price per unit only checked the amounts, so
- * no field takes it. A Dashboard Photo whose odometer matched another
- * Vehicle names it, for the form to switch to.
+ * The form action for a Scan photo read in the `tapped` slot, for the
+ * Vehicle the form is on. A dashboard is the Dashboard Photo and fills the
+ * Odometer (and the Gauge Reading, when the Vehicle has a gauge), a pump
+ * display is the Pump Photo and fills Fuel and Cost, whichever slot it was
+ * taken in. A photo the Scan Reader can't tell stays in its slot. The
+ * pump's price per unit only checked the amounts, so no field takes it. A
+ * Dashboard Photo whose odometer matched another Vehicle switches the form
+ * to it. A gallery photo's taken-at time (`takenAtMs`) sets the day.
  */
-export function scanPlacement(
-  slot: ScanSlot,
-  reading: Pick<ScanReading, "kind" | "fields"> & {
-    matchedVehicleId?: string | null;
-    gauge?: ScanGaugeReading | null;
-    layout?: ScanReading["layout"];
+export function scanReadOf(
+  tapped: ScanPhotoKind,
+  { photoUri, reading }: {
+    photoUri: string;
+    reading: Pick<ScanReading, "kind" | "fields" | "matchedVehicleId" | "gauge" | "layout">;
+  },
+  { vehicleId, takenAtMs, openedAtMs }: {
+    /** The Vehicle the form is on. */
+    vehicleId: string;
+    /** A gallery photo's taken-at time; null for a camera photo. */
+    takenAtMs: number | null;
+    /** When the form opened, which the day is counted back from. */
+    openedAtMs: number;
   }
-): {
-  slot: ScanSlot;
-  fields: Partial<Record<FillUpField, ScanFieldReading>>;
-  vehicleId: string | null;
-  gauge?: ScanGaugeReading;
-  layout?: ScanReading["layout"];
-} {
-  const kind = reading.kind ?? slot;
-  if (kind === "pump") {
+): Extract<FillUpFormAction, { type: "scanRead" }> {
+  const daysAgo = takenAtMs === null ? null : photoDaysAgo(takenAtMs, openedAtMs);
+  const common = { type: "scanRead", photoUri, ...(daysAgo === null ? {} : { daysAgo }) } as const;
+  if ((reading.kind ?? tapped) === "pump") {
     return {
+      ...common,
       slot: "pump",
       fields: { fuel: reading.fields.fuel, cost: reading.fields.cost },
-      vehicleId: null,
+      vehicleId,
     };
   }
-  const placement = {
-    slot: "dashboard" as const,
+  const matched = reading.matchedVehicleId ?? null;
+  return {
+    ...common,
+    slot: "dashboard",
     fields: { odometer: reading.fields.odometer },
-    vehicleId: reading.matchedVehicleId ?? null,
+    vehicleId: matched ?? vehicleId,
+    ...(matched && matched !== vehicleId ? { switchesVehicle: true } : {}),
+    ...(reading.gauge ? { gauge: reading.gauge } : {}),
     ...(reading.layout ? { layout: reading.layout } : {}),
   };
-  return reading.gauge ? { ...placement, gauge: reading.gauge } : placement;
+}
+
+/** The Vehicle's highest Fill-Up, in Interval order, logged no later than `atMs`. */
+function lastFillUpBy(
+  fillUps: readonly FillUp[],
+  vehicleId: string,
+  atMs: number
+): FillUp | null {
+  let last: FillUp | null = null;
+  for (const f of fillUps) {
+    if (f.vehicleId !== vehicleId || f.deletedAt || Date.parse(f.loggedAt) > atMs) continue;
+    if (!last || isBefore(last, f)) last = f;
+  }
+  return last;
+}
+
+/**
+ * What a Scan photo taken at `atMs` is read against, from the camera or the
+ * gallery alike. Each odometer is checked against the last one logged before
+ * the photo was taken, so a backfilled photo isn't held to a later Fill-Up.
+ */
+export function scanContextFor({
+  vehicle,
+  vehicles,
+  fillUps,
+  benchmarkPrice,
+  dashboardLayouts,
+  atMs,
+}: {
+  /** The Vehicle the form is on. */
+  vehicle: Vehicle;
+  /** Every Vehicle in the Garage. */
+  vehicles: readonly Vehicle[];
+  fillUps: readonly FillUp[];
+  /** The selected Fuel Variant's Local Benchmark Price, comparable with the pump's. */
+  benchmarkPrice: number | null;
+  dashboardLayouts: Readonly<Record<string, DashboardLayout>>;
+  atMs: number;
+}): ScanContext {
+  const lastOdometer = (vehicleId: string) =>
+    lastFillUpBy(fillUps, vehicleId, atMs)?.odometer ?? null;
+  return {
+    benchmarkPrice,
+    lastOdometer: lastOdometer(vehicle.id),
+    gauge: vehicle.gauge ?? null,
+    layout: dashboardLayouts[vehicle.id] ?? null,
+    vehicleId: vehicle.id,
+    vehicles: vehicles.map((v) => ({
+      id: v.id,
+      lastOdometer: lastOdometer(v.id),
+      distanceUnit: v.distanceUnit,
+      gauge: v.gauge ?? null,
+      layout: dashboardLayouts[v.id] ?? null,
+    })),
+  };
+}
+
+/** Whether a Scan put this value in the form, and the rider hasn't changed it since. */
+function stillAsScanned(form: Pick<FillUpForm, "scanTags">, field: ScanTagged): boolean {
+  const tag = form.scanTags[field];
+  return tag === "scanned" || tag === "check";
+}
+
+function gaugeLabel(reading: GaugeReading, gauge: Gauge | null | undefined): string {
+  if (reading === "reserve") return "Reserve";
+  if (reading === 0) return "Empty";
+  return (
+    gaugeRowMarks(gauge)?.find((mark) => mark.reading === reading)?.accessibilityLabel ??
+    String(reading)
+  );
+}
+
+/**
+ * The values each photo slot shows beside its thumbnail: what the Scan read
+ * off that photo and the rider hasn't changed since, or "Nothing read".
+ */
+export function scanSlotValues(
+  form: Pick<FillUpForm, "photos" | "scanTags" | "inputs" | "gaugeReading">,
+  vehicle: Vehicle
+): Partial<Record<ScanPhotoKind, string>> {
+  const values: Record<ScanPhotoKind, () => string[]> = {
+    dashboard: () => {
+      const odometer = parsePositive(form.inputs.odometer);
+      return [
+        ...(stillAsScanned(form, "odometer")
+          ? [odometer === null ? form.inputs.odometer : formatOdometer(odometer, vehicle)]
+          : []),
+        ...(stillAsScanned(form, "gauge") && form.gaugeReading !== null
+          ? [gaugeLabel(form.gaugeReading, vehicle.gauge)]
+          : []),
+      ];
+    },
+    pump: () => {
+      const cost = parsePositive(form.inputs.cost);
+      return [
+        ...(stillAsScanned(form, "fuel") ? [`${form.inputs.fuel} ${vehicle.volumeUnit}`] : []),
+        ...(stillAsScanned(form, "cost")
+          ? [cost === null ? form.inputs.cost : formatCurrency(cost, vehicle.currency)]
+          : []),
+      ];
+    },
+  };
+  const shown: Partial<Record<ScanPhotoKind, string>> = {};
+  for (const slot of SCAN_PHOTO_KINDS) {
+    if (!form.photos[slot]) continue;
+    const read = values[slot]();
+    shown[slot] = read.length > 0 ? read.join(" · ") : "Nothing read";
+  }
+  return shown;
 }
 
 /** The first Scan slot without a photo, in the order they are taken; null when both have one. */
-export function nextEmptySlot(photos: Partial<Record<ScanSlot, string>>): ScanSlot | null {
-  return (["dashboard", "pump"] as const).find((slot) => !photos[slot]) ?? null;
+export function nextEmptySlot(photos: Partial<Record<ScanPhotoKind, string>>): ScanPhotoKind | null {
+  return SCAN_PHOTO_KINDS.find((slot) => !photos[slot]) ?? null;
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

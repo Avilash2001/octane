@@ -119,7 +119,7 @@ describe("Scan Fill-Up shortcut", () => {
     });
     expect(screen.getByText(PUMP_GUIDE)).toBeTruthy();
     expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
-    expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
   });
 
   it("just reopens a Fill-Up Draft that has both photos", async () => {
@@ -137,7 +137,7 @@ describe("Scan Fill-Up shortcut", () => {
     await renderLogFillUp(port, storage);
 
     await screen.findByTestId("scan-slot-pump-thumbnail");
-    expect(screen.getByRole("button", { name: "Discard draft" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Discard Fill-Up Draft" })).toBeTruthy();
     expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
   });
 

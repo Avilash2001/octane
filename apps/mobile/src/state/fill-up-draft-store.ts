@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ScanPort } from "@/services/scan-port";
+import { deleteScanPhotos, type ScanPort } from "@/services/scan-port";
 import {
   FILL_UP_DRAFT_META_KEY,
   type OctaneStorageAdapter,
 } from "@/services/storage-shared";
+import { useOrderedMetaWrites } from "@/state/ordered-meta-writes";
 import {
   fillUpDraftExpiresAtMs,
-  fillUpDraftPhotos,
+  fillUpDraftOutlives,
   isFillUpDraftLive,
   parseFillUpDraft,
   serializeFillUpDraft,
@@ -15,39 +16,23 @@ import {
 
 /**
  * This phone's one Fill-Up Draft, kept in a device-only meta key (it never
- * syncs). Ending it, however it ends, deletes its photos.
+ * syncs). Ending it, however it ends, deletes its photos. A failed write
+ * costs the draft only if the app is killed before the next one.
  */
 export function useFillUpDraftStore(storage: OctaneStorageAdapter, scanPort: ScanPort) {
   const [fillUpDraft, setFillUpDraft] = useState<FillUpDraft | null>(null);
   // Read synchronously, so ending right after a save sees the saved photos.
   const draftRef = useRef<FillUpDraft | null>(null);
-  // Writes land in the order they were asked for, so a late save can't
-  // bring back a draft that has since ended.
-  const writesRef = useRef<Promise<void>>(Promise.resolve());
+  const writeMeta = useOrderedMetaWrites(storage);
+  const write = useCallback(
+    (value: string) => writeMeta(FILL_UP_DRAFT_META_KEY, value),
+    [writeMeta]
+  );
 
   const setDraft = useCallback((draft: FillUpDraft | null) => {
     draftRef.current = draft;
     setFillUpDraft(draft);
   }, []);
-
-  const write = useCallback(
-    (value: string) => {
-      const next = writesRef.current
-        .then(() => storage.setMetaValue(FILL_UP_DRAFT_META_KEY, value))
-        // A failed write costs the draft only if the app is killed before the next one.
-        .catch(() => {});
-      writesRef.current = next;
-      return next;
-    },
-    [storage]
-  );
-
-  const deletePhotosOf = useCallback(
-    (draft: FillUpDraft) => {
-      for (const uri of fillUpDraftPhotos(draft)) void scanPort.deletePhoto(uri);
-    },
-    [scanPort]
-  );
 
   /** Starts or updates the draft with the form as it stands. */
   const saveFillUpDraft = useCallback(
@@ -58,14 +43,23 @@ export function useFillUpDraftStore(storage: OctaneStorageAdapter, scanPort: Sca
     [setDraft, write]
   );
 
-  /** Seal, Discard draft or expiry: the draft and its photos go. */
+  /** Seal, Discard draft, expiry or its Vehicle gone: the draft and its photos go. */
   const endFillUpDraft = useCallback(async () => {
     const ending = draftRef.current;
     if (!ending) return;
     setDraft(null);
-    deletePhotosOf(ending);
+    deleteScanPhotos(scanPort, ending.form.photos);
     await write("");
-  }, [deletePhotosOf, setDraft, write]);
+  }, [scanPort, setDraft, write]);
+
+  /** Ends the draft when its Vehicle is no longer among these (archived, or deleted elsewhere). */
+  const endFillUpDraftWithout = useCallback(
+    (liveVehicleIds: readonly string[]) => {
+      const draft = draftRef.current;
+      if (draft && !fillUpDraftOutlives(draft, liveVehicleIds)) void endFillUpDraft();
+    },
+    [endFillUpDraft]
+  );
 
   /** Takes in the stored draft at launch; one that expired while the app was closed ends now. */
   const hydrateFillUpDraft = useCallback(
@@ -86,8 +80,8 @@ export function useFillUpDraftStore(storage: OctaneStorageAdapter, scanPort: Sca
   const forgetFillUpDraftAfterErase = useCallback(() => {
     const erased = draftRef.current;
     setDraft(null);
-    if (erased) deletePhotosOf(erased);
-  }, [deletePhotosOf, setDraft]);
+    if (erased) deleteScanPhotos(scanPort, erased.form.photos);
+  }, [scanPort, setDraft]);
 
   // A draft ends three hours after it started, even with the sheet open.
   useEffect(() => {
@@ -103,6 +97,7 @@ export function useFillUpDraftStore(storage: OctaneStorageAdapter, scanPort: Sca
     fillUpDraft,
     saveFillUpDraft,
     endFillUpDraft,
+    endFillUpDraftWithout,
     hydrateFillUpDraft,
     forgetFillUpDraftAfterErase,
   };

@@ -1,8 +1,8 @@
 /**
- * Turns a camera frame's pixels into the small, upright luma (brightness)
- * plane the Scan Reader's gauge analysis reads. Runs inside the camera's frame
- * worklet (hence the `"worklet"` directive), and is pure, so it also runs
- * under `node --test`.
+ * Turns a camera frame's (or a still photo's) pixels into the small, upright
+ * luma (brightness) plane the Scan Reader's gauge analysis reads. Runs inside
+ * the camera's frame worklet (hence the `"worklet"` directives), and is pure,
+ * so it also runs under `node --test`.
  */
 
 /** How a frame's pixels sit in its buffer. */
@@ -22,11 +22,34 @@ export interface PixelLayout {
   orientation: "up" | "right" | "down" | "left";
 }
 
-/** A plain-array luma plane, so it can cross from the worklet to the JS thread. */
-export interface SampledLuma {
+/** The long side of the luma plane the gauge analysis reads, in pixels. */
+export const LONG_SIDE = 320;
+
+/** Where each colour sits among a pixel's bytes. */
+interface Channels {
+  bytesPerPixel: number;
+  red: number;
+  green: number;
+  blue: number;
+}
+
+/** A pixel's brightness (Rec. 601 luma) from its red, green and blue bytes. */
+function lumaOfRgb(pixels: Uint8Array, i: number, { red, green, blue }: Channels): number {
+  "worklet";
+  return (
+    0.299 * (pixels[i + red] ?? 0) + 0.587 * (pixels[i + green] ?? 0) + 0.114 * (pixels[i + blue] ?? 0)
+  );
+}
+
+/**
+ * A brightness (luma) plane, one value per pixel, row by row: the Scan
+ * Reader's bytes by default, a plain array where it crosses from the worklet
+ * to the JS thread, floats inside the gauge analysis.
+ */
+export interface ScanLumaPlane<Data extends ArrayLike<number> = Uint8Array> {
   width: number;
   height: number;
-  data: number[];
+  data: Data;
 }
 
 /**
@@ -37,8 +60,8 @@ export interface SampledLuma {
 export function sampleLuma(
   pixels: Uint8Array,
   layout: PixelLayout,
-  longSide = 320
-): SampledLuma {
+  longSide = LONG_SIDE
+): ScanLumaPlane<number[]> {
   "worklet";
   const { width, height, bytesPerRow, format, orientation } = layout;
   const sideways = orientation === "left" || orientation === "right";
@@ -48,16 +71,21 @@ export function sampleLuma(
   const outWidth = Math.floor(uprightWidth / step);
   const outHeight = Math.floor(uprightHeight / step);
 
-  const bytesPerPixel = format === "y" ? 1 : format === "rgb" ? Math.floor(bytesPerRow / width) : 4;
-  const red = format === "bgra" ? 2 : 0;
-  const blue = format === "bgra" ? 0 : 2;
+  const channels: Channels | null =
+    format === "y"
+      ? null
+      : {
+          bytesPerPixel: format === "rgb" ? Math.floor(bytesPerRow / width) : 4,
+          red: format === "bgra" ? 2 : 0,
+          green: 1,
+          blue: format === "bgra" ? 0 : 2,
+        };
+  const bytesPerPixel = channels?.bytesPerPixel ?? 1;
 
   const brightnessAt = (x: number, y: number): number => {
     const i = y * bytesPerRow + x * bytesPerPixel;
-    if (format === "y") return pixels[i] ?? 0;
-    return (
-      0.299 * (pixels[i + red] ?? 0) + 0.587 * (pixels[i + 1] ?? 0) + 0.114 * (pixels[i + blue] ?? 0)
-    );
+    if (!channels) return pixels[i] ?? 0;
+    return lumaOfRgb(pixels, i, channels);
   };
 
   const samples = Math.min(step, 2);
@@ -87,6 +115,69 @@ export function sampleLuma(
         }
       }
       data[v * outWidth + u] = Math.round(sum / (samples * samples));
+    }
+  }
+  return { width: outWidth, height: outHeight, data };
+}
+
+/** Byte orders a decoded photo's pixels come in (react-native-nitro-image's `PixelFormat`). */
+export type PhotoPixelFormat =
+  | "ARGB"
+  | "BGRA"
+  | "ABGR"
+  | "RGBA"
+  | "XRGB"
+  | "BGRX"
+  | "XBGR"
+  | "RGBX"
+  | "RGB"
+  | "BGR"
+  | "unknown";
+
+const PHOTO_CHANNELS: Record<Exclude<PhotoPixelFormat, "unknown">, Channels> = {
+  ARGB: { bytesPerPixel: 4, red: 1, green: 2, blue: 3 },
+  XRGB: { bytesPerPixel: 4, red: 1, green: 2, blue: 3 },
+  BGRA: { bytesPerPixel: 4, red: 2, green: 1, blue: 0 },
+  BGRX: { bytesPerPixel: 4, red: 2, green: 1, blue: 0 },
+  ABGR: { bytesPerPixel: 4, red: 3, green: 2, blue: 1 },
+  XBGR: { bytesPerPixel: 4, red: 3, green: 2, blue: 1 },
+  RGBA: { bytesPerPixel: 4, red: 0, green: 1, blue: 2 },
+  RGBX: { bytesPerPixel: 4, red: 0, green: 1, blue: 2 },
+  RGB: { bytesPerPixel: 3, red: 0, green: 1, blue: 2 },
+  BGR: { bytesPerPixel: 3, red: 2, green: 1, blue: 0 },
+};
+
+/**
+ * A still photo's brightness plane, from its decoded, upright pixels
+ * (tightly packed rows), shrunk as a camera frame's is. Null for a byte
+ * order it doesn't know: the gauge then goes unread, the text still counts.
+ */
+export function photoLuma({
+  pixels,
+  width,
+  height,
+  pixelFormat,
+}: {
+  pixels: Uint8Array;
+  width: number;
+  height: number;
+  pixelFormat: PhotoPixelFormat;
+}): ScanLumaPlane | null {
+  if (pixelFormat === "unknown") return null;
+  const channels = PHOTO_CHANNELS[pixelFormat];
+  const bytesPerRow = width * channels.bytesPerPixel;
+  const step = Math.max(1, Math.ceil(Math.max(width, height) / LONG_SIDE));
+  const outWidth = Math.floor(width / step);
+  const outHeight = Math.floor(height / step);
+  const data = new Uint8Array(outWidth * outHeight);
+  for (let v = 0; v < outHeight; v++) {
+    for (let u = 0; u < outWidth; u++) {
+      // Each block's centre pixel: a full-size photo is shrunk before it gets here.
+      const x = u * step + Math.floor(step / 2);
+      const y = v * step + Math.floor(step / 2);
+      data[v * outWidth + u] = Math.round(
+        lumaOfRgb(pixels, y * bytesPerRow + x * channels.bytesPerPixel, channels)
+      );
     }
   }
   return { width: outWidth, height: outHeight, data };

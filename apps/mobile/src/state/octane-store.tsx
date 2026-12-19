@@ -222,18 +222,16 @@ interface OctaneContextValue {
    * Saves a Vehicle's edited details as a change made on this phone. A unit
    * change converts its Fill-Ups too, in the same save, so their stats stay
    * true; a currency change leaves their amounts as they are. Saving nothing
-   * new writes nothing.
-   *
-   * Saving the details form answers the Capacity Nudge for good. A save that
-   * only answers the gauge (`gaugeOnly`, the inline question on a Dashboard
-   * Photo) leaves the nudge asking for the Tank Capacity; its gauge question
-   * is answered by the gauge now set.
+   * new writes nothing. Saving the details form answers the Capacity Nudge
+   * for good.
    */
-  updateVehicle: (
-    vehicleId: string,
-    input: VehicleDetailsInput,
-    options?: { gaugeOnly?: boolean }
-  ) => Promise<Vehicle>;
+  updateVehicle: (vehicleId: string, input: VehicleDetailsInput) => Promise<Vehicle>;
+  /**
+   * Sets a Vehicle's fuel gauge alone, as a change made on this phone: the
+   * inline gauge question on a Dashboard Photo. The Capacity Nudge then asks
+   * for the Tank Capacity alone. A changed gauge forgets the Dashboard Layout.
+   */
+  setVehicleGauge: (vehicleId: string, gauge: Gauge) => Promise<Vehicle>;
   /**
    * The Vehicle the one-time Tank Capacity and gauge nudge asks about, or
    * null. Saving a Vehicle through the form, or dismissing the nudge, retires
@@ -445,6 +443,15 @@ export interface OctaneStoreProviderProps {
   scanPort?: ScanPort;
 }
 
+/**
+ * Whether saving `gauge` edits the Vehicle's gauge, which makes its learned
+ * Dashboard Layout stale. Setting a first gauge changes none: what was
+ * learned of the odometer still holds.
+ */
+function gaugeEdited(target: Vehicle, gauge: Gauge | null | undefined): boolean {
+  return target.gauge != null && JSON.stringify(gauge ?? null) !== JSON.stringify(target.gauge);
+}
+
 export function OctaneStoreProvider({
   children,
   storage = defaultStorageAdapter,
@@ -462,6 +469,7 @@ export function OctaneStoreProvider({
     fillUpDraft,
     saveFillUpDraft,
     endFillUpDraft,
+    endFillUpDraftWithout,
     hydrateFillUpDraft,
     forgetFillUpDraftAfterErase,
   } = useFillUpDraftStore(storage, scanPort);
@@ -538,6 +546,11 @@ export function OctaneStoreProvider({
     () => fillUps.filter((f) => !f.deletedAt),
     [fillUps]
   );
+
+  // The Fill-Up Draft ends with its Vehicle: archived here, or deleted on another phone.
+  useEffect(() => {
+    if (isHydrated) endFillUpDraftWithout(activeVehicles.map((v) => v.id));
+  }, [isHydrated, activeVehicles, fillUpDraft, endFillUpDraftWithout]);
 
   const activeVehicle = useMemo(
     () =>
@@ -997,12 +1010,8 @@ export function OctaneStoreProvider({
   );
 
   const updateVehicle = useCallback(
-    async (vehicleId: string, input: VehicleDetailsInput, options?: { gaugeOnly?: boolean }) => {
+    async (vehicleId: string, input: VehicleDetailsInput) => {
       const target = vehiclesRef.current.find((v) => v.id === vehicleId && !v.deletedAt);
-      // The details form asked for the capacity and gauge; the inline gauge question didn't.
-      const answerNudge = options?.gaugeOnly
-        ? async () => {}
-        : () => retireCapacityNudge(vehicleId);
       if (!target) throw new Error("This Vehicle is no longer in your Garage.");
 
       const tankCapacity =
@@ -1030,7 +1039,7 @@ export function OctaneStoreProvider({
       );
       // Saving the form answers the Tank Capacity nudge, changed or not.
       if (unchanged) {
-        await answerNudge();
+        await retireCapacityNudge(vehicleId);
         return target;
       }
 
@@ -1053,12 +1062,8 @@ export function OctaneStoreProvider({
         : [];
 
       await storage.upsertVehicleWithFillUps(updated, convertedFillUps);
-      // A changed gauge makes the learned layout stale. Setting a first gauge
-      // changes none: what was learned of the odometer still holds.
-      const gaugeEdited =
-        target.gauge != null && JSON.stringify(details.gauge) !== JSON.stringify(target.gauge);
-      if (gaugeEdited) await forgetDashboardLayout(vehicleId);
-      await answerNudge();
+      if (gaugeEdited(target, details.gauge)) await forgetDashboardLayout(vehicleId);
+      await retireCapacityNudge(vehicleId);
       setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
       if (convertedFillUps.length > 0) {
         const byId = new Map(convertedFillUps.map((f) => [f.id, f]));
@@ -1067,6 +1072,21 @@ export function OctaneStoreProvider({
       return updated;
     },
     [forgetDashboardLayout, retireCapacityNudge, storage]
+  );
+
+  const setVehicleGauge = useCallback(
+    async (vehicleId: string, gauge: Gauge) => {
+      const target = vehiclesRef.current.find((v) => v.id === vehicleId && !v.deletedAt);
+      if (!target) throw new Error("This Vehicle is no longer in your Garage.");
+      if (JSON.stringify(target.gauge ?? null) === JSON.stringify(gauge)) return target;
+      const now = new Date().toISOString();
+      const updated: Vehicle = { ...target, gauge, updatedAt: now, localChangedAt: now };
+      await storage.upsertVehicle(updated);
+      if (gaugeEdited(target, gauge)) await forgetDashboardLayout(vehicleId);
+      setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
+      return updated;
+    },
+    [forgetDashboardLayout, storage]
   );
 
   const deleteVehicle = useCallback(
@@ -1622,6 +1642,7 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
+      setVehicleGauge,
       capacityNudgeVehicle,
       dismissCapacityNudge: retireCapacityNudge,
       deleteVehicle,
@@ -1668,6 +1689,7 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
+      setVehicleGauge,
       capacityNudgeVehicle,
       retireCapacityNudge,
       deleteVehicle,

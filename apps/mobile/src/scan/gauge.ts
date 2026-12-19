@@ -18,13 +18,8 @@
  */
 import { NEEDLE_GAUGE_MARKS, type Gauge, type GaugeReading } from "@octane/core";
 import { overlaps, type GaugeLayout } from "./dashboard-layout.ts";
-import type { ScanBox, ScanLumaPlane } from "./scan-reader.ts";
-
-/** The gauge's suggested Gauge Reading, like the text fields' readings. */
-export type ScanGaugeReading =
-  | { status: "read"; value: GaugeReading }
-  | { status: "unsure"; value: GaugeReading }
-  | { status: "not-found" };
+import type { ScanLumaPlane } from "./luma-sampling.ts";
+import type { ScanBox, ScanGaugeReading } from "./scan-reader.ts";
 
 /** One frame's look at the gauge: what it shows, and whether to trust it. */
 type GaugeFrameReading =
@@ -45,12 +40,8 @@ const NOT_FOUND: ScanGaugeReading = { status: "not-found" };
 // ---------------------------------------------------------------------------
 // Images
 
-/** A brightness image, any scale: one number per pixel, row by row. */
-interface Image {
-  width: number;
-  height: number;
-  data: Float32Array;
-}
+/** A brightness image, any scale. */
+type Image = ScanLumaPlane<Float32Array>;
 
 /** The plane shrunk by `factor`, each pixel the mean of its block. */
 function shrink(plane: ScanLumaPlane, factor: number): Image {

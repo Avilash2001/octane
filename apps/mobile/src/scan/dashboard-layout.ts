@@ -11,8 +11,8 @@ import type { ScanBox } from "./scan-reader.ts";
 
 export interface GaugeLayout {
   /**
-   * Where the gauge sat, as fractions (0..1) of the luma plane's width and
-   * height, so a plane sampled at another size still finds it.
+   * Where the gauge sat, as fractions (0..1) of the frame's width and
+   * height, so a frame or photo of another size still finds it.
    */
   box: ScanBox;
   /**
@@ -23,14 +23,29 @@ export interface GaugeLayout {
   unlit?: number;
 }
 
+/**
+ * Both boxes are fractions (0..1) of the upright frame, so a live camera
+ * frame and a full-size gallery photo share one layout.
+ */
 export interface DashboardLayout {
-  /** Where the odometer sat: its box in the recognised text's frame pixels. */
+  /** Where the odometer sat, as fractions of the frame. */
   odometer?: ScanBox;
   gauge?: GaugeLayout;
 }
 
+/** A box in frame pixels as fractions (0..1) of the frame's size. */
+export function fractionOfFrame(box: ScanBox, size: { width: number; height: number }): ScanBox {
+  return {
+    x: box.x / size.width,
+    y: box.y / size.height,
+    width: box.width / size.width,
+    height: box.height / size.height,
+  };
+}
+
 /**
- * Whether a box sits where a layout says something is: its centre inside the
+ * Whether a box sits where a layout says something is (both in the same
+ * units): its centre inside the
  * layout's box, give or take one text height in every direction.
  */
 export function sitsAt(box: ScanBox, at: ScanBox): boolean {

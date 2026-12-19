@@ -39,6 +39,7 @@ describe("fillUpFormReducer", () => {
       photos: {},
       dateFromPhoto: null,
       layoutCandidate: null,
+      gaugeQuestionSkipped: false,
     });
   });
 
@@ -64,6 +65,7 @@ describe("fillUpFormReducer", () => {
       photos: {},
       dateFromPhoto: null,
       layoutCandidate: null,
+      gaugeQuestionSkipped: false,
     });
   });
 
@@ -103,6 +105,14 @@ describe("fillUpFormReducer", () => {
       fuelVariantOverride: null,
       gaugeReading: null,
     });
+  });
+
+  it("keeps the gauge question skipped, until another Vehicle is picked", () => {
+    const skipped = fillUpFormReducer(newFillUpForm(), { type: "gaugeQuestionSkipped" });
+    assert.equal(skipped.gaugeQuestionSkipped, true);
+    assert.deepEqual(JSON.parse(JSON.stringify(skipped)), skipped);
+    const switched = fillUpFormReducer(skipped, { type: "vehicleSelected", vehicleId: "veh-2" });
+    assert.equal(switched.gaugeQuestionSkipped, false);
   });
 
   it("changes only the field each named action sets", () => {
@@ -225,6 +235,39 @@ describe("fillUpFormReducer", () => {
       });
     });
 
+    it("ties the form to the Vehicle the photo was read for", () => {
+      const form = fillUpFormReducer(
+        { ...newFillUpForm(), fuelVariantOverride: "petrol_xp95" },
+        { ...PUMP_READ, vehicleId: "veh-1" } as FillUpFormAction
+      );
+      assert.equal(form.vehicleId, "veh-1");
+      assert.equal(form.fuelVariantOverride, "petrol_xp95");
+    });
+
+    it("switches to the Vehicle a Dashboard Photo's odometer matched, by the Vehicle-select rules", () => {
+      const onCreta: FillUpForm = {
+        ...newFillUpForm(),
+        vehicleId: "veh-1",
+        fuelVariantOverride: "petrol_xp95",
+        gaugeReading: 2,
+      };
+      const form = fillUpFormReducer(onCreta, {
+        type: "scanRead",
+        slot: "dashboard",
+        photoUri: "file:///cache/dashboard-1.jpg",
+        fields: { odometer: { status: "read", value: "4350" } },
+        gauge: { status: "read", value: 3 },
+        vehicleId: "veh-2",
+        switchesVehicle: true,
+        layout: { odometer: { x: 0.1, y: 0.2, width: 0.15, height: 0.06 } },
+      });
+      assert.equal(form.vehicleId, "veh-2");
+      assert.equal(form.fuelVariantOverride, null);
+      assert.equal(form.gaugeReading, 3);
+      assert.equal(form.inputs.odometer, "4350");
+      assert.equal(form.layoutCandidate?.vehicleId, "veh-2");
+    });
+
     it("names the first field to check, in form order", () => {
       assert.equal(firstFieldToCheck(fillUpFormReducer(newFillUpForm(), PUMP_READ)), "cost");
       assert.equal(firstFieldToCheck(newFillUpForm()), null);
@@ -246,14 +289,15 @@ describe("fillUpFormReducer", () => {
 });
 
 describe("fillUpFormReducer: the Dashboard Layout candidate", () => {
-  const ODOMETER_BOX = { x: 130, y: 240, width: 150, height: 60 };
+  const ODOMETER_BOX = { x: 0.13, y: 0.24, width: 0.15, height: 0.06 };
   const scanned = fillUpFormReducer(newFillUpForm(), {
     type: "scanRead",
     slot: "dashboard",
     photoUri: "file:///cache/dashboard.jpg",
     fields: { odometer: { status: "read", value: "18520" } },
     gauge: { status: "read", value: 3 },
-    layout: { vehicleId: "veh-1", layout: { odometer: ODOMETER_BOX } },
+    vehicleId: "veh-1",
+    layout: { odometer: ODOMETER_BOX },
   });
 
   it("keeps a Dashboard Photo's layout with the odometer and Gauge Reading it read", () => {

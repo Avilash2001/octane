@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 import { dashboardLayoutMetaKey, type OctaneStorageAdapter } from "@/services/storage-shared";
+import { useOrderedMetaWrites } from "@/state/ordered-meta-writes";
 import {
   parseDashboardLayout,
   serializeDashboardLayout,
@@ -8,24 +9,15 @@ import {
 
 /**
  * Each Vehicle's Dashboard Layout, kept in device-only `scan:` meta keys: it
- * never syncs, Erase Data clears it, signing out doesn't.
+ * never syncs, Erase Data clears it, signing out doesn't. A lost write costs
+ * only a little speed on the next Scan.
  */
 export function useDashboardLayoutStore(storage: OctaneStorageAdapter) {
   const [dashboardLayouts, setDashboardLayouts] = useState<Record<string, DashboardLayout>>({});
-  // Writes land in the order they were asked for, so a late save can't
-  // bring back a layout that has since been reset.
-  const writesRef = useRef<Promise<void>>(Promise.resolve());
-
+  const writeMeta = useOrderedMetaWrites(storage);
   const write = useCallback(
-    (vehicleId: string, value: string) => {
-      const next = writesRef.current
-        .then(() => storage.setMetaValue(dashboardLayoutMetaKey(vehicleId), value))
-        // A lost layout costs only a little speed on the next Scan.
-        .catch(() => {});
-      writesRef.current = next;
-      return next;
-    },
-    [storage]
+    (vehicleId: string, value: string) => writeMeta(dashboardLayoutMetaKey(vehicleId), value),
+    [writeMeta]
   );
 
   /** Reads the stored layouts of these Vehicles, at launch. */

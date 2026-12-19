@@ -7,14 +7,12 @@ import { CircleIconButton } from "@/components/circle-icon-button";
 import { obsidian, radius, typography } from "@/theme";
 import {
   readScan,
+  withFrame,
   type ScanContext,
   type ScanFrame,
   type ScanReading,
 } from "@/scan/scan-reader";
 import type { ScanPort, ScanViewfinderHandle } from "@/services/scan-port";
-
-/** Frames a capture votes across: the last few seconds of a live camera. */
-const MAX_FRAMES = 15;
 
 export interface ScanCapture {
   photoUri: string;
@@ -66,8 +64,11 @@ export function ScanCamera({
 
   const onFrame = (frame: ScanFrame) => {
     if (snapping.current) return;
-    frames.current = [...frames.current, frame].slice(-MAX_FRAMES);
-    if (readScan(frames.current, context).steady) void snap();
+    // The last few seconds, one frame per interval of the camera's cadence.
+    const kept = withFrame(frames.current, frame);
+    frames.current = kept;
+    if (kept[kept.length - 1] !== frame) return;
+    if (readScan(kept, context).steady) void snap();
   };
 
   return (

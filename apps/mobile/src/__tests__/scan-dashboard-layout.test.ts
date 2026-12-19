@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import { readScan, type ScanContext, type ScanLumaPlane } from "../scan/scan-reader.ts";
 import type { Gauge } from "@octane/core";
 import type { GaugeLayout } from "../scan/dashboard-layout.ts";
-import { dashboardFrame, pumpFrame } from "./scan-frames.ts";
+import { dashboardFrame, pumpFrame, scaled } from "./scan-frames.ts";
 import { barGaugeBox, barGaugeLuma } from "./scan-luma.ts";
 
 /**
@@ -16,8 +16,11 @@ const NEW_VEHICLE: ScanContext = { benchmarkPrice: null, lastOdometer: 300 };
 /** The clock on top, the odometer below it, the trip meter at the bottom. */
 const CLUSTER = dashboardFrame(["10:45"], ["620", "km"], ["320"]);
 
-/** Where `frameOf` draws the second row's first word, "620". */
-const ODOMETER_BOX = { x: 0, y: 120, width: 90, height: 60 };
+/**
+ * Where `frameOf` draws the second row's first word, "620", as fractions of
+ * its 1000 × 1000 frame.
+ */
+const ODOMETER_BOX = { x: 0, y: 0.12, width: 0.09, height: 0.06 };
 
 describe("Scan Reader: Dashboard Layout", () => {
   it("can't tell the odometer from a trip meter that also fits, without a layout", () => {
@@ -39,7 +42,7 @@ describe("Scan Reader: Dashboard Layout", () => {
     const reading = readScan([labelled, labelled, labelled], {
       benchmarkPrice: null,
       lastOdometer: 18000,
-      layout: { odometer: { x: 600, y: 900, width: 150, height: 60 } },
+      layout: { odometer: { x: 0.6, y: 0.9, width: 0.15, height: 0.06 } },
     });
     assert.deepEqual(reading.fields.odometer, { status: "read", value: "18520" });
   });
@@ -50,8 +53,22 @@ describe("Scan Reader: Dashboard Layout", () => {
       benchmarkPrice: null,
       lastOdometer: 18000,
     });
-    // "ODO" (3 characters) and its gap come first on the line.
-    assert.deepEqual(reading.layout, { odometer: { x: 130, y: 0, width: 150, height: 60 } });
+    // "ODO" (3 characters) and its gap come first on the line: fractions of the frame.
+    assert.deepEqual(reading.layout, { odometer: { x: 0.13, y: 0, width: 0.15, height: 0.06 } });
+  });
+
+  it("finds the odometer where a live photo taught it in a gallery photo of another size", () => {
+    const learned = readScan([CLUSTER, CLUSTER, CLUSTER], {
+      ...NEW_VEHICLE,
+      layout: { odometer: ODOMETER_BOX },
+    }).layout;
+    assert.ok(learned?.odometer, "an odometer layout");
+
+    // The same cluster in a full-size gallery photo: three times the pixels.
+    const still = scaled(CLUSTER, 3);
+    const reading = readScan([still], { ...NEW_VEHICLE, layout: learned });
+    assert.deepEqual(reading.fields.odometer, { status: "read", value: "620" });
+    assert.deepEqual(reading.layout?.odometer, learned.odometer);
   });
 
   it("keeps what the saved layout knew that this photo didn't show", () => {
@@ -63,7 +80,7 @@ describe("Scan Reader: Dashboard Layout", () => {
       layout: { odometer: ODOMETER_BOX, gauge },
     });
     assert.deepEqual(reading.layout, {
-      odometer: { x: 130, y: 0, width: 150, height: 60 },
+      odometer: { x: 0.13, y: 0, width: 0.15, height: 0.06 },
       gauge,
     });
   });

@@ -2,13 +2,15 @@
  * The device Scan port: VisionCamera v5 streams frames through its worklets
  * frame output, and ML Kit (bundled, Latin only, via
  * react-native-vision-camera-ocr-plus) reads the text in each, sent with a
- * small upright luma plane of the same frame for the gauge. Gallery
- * imports come through the system photo picker (expo-image-picker) and are
- * read as stills by the same ML Kit recogniser. Not unit
- * tested, like the other device ports: jest swaps it for a fake, and web gets
- * `scan-device.web.ts`, so neither loads the native modules.
+ * small upright luma plane of the same frame for the gauge. A photo file in
+ * the cache (a gallery import through the system photo picker, or a photo
+ * taken earlier) is read as a still by the same ML Kit recogniser, with its
+ * luma from its decoded pixels (react-native-nitro-image). Not unit tested,
+ * like the other device ports: jest swaps it for a fake, and web gets
+ * `scan-device.web.ts`, so neither loads the native modules. The pure parts
+ * (`luma-sampling.ts`, `photo-exif.ts`) are tested under `node --test`.
  */
-import { File } from "expo-file-system";
+import { File, FileMode } from "expo-file-system";
 import { launchImageLibraryAsync } from "expo-image-picker";
 import React, { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import { Linking, View } from "react-native";
@@ -29,8 +31,14 @@ import {
   type TextRecognitionOptions,
 } from "react-native-vision-camera-ocr-plus";
 import { scheduleOnRN } from "react-native-worklets";
-import { sampleLuma, type PixelLayout, type SampledLuma } from "@/scan/luma-sampling";
-import { exifRotationDegrees, exifTakenAtMs } from "@/scan/photo-exif";
+import {
+  LONG_SIDE,
+  photoLuma,
+  sampleLuma,
+  type PixelLayout,
+  type ScanLumaPlane,
+} from "@/scan/luma-sampling";
+import { exifRotationDegrees, exifTakenAtMs, jpegRotationDegrees } from "@/scan/photo-exif";
 import type { ScanBox, ScanFrame } from "@/scan/scan-reader";
 import type {
   CameraPermissionStatus,
@@ -66,7 +74,7 @@ function boxOf(frame: { x: number; y: number; width: number; height: number } | 
  * (iOS), or worked out from the RGB pixels ML Kit needs on Android. Null for
  * a format it can't read; the gauge then goes unread, the text still counts.
  */
-function lumaOf(frame: Frame): SampledLuma | null {
+function lumaOf(frame: Frame): ScanLumaPlane<number[]> | null {
   "worklet";
   try {
     const { pixelFormat, orientation } = frame;
@@ -104,8 +112,24 @@ function lumaOf(frame: Frame): SampledLuma | null {
   }
 }
 
-function scanFrameOf(text: RecognisedText, luma: SampledLuma | null): ScanFrame {
+/** A live frame's upright size: a sideways frame's width and height swap. */
+function uprightSizeOf(frame: Frame): ScanFrame["size"] {
+  "worklet";
+  const sideways = frame.orientation === "left" || frame.orientation === "right";
+  return sideways
+    ? { width: frame.height, height: frame.width }
+    : { width: frame.width, height: frame.height };
+}
+
+function scanFrameOf(
+  text: RecognisedText,
+  luma: ScanLumaPlane<ArrayLike<number>> | null,
+  size: ScanFrame["size"],
+  atMs?: number
+): ScanFrame {
   return {
+    size,
+    ...(atMs === undefined ? {} : { atMs }),
     ...(luma
       ? { luma: { width: luma.width, height: luma.height, data: Uint8Array.from(luma.data) } }
       : {}),
@@ -133,14 +157,19 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
     const onFrameRef = useRef(onFrame);
     onFrameRef.current = onFrame;
     // `scanText` returns ML Kit's latest finished result, so the same result
-    // comes back for several frames: count each once.
-    const lastResult = useRef("");
-    const deliver = useCallback((text: RecognisedText, luma: SampledLuma | null) => {
-      const key = JSON.stringify(text.blocks);
-      if (key === lastResult.current) return;
-      lastResult.current = key;
-      onFrameRef.current(scanFrameOf(text, luma));
-    }, []);
+    // comes back for several frames. Each still counts as a frame, with its
+    // own brightness: the camera keeps one per interval (`withFrame`).
+    const deliver = useCallback(
+      (
+        text: RecognisedText,
+        luma: ScanLumaPlane<number[]> | null,
+        size: ScanFrame["size"],
+        atMs: number
+      ) => {
+        onFrameRef.current(scanFrameOf(text, luma, size, atMs));
+      },
+      []
+    );
 
     const frameOutput = useFrameOutput({
       pixelFormat: PIXEL_FORMAT,
@@ -150,7 +179,9 @@ const DeviceViewfinder = forwardRef<ScanViewfinderHandle, ScanViewfinderProps>(
         try {
           const result = scanText(frame);
           // Each text reading carries the brightness of the frame it came with.
-          if (result.blocks.length > 0) scheduleOnRN(deliver, result, lumaOf(frame));
+          if (result.blocks.length > 0) {
+            scheduleOnRN(deliver, result, lumaOf(frame), uprightSizeOf(frame), Date.now());
+          }
         } catch {
           // One unreadable frame; the next one is read.
         } finally {
@@ -194,17 +225,69 @@ function deletePhotoFile(uri: string) {
   }
 }
 
+const pathOf = (uri: string) => uri.replace(/^file:\/\//, "");
+
+/** The Exif orientation's turn, from the file's first bytes. */
+function fileRotationDegrees(uri: string): number {
+  try {
+    const handle = new File(uri).open(FileMode.ReadOnly);
+    try {
+      return jpegRotationDegrees(handle.readBytesSync(128 * 1024));
+    } finally {
+      handle.close();
+    }
+  } catch {
+    return 0;
+  }
+}
+
 /**
- * Stands an imported photo's pixels upright in place. Android's still-photo
- * recogniser decodes the raw pixels and ignores the EXIF orientation, so a
- * phone photo stored sideways would be read sideways; iOS honours the flag.
+ * Stands a cached photo's pixels upright in place, once. Android's
+ * still-photo recogniser and image decoder read the raw pixels and ignore the
+ * EXIF orientation, so a photo stored sideways would be read sideways; the
+ * file saved upright carries no orientation, so it is never turned twice.
+ * iOS honours the flag everywhere.
  */
-async function uprightForRecognition(uri: string, degrees: number) {
+async function standUpright(uri: string, degrees = fileRotationDegrees(uri)) {
   if (process.env.EXPO_OS !== "android" || degrees === 0) return;
-  const path = uri.replace(/^file:\/\//, "");
-  const image = await Images.loadFromFileAsync(path);
+  const image = await Images.loadFromFileAsync(pathOf(uri));
   const upright = await image.rotateAsync(degrees);
-  await upright.saveToFileAsync(path, "jpg", 95);
+  await upright.saveToFileAsync(pathOf(uri), "jpg", 95);
+}
+
+/**
+ * Reads an upright photo file as a still: the text in it, and its
+ * brightness for the gauge, shrunk first as a camera frame's is.
+ */
+async function readStill(uri: string): Promise<ScanFrame[]> {
+  const text = await PhotoRecognizer({ uri });
+  // Decoded upright (iOS draws it by its orientation), at its full size.
+  const image = await Images.loadFromFileAsync(pathOf(uri));
+  const size = { width: image.width, height: image.height };
+  let luma: ScanLumaPlane | null = null;
+  try {
+    // Always redrawn: on iOS only a drawn image has its orientation applied.
+    const scale = Math.min(1, LONG_SIDE / Math.max(size.width, size.height));
+    const small = await image.resizeAsync(
+      Math.max(1, Math.round(size.width * scale)),
+      Math.max(1, Math.round(size.height * scale))
+    );
+    const raw = await small.toRawPixelDataAsync();
+    luma = photoLuma({
+      pixels: new Uint8Array(raw.buffer),
+      width: raw.width,
+      height: raw.height,
+      pixelFormat: raw.pixelFormat,
+    });
+  } catch {
+    // No brightness: the gauge goes unread, the text still counts.
+  }
+  return [scanFrameOf(text, luma, size)];
+}
+
+async function readPhoto(uri: string): Promise<ScanFrame[]> {
+  await standUpright(uri);
+  return readStill(uri);
 }
 
 async function importPhoto(): Promise<ScanImport | null> {
@@ -219,9 +302,9 @@ async function importPhoto(): Promise<ScanImport | null> {
   if (!asset) return null;
   const { uri, exif } = asset;
   try {
-    await uprightForRecognition(uri, exifRotationDegrees(exif));
-    const text = await PhotoRecognizer({ uri });
-    return { uri, frames: [scanFrameOf(text, null)], takenAtMs: exifTakenAtMs(exif) };
+    // The picker read the original's EXIF; its copy may have lost it.
+    await standUpright(uri, exif ? exifRotationDegrees(exif) : undefined);
+    return { uri, frames: await readStill(uri), takenAtMs: exifTakenAtMs(exif) };
   } catch (error) {
     // Unreadable: the copy goes now, as nothing will hold it.
     deletePhotoFile(uri);
@@ -241,6 +324,7 @@ export const deviceScanPort: ScanPort = {
   openSettings: () => Linking.openSettings(),
   Viewfinder: DeviceViewfinder,
   importPhoto,
+  readPhoto,
   async deletePhoto(uri) {
     deletePhotoFile(uri);
   },

@@ -3,12 +3,14 @@
  * of elements, each with a bounding box. Shared by the Scan Reader tests and
  * the Log Fill-Up screen tests' fake ScanPort.
  */
-import type { ScanFrame, ScanTextLine } from "../scan/scan-reader.ts";
+import type { ScanBox, ScanFrame, ScanTextLine } from "../scan/scan-reader.ts";
 
 const CHAR_WIDTH = 30;
 const ROW_HEIGHT = 60;
 const ROW_GAP = 60;
 const ELEMENT_GAP = 40;
+/** The camera frame the rows are drawn in: room for any test's rows. */
+const FRAME_SIZE = { width: 1000, height: 1000 };
 
 /**
  * One frame whose rows are text lines, top to bottom, each a list of
@@ -30,7 +32,31 @@ export function frameOf(rows: readonly (readonly string[])[]): ScanFrame {
     };
   });
   return {
+    size: FRAME_SIZE,
     blocks: lines.map((line) => ({ text: line.text, box: line.box, lines: [line] })),
+  };
+}
+
+/** The same frame at `factor` times the pixels, as a full-size photo of it would be. */
+export function scaled(frame: ScanFrame, factor: number): ScanFrame {
+  const scale = (box: ScanBox): ScanBox => ({
+    x: box.x * factor,
+    y: box.y * factor,
+    width: box.width * factor,
+    height: box.height * factor,
+  });
+  return {
+    ...frame,
+    size: { width: frame.size.width * factor, height: frame.size.height * factor },
+    blocks: frame.blocks.map((block) => ({
+      text: block.text,
+      box: scale(block.box),
+      lines: block.lines.map((line) => ({
+        text: line.text,
+        box: scale(line.box),
+        elements: line.elements.map((element) => ({ ...element, box: scale(element.box) })),
+      })),
+    })),
   };
 }
 
