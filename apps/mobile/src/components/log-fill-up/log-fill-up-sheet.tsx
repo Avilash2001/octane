@@ -194,6 +194,8 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const [cameraDenied, setCameraDenied] = useState(false);
   // Bumped by each Scan, so its "Check this" focus runs once on the new values.
   const [scanCount, setScanCount] = useState(0);
+  // Set when a Dashboard Photo's odometer picked another Vehicle.
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
 
   // Photos live in the private cache only while this form is open (ADR 0005).
   const deletePhotos = (photos: Partial<Record<ScanSlot, string>> = form.photos) => {
@@ -265,9 +267,13 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields } = scanPlacement(tapped, reading);
+    const { slot, fields, vehicleId } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
+    // The odometer fits one other Vehicle: switch first, by the Vehicle-select rules.
+    const matched = vehicleId ? vehicles.find((v) => v.id === vehicleId) : undefined;
+    if (matched) dispatch({ type: "vehicleSelected", vehicleId: matched.id });
+    if (slot === "dashboard") setSwitchedTo(matched?.name ?? null);
     dispatch({ type: "scanRead", slot, photoUri, fields });
     setScanCount((count) => count + 1);
   };
@@ -427,8 +433,20 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             testIDPrefix="fill-up-vehicle"
             options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
             selectedId={vehicle.id}
-            onSelect={(vehicleId) => dispatch({ type: "vehicleSelected", vehicleId })}
+            onSelect={(vehicleId) => {
+              setSwitchedTo(null);
+              dispatch({ type: "vehicleSelected", vehicleId });
+            }}
           />
+        ) : null}
+        {switchedTo ? (
+          <Text
+            testID="fill-up-vehicle-switched"
+            accessibilityLiveRegion="polite"
+            style={[typography.subhead, { color: obsidian.ivoryMuted, paddingHorizontal: 20 }]}
+          >
+            {`Switched to ${switchedTo}: odometer matches`}
+          </Text>
         ) : null}
 
         <SelectorPills
@@ -553,6 +571,12 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
           context={{
             benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
             lastOdometer: previousFillUp?.odometer ?? null,
+            vehicleId: vehicle.id,
+            vehicles: vehicles.map((v) => ({
+              id: v.id,
+              lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
+              distanceUnit: v.distanceUnit,
+            })),
           }}
           onCaptured={(capture) => onCaptured(camera, capture)}
           onClose={() => setCamera(null)}

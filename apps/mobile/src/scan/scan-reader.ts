@@ -12,7 +12,11 @@
  * the checks comes out `unsure`; anything else `not-found`.
  */
 
-import { readDashboardFrame, type DashboardFrameReading } from "./dashboard.ts";
+import {
+  readDashboardFrame,
+  type DashboardFrameReading,
+  type DistanceUnit,
+} from "./dashboard.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
@@ -67,6 +71,21 @@ export interface ScanContext {
    * against it.
    */
   lastOdometer?: number | null;
+  /** The selected Vehicle's id; absent when only that Vehicle is known. */
+  vehicleId?: string | null;
+  /**
+   * Every Vehicle in the garage, the selected one included, for matching a
+   * Dashboard Photo's odometer to the Vehicle it belongs to.
+   */
+  vehicles?: readonly ScanVehicle[];
+}
+
+/** What the Scan Reader knows of each Vehicle in the garage. */
+export interface ScanVehicle {
+  id: string;
+  /** Its last odometer, in its own distance unit; null before its first Fill-Up. */
+  lastOdometer: number | null;
+  distanceUnit: DistanceUnit;
 }
 
 /** What a photo shows, decided from its content, not the slot it was taken in. */
@@ -83,6 +102,12 @@ export type ScanFieldReading =
 export interface ScanReading {
   kind: ScanPhotoKind | null;
   fields: Record<ScanField, ScanFieldReading>;
+  /**
+   * The Vehicle a Dashboard Photo belongs to, only when its odometer fits
+   * exactly one Vehicle and that isn't the selected one; the odometer is then
+   * read against that Vehicle. Null otherwise: Octane never guesses.
+   */
+  matchedVehicleId: string | null;
   /**
    * The same values won the vote across the last few frames and pass the
    * checks: the camera can snap.
@@ -380,9 +405,11 @@ function sum(values: readonly number[]): number {
  */
 export function readScan(frames: readonly ScanFrame[], context: ScanContext): ScanReading {
   const pump = readPump(frames.map((frame) => readPumpFrame(frame, context)), context);
-  const dashboard = readDashboard(
-    frames.map((frame) => readDashboardFrame(frame, context.lastOdometer ?? null))
-  );
+  const dashboardFor = (lastOdometer: number | null) =>
+    readDashboard(frames.map((frame) => readDashboardFrame(frame, lastOdometer)));
+  const selected = dashboardFor(context.lastOdometer ?? null);
+  const match = matchVehicle(context, dashboardFor);
+  const dashboard = match?.dashboard ?? selected;
   const kind: ScanPhotoKind | null =
     pump.evidence > dashboard.evidence
       ? "pump"
@@ -398,7 +425,32 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
       odometer: kind === "pump" ? NOT_FOUND : dashboard.odometer,
     },
     steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
+    matchedVehicleId: kind === "dashboard" ? (match?.vehicleId ?? null) : null,
   };
+}
+
+type DashboardReading = ReturnType<typeof readDashboard>;
+
+/**
+ * The one Vehicle the odometer fits (above its last odometer, within a
+ * sensible distance, in the unit the dashboard shows), when that isn't the
+ * selected Vehicle. None, several, or the selected one itself match nothing.
+ */
+function matchVehicle(
+  context: ScanContext,
+  dashboardFor: (lastOdometer: number | null) => DashboardReading
+): { vehicleId: string; dashboard: DashboardReading } | null {
+  const fitting: { vehicleId: string; dashboard: DashboardReading }[] = [];
+  for (const vehicle of context.vehicles ?? []) {
+    if (vehicle.lastOdometer === null) continue;
+    const dashboard = dashboardFor(vehicle.lastOdometer);
+    const fits =
+      dashboard.odometer.status === "read" &&
+      (dashboard.unit === null || dashboard.unit === vehicle.distanceUnit);
+    if (fits) fitting.push({ vehicleId: vehicle.id, dashboard });
+  }
+  const only = fitting.length === 1 ? fitting[0] : undefined;
+  return only && only.vehicleId !== context.vehicleId ? only : null;
 }
 
 /** The odometer across a capture's frames. */
@@ -407,8 +459,12 @@ function readDashboard(readings: readonly DashboardFrameReading[]) {
   const voters = checked.length > 0 ? checked : readings;
   const voted = vote(voters.map((r) => r.odometer));
   const latest = readings.slice(-STEADY_FRAMES);
+  // The unit the frames showed beside the winning odometer, the latest first.
+  const unit =
+    [...voters].reverse().find((r) => r.odometer === voted && r.unit !== null)?.unit ?? null;
   return {
     evidence: sum(readings.map((r) => r.evidence)),
+    unit,
     odometer:
       voted === undefined
         ? NOT_FOUND
