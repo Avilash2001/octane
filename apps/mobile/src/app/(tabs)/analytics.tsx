@@ -8,9 +8,11 @@ import {
   DriftNote,
   EconomyRangeReadout,
   FuelVariantBreakdown,
+  GaugeCurveList,
   InsightsSectionLabel,
   PricesCheckedLine,
   PumpVsBenchmark,
+  RidingVariationNote,
 } from "@/components/insights/insights-sections";
 import { ScrubberChart } from "@/components/insights/scrubber-chart";
 import { SelectorPills } from "@/components/log-fill-up/selector-pills";
@@ -25,8 +27,10 @@ import {
   buildEconomyRangeReadout,
   buildEconomyBandSeries,
   buildFuelVariantBreakdown,
+  buildGaugeCurve,
   buildPricesCheckedLine,
   buildPumpVsBenchmark,
+  buildRidingVariation,
   buildSpendSeries,
 } from "@/view-models/insights-view-model";
 
@@ -54,6 +58,8 @@ export default function InsightsScreen() {
       drift: buildDriftNote(analytics),
       economyRange: buildEconomyRangeReadout(activeVehicle, analytics),
       economyBand: buildEconomyBandSeries(activeVehicle, fillUps),
+      ridingVariation: buildRidingVariation(analytics),
+      gaugeCurve: buildGaugeCurve(activeVehicle, analytics, fillUps),
       spend: buildSpendSeries(activeVehicle, analytics.spendByMonth),
       variants: buildFuelVariantBreakdown(activeVehicle, analytics),
       pumpVsBenchmark: buildPumpVsBenchmark(activeVehicle, analytics),
@@ -136,6 +142,15 @@ export default function InsightsScreen() {
                 emptyMessage="The Economy Range appears once your Fill-Ups pin it down. Switch on Tank full when the pump stops on its own."
               />
             </View>
+
+            {/* What the Fill-Ups have taught about the rider and their gauge. */}
+            {model.ridingVariation || model.gaugeCurve ? (
+              <View style={{ paddingHorizontal: GUTTER }}>
+                <InsightsSectionLabel title="Learned from your Fill-Ups" />
+                {model.ridingVariation ? <RidingVariationNote model={model.ridingVariation} /> : null}
+                {model.gaugeCurve ? <GaugeCurveList model={model.gaugeCurve} /> : null}
+              </View>
+            ) : null}
 
             <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
               <InsightsSectionLabel title="Monthly Spend" />

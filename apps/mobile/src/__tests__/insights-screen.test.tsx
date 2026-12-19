@@ -304,6 +304,49 @@ describe("Insights screen", () => {
     expect(screen.queryByTestId("drift-note")).toBeNull();
   });
 
+  it("shows the learned Gauge Curve and Riding Variation", async () => {
+    // A 5-bar scooter filled to the brim every four days, each fill with a
+    // Gauge Reading that matches the level before it, 50 km/L give or take 10%.
+    const jupiter: Vehicle = {
+      ...CRETA,
+      id: "veh-j",
+      name: "Jupiter",
+      tankCapacity: 5,
+      gauge: { type: "bars", barCount: 5 },
+    };
+    let odometer = 1000;
+    const fills = [4, 4.5, 3.5, 2.5, 4.8, 4.4, 3.6, 2.6, 4.85, 4.5].map((fuelAmount, i) => {
+      if (i > 0) odometer += Math.round(fuelAmount * 50 * (i % 2 ? 1.1 : 0.9));
+      const level = 5 - fuelAmount;
+      return fill({
+        id: `j${i}`,
+        vehicleId: "veh-j",
+        odometer,
+        loggedAt: new Date(Date.UTC(2026, 0, 1 + 4 * i, 8)).toISOString(),
+        fuelAmount,
+        totalCost: fuelAmount * 100,
+        gaugeReading: level < 0.3 ? "reserve" : Math.floor(level) + 1,
+      });
+    });
+    await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter({ vehicles: [jupiter], fillUps: fills }));
+
+    await waitFor(() => expect(screen.getByTestId("gauge-curve")).toBeTruthy());
+    const curve = within(screen.getByTestId("gauge-curve"));
+    expect(curve.getByText("Top bar")).toBeTruthy();
+    expect(curve.getByText("Middle bar")).toBeTruthy();
+    expect(curve.getByText("Bottom bar")).toBeTruthy();
+    expect(curve.getByText("Reserve leaves")).toBeTruthy();
+    expect(within(screen.getByTestId("gauge-curve-reserve")).getByText(/^≈ \d+\.\d L$/)).toBeTruthy();
+    expect(screen.getByTestId("gauge-curve").props.accessibilityLabel).toMatch(/^Gauge Curve: top bar about/);
+
+    expect(within(screen.getByTestId("riding-variation")).getByText("Your riding varies about ±11%")).toBeTruthy();
+  });
+
+  it("shows no Gauge Curve for a Vehicle without one", async () => {
+    await renderInsights();
+    expect(screen.queryByTestId("gauge-curve")).toBeNull();
+  });
+
   it("invites an empty garage to add a Vehicle", async () => {
     await renderWithStore(<InsightsScreen />, createMemoryStorageAdapter());
     await waitFor(() => expect(screen.getByTestId("insights-empty")).toBeTruthy());

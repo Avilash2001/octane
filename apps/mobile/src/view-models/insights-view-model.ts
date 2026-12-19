@@ -15,6 +15,8 @@ import {
   matchBenchmarkCity,
   NO_ECONOMY_LABEL,
   pricesFromRateSheet,
+  RIDING_VARIATION_CAP,
+  RIDING_VARIATION_FLOOR,
   type FillUp,
   type FuelVariantId,
   type LocalFuelPriceQuote,
@@ -273,6 +275,113 @@ export function buildEconomyBandSeries(
     bands: steps.map(({ estimate: { economyRange: range } }) =>
       range ? { low: range.low, high: range.high } : null
     ),
+  };
+}
+
+/** One line of the Gauge Curve: a mark, or Reserve, and the fuel it stands for. */
+export interface GaugeCurveRowModel {
+  /** "mark-5" for the fifth mark, or "reserve". */
+  key: `mark-${number}` | "reserve";
+  /** "Top bar", "Middle bar", "Bar 4", "Eighth 3", or "Reserve leaves". */
+  label: string;
+  /** "≈ 0.7 L". */
+  volumeLabel: string;
+}
+
+/**
+ * The Gauge Curve in plain words: the fuel each mark stands for, top mark
+ * first as the gauge drains, and the fuel left when Reserve comes on.
+ */
+export interface GaugeCurveModel {
+  /** "Fuel each bar stands for, learned from your Gauge Readings". */
+  caption: string;
+  rows: GaugeCurveRowModel[];
+  /** Null until a Reserve reading has been logged: until then it is only the prior guess. */
+  reserve: GaugeCurveRowModel | null;
+  accessibilityLabel: string;
+}
+
+/** "Your riding varies about ±12%": how far one Interval strays from the typical economy. */
+export interface RidingVariationModel {
+  text: string;
+  caption: string;
+  accessibilityLabel: string;
+}
+
+/** "Top bar", "Middle bar", "Bar 2"; on a needle gauge, "Top eighth", "Eighth 3". */
+function markLabel(mark: number, markCount: number, noun: "bar" | "eighth"): string {
+  if (mark === markCount) return `Top ${noun}`;
+  if (mark === 1) return `Bottom ${noun}`;
+  if (markCount % 2 === 1 && mark === (markCount + 1) / 2) return `Middle ${noun}`;
+  return `${noun[0]!.toUpperCase()}${noun.slice(1)} ${mark}`;
+}
+
+/**
+ * The Gauge Curve learned from the Vehicle's Gauge Readings, in its volume
+ * unit; null until readings that fit the history have taught one. Each
+ * figure is the middle of what the history allows, so it is shown as "≈".
+ * Reserve is shown only once the Vehicle has a Reserve reading among
+ * `fillUps`: without one its threshold is just the prior (within a bar of
+ * empty), not something learned.
+ */
+export function buildGaugeCurve(
+  vehicle: Vehicle,
+  analytics: VehicleAnalytics,
+  fillUps: readonly FillUp[]
+): GaugeCurveModel | null {
+  const curve = analytics.fuelEstimate.gaugeCurve;
+  if (!curve) return null;
+  const noun = vehicle.gauge?.type === "needle" ? "eighth" : "bar";
+  const volume = (v: number) => `${v.toFixed(1)} ${vehicle.volumeUnit}`;
+  const marks = curve.fuelPerMark
+    .map((fuel, index) => ({
+      key: `mark-${index + 1}` as const,
+      label: markLabel(index + 1, curve.markCount, noun),
+      fuel,
+    }))
+    .reverse();
+  const readReserve = fillUps.some(
+    (f) => f.vehicleId === vehicle.id && !f.deletedAt && f.gaugeReading === "reserve"
+  );
+  const reserveFuel = readReserve ? (curve.reserveBelow.low + curve.reserveBelow.high) / 2 : null;
+  const spoken = marks.map((m) => `${m.label.toLowerCase()} about ${volume(m.fuel)}`).join(", ");
+  return {
+    caption: `Fuel each ${noun} stands for, learned from your Gauge Readings`,
+    rows: marks.map(({ key, label, fuel }) => ({ key, label, volumeLabel: `≈ ${volume(fuel)}` })),
+    reserve:
+      reserveFuel === null
+        ? null
+        : { key: "reserve", label: "Reserve leaves", volumeLabel: `≈ ${volume(reserveFuel)}` },
+    accessibilityLabel:
+      reserveFuel === null
+        ? `Gauge Curve: ${spoken}.`
+        : `Gauge Curve: ${spoken}. Reserve leaves about ${volume(reserveFuel)}.`,
+  };
+}
+
+/**
+ * Riding Variation once there is an Economy Range: the smallest spread that
+ * makes the history fit. At the 5% floor the history only shows it is that
+ * small or smaller; at the 30% cap, that it is that large or larger (the
+ * rest is a Conflict).
+ */
+export function buildRidingVariation(analytics: VehicleAnalytics): RidingVariationModel | null {
+  const { stage, ridingVariation } = analytics.fuelEstimate;
+  if (stage === "none" || ridingVariation === null) return null;
+  const percent = Math.round(ridingVariation * 100);
+  // Core returns the floor and the cap exactly when the history sits at them.
+  const bound =
+    ridingVariation <= RIDING_VARIATION_FLOOR
+      ? " or less"
+      : ridingVariation >= RIDING_VARIATION_CAP
+        ? " or more"
+        : null;
+  return {
+    text: bound ? `Your riding varies ±${percent}%${bound}` : `Your riding varies about ±${percent}%`,
+    caption: "How far one Interval's economy strays from your typical one: city against highway",
+    accessibilityLabel: bound
+      ? `Riding Variation: your riding varies plus or minus ${percent} percent${bound}`
+      : `Riding Variation: your riding varies about plus or minus ${percent} percent`,
   };
 }
 
