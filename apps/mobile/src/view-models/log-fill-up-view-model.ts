@@ -18,7 +18,7 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
-import type { ScanFieldReading, ScanReading } from "../scan/scan-reader.ts";
+import type { ScanFieldReading, ScanGaugeReading, ScanReading } from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
@@ -147,6 +147,9 @@ export function validateFillUpInputs(
  */
 export type ScanTag = "scanned" | "check" | "unread";
 
+/** What a Scan can tag: the three inputs, and the Gauge Reading picker. */
+export type ScanTagged = FillUpField | "gauge";
+
 /** The two Scan photo slots, in the order they are taken. */
 export type ScanSlot = "dashboard" | "pump";
 
@@ -175,8 +178,8 @@ export interface FillUpForm {
   daysAgo: number;
   stationName: string;
   notes: string;
-  /** How a Scan left each field it touched. */
-  scanTags: Partial<Record<FillUpField, ScanTag>>;
+  /** How a Scan left each field it touched, the Gauge Reading included. */
+  scanTags: Partial<Record<ScanTagged, ScanTag>>;
   /** Each slot's photo, a file in the app's private cache. */
   photos: Partial<Record<ScanSlot, string>>;
 }
@@ -198,6 +201,8 @@ export type FillUpFormAction =
       slot: ScanSlot;
       photoUri: string;
       fields: Partial<Record<FillUpField, ScanFieldReading>>;
+      /** The Gauge Reading a Dashboard Photo suggests, when the Vehicle has a gauge. */
+      gauge?: ScanGaugeReading;
     };
 
 /** A blank Log Fill-Up form. */
@@ -239,18 +244,24 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       const { [action.field]: _edited, ...scanTags } = form.scanTags;
       return { ...form, inputs: { ...form.inputs, [action.field]: action.text }, scanTags };
     }
-    case "vehicleSelected":
+    case "vehicleSelected": {
       // The grade follows the new Vehicle, and marks belong to the last one's gauge.
+      const { gauge: _gauge, ...scanTags } = form.scanTags;
       return {
         ...form,
         vehicleId: action.vehicleId,
         fuelVariantOverride: null,
         gaugeReading: null,
+        scanTags,
       };
+    }
     case "fuelVariantSelected":
       return { ...form, fuelVariantOverride: action.fuelVariant };
-    case "gaugeReadingSet":
-      return { ...form, gaugeReading: action.gaugeReading };
+    case "gaugeReadingSet": {
+      // A tapped reading is the rider's own, like an edited field.
+      const { gauge: _gauge, ...scanTags } = form.scanTags;
+      return { ...form, gaugeReading: action.gaugeReading, scanTags };
+    }
     case "fullFillAnswered":
       return { ...form, fullFillAnswer: action.fullFill };
     case "daysAgoSet":
@@ -268,10 +279,17 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
 
 function applyScan(
   form: FillUpForm,
-  { slot, photoUri, fields }: Extract<FillUpFormAction, { type: "scanRead" }>
+  { slot, photoUri, fields, gauge }: Extract<FillUpFormAction, { type: "scanRead" }>
 ): FillUpForm {
   const inputs = { ...form.inputs };
   const scanTags = { ...form.scanTags };
+  let { gaugeReading } = form;
+  if (gauge?.status === "not-found") {
+    if (gaugeReading === null) scanTags.gauge = "unread";
+  } else if (gauge) {
+    gaugeReading = gauge.value;
+    scanTags.gauge = SCAN_TAG_OF[gauge.status];
+  }
   for (const field of Object.keys(fields) as FillUpField[]) {
     const reading = fields[field];
     if (!reading) continue;
@@ -283,7 +301,7 @@ function applyScan(
     inputs[field] = reading.value;
     scanTags[field] = SCAN_TAG_OF[reading.status];
   }
-  return { ...form, inputs, scanTags, photos: { ...form.photos, [slot]: photoUri } };
+  return { ...form, inputs, gaugeReading, scanTags, photos: { ...form.photos, [slot]: photoUri } };
 }
 
 /** The first field a Scan marked "Check this", in form order: it takes focus. */
@@ -295,32 +313,39 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
 
 /**
  * Where a Scan photo belongs and which fields it fills: a dashboard is the
- * Dashboard Photo and fills the Odometer, a pump display is the Pump Photo
- * and fills Fuel and Cost, whichever slot it was taken in. A photo the Scan
- * Reader can't tell stays in its slot. The pump's price per unit only
- * checked the amounts, so no field takes it. A Dashboard Photo whose
- * odometer matched another Vehicle names it, for the form to switch to.
+ * Dashboard Photo and fills the Odometer (and the Gauge Reading, when the
+ * Vehicle has a gauge), a pump display is the Pump Photo and fills Fuel and
+ * Cost, whichever slot it was taken in. A photo the Scan Reader can't tell
+ * stays in its slot. The pump's price per unit only checked the amounts, so
+ * no field takes it. A Dashboard Photo whose odometer matched another
+ * Vehicle names it, for the form to switch to.
  */
 export function scanPlacement(
   slot: ScanSlot,
-  reading: Pick<ScanReading, "kind" | "fields"> & { matchedVehicleId?: string | null }
+  reading: Pick<ScanReading, "kind" | "fields"> & {
+    matchedVehicleId?: string | null;
+    gauge?: ScanGaugeReading | null;
+  }
 ): {
   slot: ScanSlot;
   fields: Partial<Record<FillUpField, ScanFieldReading>>;
   vehicleId: string | null;
+  gauge?: ScanGaugeReading;
 } {
   const kind = reading.kind ?? slot;
-  return kind === "dashboard"
-    ? {
-        slot: "dashboard",
-        fields: { odometer: reading.fields.odometer },
-        vehicleId: reading.matchedVehicleId ?? null,
-      }
-    : {
-        slot: "pump",
-        fields: { fuel: reading.fields.fuel, cost: reading.fields.cost },
-        vehicleId: null,
-      };
+  if (kind === "pump") {
+    return {
+      slot: "pump",
+      fields: { fuel: reading.fields.fuel, cost: reading.fields.cost },
+      vehicleId: null,
+    };
+  }
+  const placement = {
+    slot: "dashboard" as const,
+    fields: { odometer: reading.fields.odometer },
+    vehicleId: reading.matchedVehicleId ?? null,
+  };
+  return reading.gauge ? { ...placement, gauge: reading.gauge } : placement;
 }
 
 /** The first Scan slot without a photo, in the order they are taken; null when both have one. */

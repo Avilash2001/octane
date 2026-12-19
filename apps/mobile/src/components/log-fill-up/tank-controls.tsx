@@ -1,9 +1,11 @@
 import type { FullFill, GaugeReading } from "@octane/core";
 import * as Haptics from "expo-haptics";
-import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { ScanTagLabel } from "@/components/log-fill-up/pump-input";
+import { FullScreenPhoto } from "@/components/log-fill-up/scan-slots";
 import { fonts, obsidian, radius, typography } from "@/theme";
-import type { GaugeRowMark } from "@/view-models/log-fill-up-view-model";
+import type { GaugeRowMark, ScanTag } from "@/view-models/log-fill-up-view-model";
 
 function selectionHaptic() {
   if (process.env.EXPO_OS === "ios") void Haptics.selectionAsync();
@@ -82,17 +84,25 @@ export function TankFullToggle({
 /**
  * The gauge row: the Gauge Reading just before fuelling, as one tappable mark
  * per bar (eighths for a needle) plus a Reserve chip. Optional and blank by
- * default; tapping the chosen mark again clears it.
+ * default; tapping the chosen mark again clears it. After a Dashboard Photo it
+ * holds the reading the Scan suggested, with its tag and the photo beside it.
  */
 export function GaugeRow({
   marks,
   value,
   onChange,
+  scanTag,
+  photoUri,
 }: {
   marks: readonly GaugeRowMark[];
   value: GaugeReading | null;
   onChange: (value: GaugeReading | null) => void;
+  /** How the Dashboard Photo's Scan left the reading. */
+  scanTag?: ScanTag;
+  /** The Dashboard Photo, to check the reading against. */
+  photoUri?: string;
 }) {
+  const [viewing, setViewing] = useState(false);
   const pick = (reading: GaugeReading) => {
     selectionHaptic();
     onChange(value === reading ? null : reading);
@@ -102,10 +112,28 @@ export function GaugeRow({
 
   return (
     <View testID="fill-up-gauge-row" style={{ gap: 8 }}>
-      <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
-        Gauge before fuelling · optional
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 }}>
+        <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>
+          Gauge before fuelling · optional
+        </Text>
+        {scanTag ? <ScanTagLabel testID="fill-up-gauge-tag" tag={scanTag} /> : null}
+      </View>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {photoUri ? (
+          <Pressable
+            testID="fill-up-gauge-photo"
+            accessibilityRole="imagebutton"
+            accessibilityLabel="View the dashboard photo"
+            onPress={() => setViewing(true)}
+            style={{ marginRight: 4 }}
+          >
+            <Image
+              source={{ uri: photoUri }}
+              style={{ width: 56, height: 44, borderRadius: radius.sm }}
+              resizeMode="cover"
+            />
+          </Pressable>
+        ) : null}
         <Pressable
           testID="fill-up-gauge-reserve"
           accessibilityRole="button"
@@ -133,6 +161,29 @@ export function GaugeRow({
             Reserve
           </Text>
         </Pressable>
+        {value === 0 ? (
+          // No mark lit: a reading the marks can't show, so it gets its own chip.
+          <Pressable
+            testID="fill-up-gauge-empty"
+            accessibilityRole="button"
+            accessibilityLabel="Empty"
+            accessibilityState={{ selected: true }}
+            onPress={() => pick(0)}
+            style={{
+              minHeight: 44,
+              paddingHorizontal: 12,
+              borderRadius: radius.full,
+              justifyContent: "center",
+              borderWidth: 1,
+              borderColor: obsidian.champagne,
+              backgroundColor: obsidian.surface,
+            }}
+          >
+            <Text style={{ fontFamily: fonts.sansBold, fontSize: 13, color: obsidian.champagne }}>
+              Empty
+            </Text>
+          </Pressable>
+        ) : null}
         {marks.map((mark) => {
           const filled = mark.reading <= filledTo;
           return (
@@ -159,6 +210,9 @@ export function GaugeRow({
           );
         })}
       </View>
+      {viewing && photoUri ? (
+        <FullScreenPhoto uri={photoUri} onClose={() => setViewing(false)} />
+      ) : null}
     </View>
   );
 }

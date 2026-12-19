@@ -12,11 +12,13 @@
  * the checks comes out `unsure`; anything else `not-found`.
  */
 
+import type { Gauge } from "@octane/core";
 import {
   readDashboardFrame,
   type DashboardFrameReading,
   type DistanceUnit,
 } from "./dashboard.ts";
+import { readGauge, type ScanGaugeReading } from "./gauge.ts";
 import { center, digitsOf, wordsOf, type Word } from "./recognised-text.ts";
 
 export interface ScanBox {
@@ -71,6 +73,11 @@ export interface ScanContext {
    * against it.
    */
   lastOdometer?: number | null;
+  /**
+   * The selected Vehicle's fuel gauge; null (or absent) when it has none set,
+   * and then no Gauge Reading is suggested.
+   */
+  gauge?: Gauge | null;
   /** The selected Vehicle's id; absent when only that Vehicle is known. */
   vehicleId?: string | null;
   /**
@@ -86,6 +93,11 @@ export interface ScanVehicle {
   /** Its last odometer, in its own distance unit; null before its first Fill-Up. */
   lastOdometer: number | null;
   distanceUnit: DistanceUnit;
+  /**
+   * Its fuel gauge, read in place of the selected Vehicle's when the
+   * odometer matches this one; null (or absent) when it has none set.
+   */
+  gauge?: Gauge | null;
 }
 
 /** What a photo shows, decided from its content, not the slot it was taken in. */
@@ -99,9 +111,17 @@ export type ScanFieldReading =
   | { status: "unsure"; value: string }
   | { status: "not-found" };
 
+export type { ScanGaugeReading } from "./gauge.ts";
+
 export interface ScanReading {
   kind: ScanPhotoKind | null;
   fields: Record<ScanField, ScanFieldReading>;
+  /**
+   * The Gauge Reading a Dashboard Photo suggests, read off the frames' luma
+   * planes against the gauge of the Vehicle it belongs to (the matched one,
+   * when the odometer picked another); null when that Vehicle has no gauge.
+   */
+  gauge: ScanGaugeReading | null;
   /**
    * The Vehicle a Dashboard Photo belongs to, only when its odometer fits
    * exactly one Vehicle and that isn't the selected one; the odometer is then
@@ -410,6 +430,10 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
   const selected = dashboardFor(context.lastOdometer ?? null);
   const match = matchVehicle(context, dashboardFor);
   const dashboard = match?.dashboard ?? selected;
+  // The gauge is the one on the Vehicle the photo belongs to.
+  const gauge = match
+    ? context.vehicles?.find((v) => v.id === match.vehicleId)?.gauge
+    : context.gauge;
   const kind: ScanPhotoKind | null =
     pump.evidence > dashboard.evidence
       ? "pump"
@@ -424,6 +448,11 @@ export function readScan(frames: readonly ScanFrame[], context: ScanContext): Sc
       pricePerUnit: kind === "dashboard" ? NOT_FOUND : pump.fields.pricePerUnit,
       odometer: kind === "pump" ? NOT_FOUND : dashboard.odometer,
     },
+    gauge: !gauge
+      ? null
+      : kind === "pump"
+        ? { status: "not-found" }
+        : readGauge(frames.map((frame) => frame.luma), gauge),
     steady: kind === "pump" ? pump.steady : kind === "dashboard" ? dashboard.steady : false,
     matchedVehicleId: kind === "dashboard" ? (match?.vehicleId ?? null) : null,
   };

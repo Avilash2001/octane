@@ -349,7 +349,7 @@ function FillUpForm({
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields, vehicleId } = scanPlacement(tapped, reading);
+    const { slot, fields, vehicleId, gauge } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
     // The odometer fits one other Vehicle: switch first, by the Vehicle-select rules.
@@ -359,7 +359,8 @@ function FillUpForm({
       : null;
     if (switchAction) dispatch(switchAction);
     if (slot === "dashboard") setSwitchedTo(matched?.name ?? null);
-    const action = { type: "scanRead", slot, photoUri, fields } as const;
+    // After the switch, so its reset doesn't clear the gauge read off the matched Vehicle.
+    const action = { type: "scanRead", slot, photoUri, fields, gauge } as const;
     dispatch(action);
     setScanCount((count) => count + 1);
     // The first photo read starts the Fill-Up Draft; typing alone never does.
@@ -622,6 +623,8 @@ function FillUpForm({
               marks={gaugeMarks}
               value={gaugeReading}
               onChange={(reading) => dispatch({ type: "gaugeReadingSet", gaugeReading: reading })}
+              scanTag={form.scanTags.gauge}
+              photoUri={form.photos.dashboard}
             />
           ) : null}
         </View>
@@ -682,11 +685,13 @@ function FillUpForm({
           context={{
             benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
             lastOdometer: previousFillUp?.odometer ?? null,
+            gauge: vehicle.gauge ?? null,
             vehicleId: vehicle.id,
             vehicles: vehicles.map((v) => ({
               id: v.id,
               lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
               distanceUnit: v.distanceUnit,
+              gauge: v.gauge ?? null,
             })),
           }}
           onCaptured={(capture) => onCaptured(camera, capture)}

@@ -16,6 +16,31 @@ const SCAN_TAG_COPY: Record<ScanTag, { label: string; color: string; background:
   unread: { label: "Couldn't read", color: obsidian.ivoryMuted, background: obsidian.surfaceRaised },
 };
 
+/** The tag a Scan left on a field: "Scanned", "Check this" or "Couldn't read". */
+export function ScanTagLabel({ testID, tag }: { testID: string; tag: ScanTag }) {
+  const copy = SCAN_TAG_COPY[tag];
+  return (
+    <Text
+      testID={testID}
+      numberOfLines={1}
+      style={[
+        typography.micro,
+        {
+          flexShrink: 1,
+          color: copy.color,
+          backgroundColor: copy.background,
+          borderRadius: radius.full,
+          overflow: "hidden",
+          paddingHorizontal: 6,
+          paddingVertical: 1,
+        },
+      ]}
+    >
+      {copy.label}
+    </Text>
+  );
+}
+
 /**
  * Large thumb-zone numeric input with a unit suffix, an inline error, and the
  * tag a Scan left on it.
@@ -58,26 +83,7 @@ export function PumpInput({
     <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 18 }}>
         <Text style={[typography.micro, { color: obsidian.ivoryMuted }]}>{label}</Text>
-        {tag ? (
-          <Text
-            testID={`${testID}-tag`}
-            numberOfLines={1}
-            style={[
-              typography.micro,
-              {
-                flexShrink: 1,
-                color: tag.color,
-                backgroundColor: tag.background,
-                borderRadius: radius.full,
-                overflow: "hidden",
-                paddingHorizontal: 6,
-                paddingVertical: 1,
-              },
-            ]}
-          >
-            {tag.label}
-          </Text>
-        ) : null}
+        {scanTag ? <ScanTagLabel testID={`${testID}-tag`} tag={scanTag} /> : null}
       </View>
       <View
         style={{

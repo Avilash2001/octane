@@ -23,6 +23,8 @@ import {
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
 import { dashboardFrame, pumpFrame } from "./scan-frames";
+import { barGaugeLuma, needleGaugeLuma } from "./scan-luma";
+import type { ScanFrame, ScanLumaPlane } from "../scan/scan-reader";
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -953,6 +955,147 @@ describe("Log Fill-Up — pump-fast flow", () => {
         expect(saved).toMatchObject({ fuelAmount: 4.2, totalCost: 469.06, odometer: 18520 });
       });
 
+      describe("Gauge Reading", () => {
+        const BARS: Vehicle = { ...CRETA, gauge: { type: "bars", barCount: 5 } };
+
+        /** A steady dashboard whose cluster looks like `luma`. */
+        function dashboardShowing(luma: ScanLumaPlane): ScanFrame[] {
+          return [1, 2, 3].map(() => ({
+            ...dashboardFrame(["ODO", "18520", "km"]),
+            luma,
+          }));
+        }
+
+        async function renderScanningGauge(
+          vehicle: Vehicle,
+          frames: readonly ScanFrame[]
+        ) {
+          const seed = { vehicles: [vehicle], fillUps: [PREVIOUS] };
+          const storage = createMemoryStorageAdapter(seed);
+          await renderLogFillUp(seed, storage, createFakeScanPort({ frames }));
+          await scanInto("dashboard");
+          return storage;
+        }
+
+        function gaugeTag() {
+          return within(screen.getByTestId("fill-up-gauge-row")).queryByTestId("fill-up-gauge-tag");
+        }
+
+        async function sealTyped() {
+          await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+          await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+          await fireEvent.press(screen.getByTestId("seal-fill-up"));
+          await waitFor(() => {
+            expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+          });
+        }
+
+        it("presets the picker from the Dashboard Photo, tagged Scanned, beside the photo", async () => {
+          await renderScanningGauge(BARS, dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 })));
+
+          const row = within(screen.getByTestId("fill-up-gauge-row"));
+          expect(row.getByTestId("fill-up-gauge-mark-3").props.accessibilityState).toMatchObject({
+            selected: true,
+          });
+          expect(gaugeTag()).toHaveTextContent("Scanned");
+          expect(row.getByTestId("fill-up-gauge-photo")).toBeTruthy();
+        });
+
+        it("opens the Dashboard Photo full screen from beside the picker", async () => {
+          await renderScanningGauge(BARS, dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 })));
+
+          await fireEvent.press(screen.getByTestId("fill-up-gauge-photo"));
+          expect(screen.getByTestId("scan-photo-full")).toBeTruthy();
+        });
+
+        it("saves the suggestion when the rider seals it unchanged", async () => {
+          const storage = await renderScanningGauge(
+            BARS,
+            dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 }))
+          );
+          await sealTyped();
+
+          const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+          expect(saved?.gaugeReading).toBe(3);
+        });
+
+        it("saves the one-tap correction instead, and drops the tag", async () => {
+          const storage = await renderScanningGauge(
+            BARS,
+            dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 }))
+          );
+          await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+          expect(gaugeTag()).toBeNull();
+          await sealTyped();
+
+          const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+          expect(saved?.gaugeReading).toBe(4);
+        });
+
+        it("suggests Reserve from a blinking last bar, saved as Reserve", async () => {
+          const on = {
+            ...dashboardFrame(["ODO", "18520", "km"]),
+            luma: barGaugeLuma({ barCount: 5, lit: 1 }),
+          };
+          const off = {
+            ...dashboardFrame(["ODO", "18520", "km"]),
+            luma: barGaugeLuma({ barCount: 5, lit: 0 }),
+          };
+          const storage = await renderScanningGauge(BARS, [on, off, on, off]);
+
+          expect(
+            screen.getByTestId("fill-up-gauge-reserve").props.accessibilityState
+          ).toMatchObject({
+            selected: true,
+          });
+          await sealTyped();
+          const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+          expect(saved?.gaugeReading).toBe("reserve");
+        });
+
+        it("shows an empty gauge as an Empty mark, saved as 0", async () => {
+          const storage = await renderScanningGauge(
+            { ...CRETA, gauge: { type: "needle" } },
+            dashboardShowing(needleGaugeLuma({ eighths: 0 }))
+          );
+
+          expect(screen.getByTestId("fill-up-gauge-empty").props.accessibilityState).toMatchObject({
+            selected: true,
+          });
+          await sealTyped();
+          const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+          expect(saved?.gaugeReading).toBe(0);
+        });
+
+        it("marks a doubtful reading Check this", async () => {
+          const frames = [2, 3, 4].map((lit) => ({
+            ...dashboardFrame(["ODO", "18520", "km"]),
+            luma: barGaugeLuma({ barCount: 5, lit }),
+          }));
+          await renderScanningGauge(BARS, frames);
+          expect(gaugeTag()).toHaveTextContent("Check this");
+        });
+
+        it("says when it couldn't read the gauge, leaving the picker blank", async () => {
+          await renderScanningGauge(BARS, STEADY_DASHBOARD);
+          expect(gaugeTag()).toHaveTextContent("Couldn't read");
+          expect(screen.getByTestId("fill-up-gauge-mark-1").props.accessibilityState).toMatchObject(
+            { selected: false }
+          );
+        });
+
+        it("suggests nothing for a Vehicle with no gauge set", async () => {
+          const storage = await renderScanningGauge(
+            CRETA,
+            dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 }))
+          );
+          expect(screen.queryByTestId("fill-up-gauge-row")).toBeNull();
+          await sealTyped();
+          const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+          expect(saved?.gaugeReading ?? null).toBeNull();
+        });
+      });
+
       it("skips the Dashboard Photo: the rider types the Odometer and seals as today", async () => {
         const port = createFakeScanPort({ frames: STEADY_PUMP });
         const storage = await renderWithScan(port);
@@ -993,7 +1136,7 @@ describe("Log Fill-Up — pump-fast flow", () => {
         fillUps: [PREVIOUS, ACTIVA_PREVIOUS],
       };
 
-      async function scanDashboard(...frames: ReturnType<typeof dashboardFrame>[]) {
+      async function scanDashboard(...frames: ScanFrame[]) {
         const storage = createMemoryStorageAdapter(GARAGE_SEED);
         await renderLogFillUp(GARAGE_SEED, storage, createFakeScanPort({ frames }));
         expect(screen.getByTestId("fill-up-vehicle-veh-1").props.accessibilityState).toMatchObject({
@@ -1051,6 +1194,32 @@ describe("Log Fill-Up — pump-fast flow", () => {
           (f) => f.id !== "fill-1" && f.id !== "fill-2"
         );
         expect(saved).toMatchObject({ vehicleId: "veh-2", odometer: 4350 });
+      });
+
+      it("reads the gauge of the Vehicle it switched to, and keeps the suggestion through the switch", async () => {
+        const storage = await scanDashboard({
+          ...dashboardFrame(["ODO", "4350", "km"]),
+          luma: barGaugeLuma({ barCount: 6, lit: 2 }),
+        });
+
+        expect(selectedVehicle()).toBe("veh-2");
+        expect(
+          screen.getByTestId("fill-up-gauge-mark-2").props.accessibilityState
+        ).toMatchObject({ selected: true });
+        expect(
+          within(screen.getByTestId("fill-up-gauge-row")).getByTestId("fill-up-gauge-tag")
+        ).toHaveTextContent("Scanned");
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find(
+          (f) => f.id !== "fill-1" && f.id !== "fill-2"
+        );
+        expect(saved).toMatchObject({ vehicleId: "veh-2", gaugeReading: 2 });
       });
 
       it("leaves the selection alone when the odometer fits no Vehicle", async () => {
