@@ -168,9 +168,8 @@ describe("Edit Vehicle", () => {
   it("previews the pass with the Vehicle's own stats", async () => {
     await renderLoaded();
     const preview = within(screen.getByTestId("add-vehicle-preview"));
-    // The draft carries no Tank Capacity yet, and two ₹ top-ups alone give
-    // no honest Economy Range.
-    expect(preview.getByText("—")).toBeTruthy();
+    // Two ₹ top-ups into the Vehicle's 50 L tank: the overview's Economy Range.
+    expect(preview.getByText("10–21")).toBeTruthy();
     expect(preview.getByText("km/L")).toBeTruthy();
     expect(preview.getByText("2 Fill-Ups")).toBeTruthy();
 

@@ -20,6 +20,9 @@ export interface EconomyRangeLabel {
 
 export const NO_ECONOMY_LABEL = "--";
 
+/** The smallest "±" a narrow range prints. */
+const MIN_SPREAD_SHOWN = 0.1;
+
 /**
  * An economy figure: whole from `wholeFrom` up ("42"), one decimal below
  * ("8.4"). Spreads go whole from 1 ("± 3", "± 0.3").
@@ -68,7 +71,8 @@ export function economyRangeLabel(
   }
   return {
     value: formatEconomyFigure(range.middle),
-    spread: `± ${formatEconomyFigure(range.halfWidth, 1)}`,
+    // Never "± 0.0": a spread too small to print is shown as the least one.
+    spread: `± ${formatEconomyFigure(Math.max(range.halfWidth, MIN_SPREAD_SHOWN), 1)}`,
     note: null,
     muted: false,
   };

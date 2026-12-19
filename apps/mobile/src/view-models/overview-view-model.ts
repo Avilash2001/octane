@@ -4,12 +4,11 @@
  * No React Native imports, so it runs directly under `node --test`.
  */
 import {
-  findModelProfile,
+  claimedEconomyFor,
+  economyRangeLabel,
   formatCurrency,
   formatEconomyUnit,
   formatElapsed,
-  fromKilometers,
-  fromLiters,
   getFuelVariantMeta,
   type FillUp,
   type FuelEstimate,
@@ -67,8 +66,13 @@ export interface FillUpLedgerRowModel {
   pumpUnitPriceLabel: string;
   odometerLabel: string;
   totalCostLabel: string;
-  /** Fuel economy of the Interval that ends at this Fill-Up. */
+  /**
+   * Fuel Economy of the Interval that ends at this Fill-Up, shown only when
+   * both its Fill-Ups are Full Fills (the only time it is exact).
+   */
   intervalEconomyLabel: string | null;
+  /** Otherwise the distance since the previous Fill-Up, e.g. "+520 km". */
+  intervalDistanceLabel: string | null;
   /** Local calendar day, YYYY-MM-DD. */
   dateLabel: string;
   /** Date stamp parts, e.g. "11" and "Dec". */
@@ -99,14 +103,6 @@ export function countFillUps(
   );
 }
 
-/**
- * An economy figure: whole from `wholeFrom` up ("42"), one decimal below
- * ("8.4"). Spreads go whole from 1 ("± 3", "± 0.3").
- */
-function formatEconomyFigure(value: number, wholeFrom = 10): string {
-  return value >= wholeFrom ? String(Math.round(value)) : value.toFixed(1);
-}
-
 /** A Vehicle's Model Profile claimed Fuel Economy, in its economy unit, if any. */
 export type ClaimedEconomyLookup = (vehicle: Vehicle) => number | null;
 
@@ -114,14 +110,7 @@ export type ClaimedEconomyLookup = (vehicle: Vehicle) => number | null;
  * The claimed Fuel Economy of the Vehicle's Model Profile (stored in km/L),
  * re-expressed in the Vehicle's own distance-per-volume unit; null without one.
  */
-export const claimedEconomyFromModelProfile: ClaimedEconomyLookup = (vehicle) => {
-  const profile = findModelProfile(vehicle.makeModel);
-  if (!profile) return null;
-  return (
-    fromKilometers(profile.claimedEconomyKmPerLitre, vehicle.distanceUnit) /
-    fromLiters(1, vehicle.volumeUnit)
-  );
-};
+export const claimedEconomyFromModelProfile: ClaimedEconomyLookup = claimedEconomyFor;
 
 type EconomyHeadline = Pick<
   VehiclePassModel,
@@ -133,30 +122,12 @@ export function economyHeadline(
   estimate: FuelEstimate | undefined,
   claimedEconomy: number | null
 ): EconomyHeadline {
-  const range = estimate?.economyRange ?? null;
-  if (!estimate || estimate.stage === "none" || !range) {
-    return claimedEconomy !== null && claimedEconomy > 0
-      ? {
-          economyValue: `~${formatEconomyFigure(claimedEconomy)}`,
-          economySpread: null,
-          economyNote: "claimed for this model",
-          economyMuted: true,
-        }
-      : { economyValue: PLACEHOLDER, economySpread: null, economyNote: null, economyMuted: true };
-  }
-  if (estimate.stage === "wide") {
-    return {
-      economyValue: `${formatEconomyFigure(range.low)}–${formatEconomyFigure(range.high)}`,
-      economySpread: null,
-      economyNote: `learning · ${estimate.windowFillCount} fills`,
-      economyMuted: false,
-    };
-  }
+  const label = economyRangeLabel(estimate, claimedEconomy);
   return {
-    economyValue: formatEconomyFigure(range.middle),
-    economySpread: `± ${formatEconomyFigure(range.halfWidth, 1)}`,
-    economyNote: null,
-    economyMuted: false,
+    economyValue: label.value,
+    economySpread: label.spread,
+    economyNote: label.note,
+    economyMuted: label.muted,
   };
 }
 
@@ -244,13 +215,27 @@ export function buildTelemetryStrip(
     {
       key: "costPerDistance",
       label: `Cost / ${vehicle.distanceUnit}`,
-      value:
-        analytics.averageCostPerDistance !== null
-          ? formatCurrency(analytics.averageCostPerDistance, vehicle.currency, 2)
-          : PLACEHOLDER,
+      value: costPerDistanceLabel(vehicle, analytics),
       tone: "accent",
     },
   ];
+}
+
+/**
+ * Cost per distance at the Economy Range's stage: one figure when narrow, a
+ * span over the range when wide, nothing at stage none.
+ */
+function costPerDistanceLabel(vehicle: Vehicle, analytics: VehicleAnalytics): string {
+  const { stage } = analytics.fuelEstimate;
+  const middle = analytics.averageCostPerDistance;
+  const span = analytics.costPerDistanceRange;
+  if (stage === "narrow" && middle !== null) {
+    return formatCurrency(middle, vehicle.currency, 2);
+  }
+  if (stage === "wide" && span) {
+    return `${formatCurrency(span.low, vehicle.currency, 2)}–${formatCurrency(span.high, vehicle.currency, 2)}`;
+  }
+  return PLACEHOLDER;
 }
 
 export function buildFillUpLedger(
@@ -268,7 +253,8 @@ export function buildFillUpLedger(
     .sort((a, b) => Date.parse(b.loggedAt) - Date.parse(a.loggedAt))
     .map((f) => {
       const variant = getFuelVariantMeta(f.fuelVariant);
-      const economy = intervalByFillUpId.get(f.id)?.fuelEconomy ?? null;
+      const interval = intervalByFillUpId.get(f.id);
+      const economy = interval?.fuelEconomy ?? null;
       const unitPrice = pumpUnitPrice(f.totalCost, f.fuelAmount);
       const stamp = dateStampParts(f.loggedAt);
       return {
@@ -284,6 +270,10 @@ export function buildFillUpLedger(
         totalCostLabel: formatLedgerTotal(f.totalCost, vehicle.currency),
         intervalEconomyLabel:
           economy !== null ? `${economy.toFixed(1)} ${economyUnit}` : null,
+        intervalDistanceLabel:
+          interval && economy === null
+            ? `+${formatOdometer(interval.distanceDelta, vehicle)}`
+            : null,
         dateLabel: formatLocalDate(f.loggedAt),
         dayOfMonthLabel: stamp.day,
         monthLabel: stamp.month,

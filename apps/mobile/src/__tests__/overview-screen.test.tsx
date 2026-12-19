@@ -217,9 +217,10 @@ describe("Overview — Vault Deck", () => {
     it("tapping a pass selects that Vehicle with a selection haptic and updates the strip and ledger", async () => {
       await renderPopulated();
       expect(ledgerRowIds()).toEqual(["fill-2", "fill-1"]);
+      // ₹7,600 for 75 L (₹101.33/L) over 520 km on 25–50 L (10.4–20.8 km/L): a span per km.
       expect(
         within(screen.getByTestId("telemetry-costPerDistance")).getByText(
-          "₹7.69"
+          "₹4.87–₹9.74"
         )
       ).toBeTruthy();
 
@@ -319,7 +320,7 @@ describe("Overview — Vault Deck", () => {
   });
 
   describe("Fill-Up ledger", () => {
-    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and Interval economy", async () => {
+    it("shows Fuel Variant bar, volume, Pump Unit Price, odometer and distance since the last fill", async () => {
       await renderPopulated();
 
       const latest = within(screen.getByTestId("fill-up-row-fill-2"));
@@ -328,7 +329,9 @@ describe("Overview — Vault Deck", () => {
       expect(latest.getByText("PETROL")).toBeTruthy();
       expect(latest.getByText("18,520 km • ₹100.00/L")).toBeTruthy();
       expect(latest.getByText("₹4,000")).toBeTruthy();
-      expect(latest.getByText("13.0 km/L")).toBeTruthy();
+      // Two ₹ top-ups, neither a Full Fill: the distance, never a per-fill economy.
+      expect(latest.getByText("+520 km")).toBeTruthy();
+      expect(latest.queryByText(/km\/L/)).toBeNull();
 
       // Every row carries its date stamp; the first Fill-Up has no Interval yet.
       const first = within(screen.getByTestId("fill-up-row-fill-1"));

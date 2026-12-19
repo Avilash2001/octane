@@ -30,6 +30,7 @@ import {
 } from "../theme/metallic-finishes.ts";
 import {
   buildVehiclePasses,
+  claimedEconomyFromModelProfile,
   pluralize,
   type VehiclePassModel,
 } from "./overview-view-model.ts";
@@ -289,6 +290,12 @@ export interface PreviewHistory {
  * when adding, or with an edited Vehicle's stats re-expressed in the draft's
  * units, the way saving would convert its Fill-Ups.
  */
+/** The draft's Tank Capacity when it reads as one; none while blank or mistyped. */
+function previewCapacity(raw: string): number | undefined {
+  const capacity = parseCapacity(raw);
+  return capacity !== null && Number.isFinite(capacity) && capacity > 0 ? capacity : undefined;
+}
+
 export function buildPreviewPass(
   draft: VehicleDraft,
   history?: PreviewHistory
@@ -304,6 +311,9 @@ export function buildPreviewPass(
     currency: draft.currency,
     defaultFuelVariant: draft.defaultFuelVariant,
     accentColor: finishAccentFor(draft.finishId),
+    // As typed, so the preview's Economy Range follows the capacity and gauge.
+    tankCapacity: previewCapacity(draft.tankCapacity),
+    gauge: gaugeFromDraft(draft),
     createdAt: "",
     updatedAt: "",
   };
@@ -318,7 +328,12 @@ export function buildPreviewPass(
         ),
       }
     : {};
-  return buildVehiclePasses([vehicle], analytics, PREVIEW_VEHICLE_ID)[0]!;
+  return buildVehiclePasses(
+    [vehicle],
+    analytics,
+    PREVIEW_VEHICLE_ID,
+    claimedEconomyFromModelProfile
+  )[0]!;
 }
 
 /** A saved Vehicle's details as a draft, so the Add Vehicle form can edit them. */

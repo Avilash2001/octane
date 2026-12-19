@@ -13,6 +13,7 @@ import {
   buildBenchmarkCityOptions,
   buildBenchmarkQuoteRows,
   buildCadenceSummary,
+  buildEconomyRangeReadout,
   buildEconomySeries,
   buildFuelVariantBreakdown,
   buildPricesCheckedLine,
@@ -38,6 +39,7 @@ function fill(partial: Partial<FillUp> & Pick<FillUp, "id" | "odometer" | "logge
     fuelAmount: 40,
     totalCost: 4000,
     fuelVariant: "petrol_normal",
+    fullFill: "full",
     createdAt: partial.loggedAt,
     updatedAt: partial.loggedAt,
     ...partial,
@@ -92,6 +94,15 @@ describe("buildEconomySeries", () => {
     assert.match(first!.accessibilityLabel, /12\.5 km\/L over 500 km in 10d/);
   });
 
+  it("draws only exact points: an Interval touching a partial fill drops out", () => {
+    const fills = FILL_UPS.map((f) => (f.id === "f3" ? { ...f, fullFill: "partial" as const } : f));
+    const series = buildEconomySeries(CRETA, computeVehicleAnalytics(CRETA, fills, NOW).intervals);
+    assert.deepEqual(
+      series.readouts.map((r) => [r.id, r.valueLabel]),
+      [["f2", "12.5"]]
+    );
+  });
+
   it("skips Intervals without a fuel economy", () => {
     const [iv] = ANALYTICS.intervals;
     const series = buildEconomySeries(CRETA, [{ ...iv!, fuelEconomy: null }]);
@@ -103,6 +114,44 @@ describe("buildEconomySeries", () => {
     const series = buildEconomySeries(imperial, ANALYTICS.intervals);
     assert.equal(series.readouts[0]!.unitLabel, "MPG");
     assert.match(series.readouts[0]!.detailLabel, /^\+500 mi/);
+  });
+});
+
+describe("buildEconomyRangeReadout", () => {
+  const SCOOTER: Vehicle = { ...CRETA, id: "veh-s", name: "Jupiter", tankCapacity: 5 };
+  const worked = [
+    fill({ id: "w1", vehicleId: "veh-s", odometer: 1000, loggedAt: "2026-01-10T10:00:00.000Z", fuelAmount: 4.2, totalCost: 432.26 }),
+    fill({ id: "w2", vehicleId: "veh-s", odometer: 1150, loggedAt: "2026-01-13T10:00:00.000Z", fuelAmount: 3, totalCost: 308.76, fullFill: "partial" }),
+  ];
+
+  it("shows the same Economy Range as the overview, wide while learning", () => {
+    const readout = buildEconomyRangeReadout(SCOOTER, computeVehicleAnalytics(SCOOTER, worked, NOW));
+    assert.deepEqual(readout, {
+      value: "30–50",
+      unit: "km/L",
+      spread: null,
+      note: "learning · 2 fills",
+      muted: false,
+      accessibilityLabel: "Economy Range 30 to 50 km/L, learning · 2 fills",
+    });
+  });
+
+  it("narrow: one figure and its spread", () => {
+    // Three Full Fills into a 50 L tank: 1,100 km on 70 L (15.71 km/L), give
+    // or take 0.25 L of auto-stop at each end: 15.66–15.77.
+    const creta50 = { ...CRETA, tankCapacity: 50 };
+    const readout = buildEconomyRangeReadout(creta50, computeVehicleAnalytics(creta50, FILL_UPS, NOW));
+    assert.equal(readout.value, "16");
+    assert.equal(readout.spread, "± 0.1");
+    assert.equal(readout.accessibilityLabel, "Economy Range 16 km/L ± 0.1");
+  });
+
+  it("before any range, the Model Profile's claim, greyed", () => {
+    const jupiter = { ...SCOOTER, makeModel: "TVS Jupiter 125" };
+    const readout = buildEconomyRangeReadout(jupiter, computeVehicleAnalytics(jupiter, worked.slice(0, 1), NOW));
+    assert.equal(readout.value, "~50");
+    assert.equal(readout.note, "claimed for this model");
+    assert.equal(readout.muted, true);
   });
 });
 
@@ -164,7 +213,8 @@ describe("buildFuelVariantBreakdown", () => {
     assert.equal(petrol.avgPumpUnitPriceLabel, "₹99.50/L");
     assert.equal(xp95.fillCountLabel, "1 Fill-Up");
     assert.equal(xp95.avgPumpUnitPriceLabel, "₹110.00/L");
-    assert.equal(xp95.economyLabel, "20.0 km/L");
+    // No per-Fuel-Variant economy: it inherited the per-fill error.
+    assert.equal("economyLabel" in xp95, false);
     assert.ok(Math.abs(petrol.volumeShare + xp95.volumeShare - 1) < 1e-9);
   });
 });

@@ -309,3 +309,16 @@ describe("Fleet insight cards use the Economy Range", () => {
     }
   });
 });
+
+describe("Economy Range wording", () => {
+  it("never prints a narrow range as ± 0.0", () => {
+    // No Tank Capacity: Full Fills alone, so the auto-stop tolerance is 0.5% of
+    // the largest fill (0.2 L): 1,160 km on 75 ± 0.4 L, a half-width of ~0.04.
+    const card = computeFleetAnalytics({
+      vehicles: [sampleVehicle],
+      fillUps: sampleFills,
+      activeVehicleId: sampleVehicle.id,
+    }).insights.find((c) => c.id === "economy-range");
+    assert.equal(card?.metric, "15 km/L ± 0.1");
+  });
+});

@@ -6,6 +6,7 @@ import { StatStrip } from "@/components/stat-strip";
 import { fonts, obsidian, typography } from "@/theme";
 import type {
   BenchmarkQuoteRowModel,
+  EconomyRangeReadoutModel,
   FuelVariantRowModel,
   PricesCheckedModel,
   PumpVsBenchmarkModel,
@@ -64,6 +65,49 @@ export function CadenceSummary({ cells }: { cells: SummaryCellModel[] }) {
   );
 }
 
+/**
+ * The Economy Range headline over the Fuel Economy chart: "42 km/L ± 3",
+ * "30–50 km/L · learning · 3 fills", or the Model Profile's claim, greyed.
+ */
+export function EconomyRangeReadout({ model }: { model: EconomyRangeReadoutModel }) {
+  const hasEconomy = model.value !== "--";
+  return (
+    <View
+      testID="economy-range-readout"
+      accessible
+      accessibilityLabel={hasEconomy ? model.accessibilityLabel : "No Economy Range yet"}
+      style={{ gap: 4 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 6 }}>
+        <Text
+          selectable
+          numberOfLines={1}
+          style={{
+            fontFamily: fonts.display,
+            fontSize: 30,
+            lineHeight: 36,
+            color: model.muted ? obsidian.ivorySubtle : obsidian.ivory,
+            ...TABULAR,
+          }}
+        >
+          {hasEconomy ? model.value : "—"}
+        </Text>
+        <Text style={[typography.caption, { color: model.muted ? obsidian.ivorySubtle : obsidian.emerald }]}>
+          {model.unit}
+        </Text>
+        {model.spread ? (
+          <Text style={[typography.caption, { color: obsidian.ivoryMuted, ...TABULAR }]}>
+            {model.spread}
+          </Text>
+        ) : null}
+      </View>
+      {model.note ? (
+        <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.note}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 /** Lifetime Pump Unit Price vs Local Benchmark Price verdict line. */
 export function PumpVsBenchmark({ model }: { model: PumpVsBenchmarkModel }) {
   const color = model.tone === "saving" ? obsidian.emerald : obsidian.crimson;
@@ -102,7 +146,7 @@ export function FuelVariantBreakdown({ rows }: { rows: FuelVariantRowModel[] }) 
           <View
             testID={`fuel-variant-${row.variant}`}
             accessible
-            accessibilityLabel={`${row.label}: ${row.fillCountLabel}, ${row.volumeLabel}, average Pump Unit Price ${row.avgPumpUnitPriceLabel}${row.economyLabel ? `, ${row.economyLabel}` : ""}`}
+            accessibilityLabel={`${row.label}: ${row.fillCountLabel}, ${row.volumeLabel}, average Pump Unit Price ${row.avgPumpUnitPriceLabel}`}
             style={{ paddingVertical: 14, gap: 10 }}
           >
             <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -113,14 +157,9 @@ export function FuelVariantBreakdown({ rows }: { rows: FuelVariantRowModel[] }) 
                   {row.fillCountLabel} · {row.volumeLabel}
                 </Text>
               </View>
-              <View style={{ alignItems: "flex-end", gap: 3 }}>
-                <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
-                  {row.avgPumpUnitPriceLabel}
-                </Text>
-                <Text style={[typography.caption, { color: row.economyLabel ? obsidian.emerald : obsidian.ivorySubtle, ...TABULAR }]}>
-                  {row.economyLabel ?? "no Interval yet"}
-                </Text>
-              </View>
+              <Text selectable style={[typography.metricSmall, { fontSize: 15, color: obsidian.ivory }]}>
+                {row.avgPumpUnitPriceLabel}
+              </Text>
             </View>
             {/* Share of total volume */}
             <View style={{ height: 2, borderRadius: 1, backgroundColor: obsidian.hairline, marginLeft: 15 }}>

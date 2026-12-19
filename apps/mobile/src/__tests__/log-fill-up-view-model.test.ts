@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   BUNDLED_RATE_SHEET,
+  computeVehicleAnalytics,
   resolveLocalFuelPriceQuote,
   type FillUp,
   type LocalFuelPriceQuote,
@@ -285,16 +286,22 @@ describe("buildPeakEndVerdict", () => {
     localBenchmarkPrice: 100,
   };
 
-  it("leads with the Interval economy and the money saved against the benchmark", () => {
+  /** The Vehicle's analytics once `fillUp` is saved after `previous`. */
+  const after = (fillUp: FillUp, previous: FillUp = PREVIOUS) =>
+    computeVehicleAnalytics(CRETA, [previous, fillUp]);
+
+  it("leads with the distance and the money saved, never a per-fill economy after a partial", () => {
+    // ₹3,800 for 40 L reads as an asked-for amount: not a Full Fill.
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: sealed,
       previousFillUp: PREVIOUS,
+      analytics: after(sealed),
     });
     assert.deepEqual(verdict.economy, {
-      value: "13.0",
+      value: "--",
       unit: "km/L",
-      caption: "across a 520 km Interval",
+      caption: "520 km since the last Fill-Up. Exact only between two Full Fills",
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "savings",
@@ -304,11 +311,28 @@ describe("buildPeakEndVerdict", () => {
     assert.equal(verdict.summary, "40.0 L • ₹3,800.00 • ₹95.00/L");
   });
 
+  it("shows the Interval's exact economy between two Full Fills", () => {
+    const full = { ...sealed, fullFill: "full" as const };
+    const previous = { ...PREVIOUS, fullFill: "full" as const };
+    const verdict = buildPeakEndVerdict({
+      vehicle: CRETA,
+      fillUp: full,
+      previousFillUp: previous,
+      analytics: after(full, previous),
+    });
+    assert.deepEqual(verdict.economy, {
+      value: "13.0",
+      unit: "km/L",
+      caption: "between two Full Fills, across a 520 km Interval",
+    });
+  });
+
   it("calls out the premium paid above the benchmark", () => {
     const verdict = buildPeakEndVerdict({
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4100 },
       previousFillUp: PREVIOUS,
+      analytics: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "premium",
@@ -322,6 +346,7 @@ describe("buildPeakEndVerdict", () => {
       vehicle: CRETA,
       fillUp: { ...sealed, totalCost: 4000 },
       previousFillUp: PREVIOUS,
+      analytics: null,
     });
     assert.deepEqual(verdict.benchmark, {
       tone: "par",
@@ -335,6 +360,7 @@ describe("buildPeakEndVerdict", () => {
       vehicle: CRETA,
       fillUp: { ...sealed, localBenchmarkPrice: undefined },
       previousFillUp: null,
+      analytics: null,
     });
     assert.deepEqual(verdict.economy, {
       value: "--",
