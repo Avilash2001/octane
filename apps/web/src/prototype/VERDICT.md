@@ -33,7 +33,7 @@ The owner's reasons, in their words where possible:
    - Below it is a feature explorer. On desktop, the seven groups are a sticky list on the left. Each group opens a slice of the app rebuilt for it: the Live Readout and fields, the Economy Range band with Fuel Left, the five finishes fanned out, a scrubber chart, labelled benchmark prices, privacy pills and Erase Data, and the Update-ready pill.
    - Under each slice, the group's features sit in two columns, each linking to its issue.
 
-5. **Ambient background and cursor motion** (asked for once the layout was settled). Add `?ambient=0` to the URL to compare without them.
+5. **Ambient background and cursor motion** (asked for once the layout was settled; the owner said to keep them). Add `?ambient=0` to the URL to compare without them.
    - **Background.** A large, faint fuel-gauge dial sits behind the phone. It uses the app's own 20–60 km/L scale, with champagne major ticks. It turns slowly with the page and drifts against the cursor for depth. Its champagne arc lights up during the Economy Range chapters and narrows with each fill, down to 39–45 at the verdict. A fine film grain gives the black some texture. No orbs, particles or gradient blobs.
    - **Cursor (desktop).** The phone turns toward the cursor, and a soft highlight moves across its glass. The feature previews, the try-it card (except while you type in it) and the shipped releases tilt gently, with a sheen under the cursor. The "Try a Fill-Up" button gets the same magnetic pull as the NeoPOP buttons.
    - **Reduced motion.** The dial still shows, but it doesn't turn or drift, and there's no tilt. The grain stops animating.
