@@ -340,11 +340,21 @@ function describeRangeMove(
     const label = economyRangeLabel(estimate, null);
     return label.spread ? `${label.value} ${unit} ${label.spread}` : `${label.value} ${unit}`;
   };
+  // A Conflict on this Fill-Up means something logged is wrong, so its Full
+  // Fill can't be trusted either. Which cause is likely is #43's hint.
+  const conflicted = after?.conflicts.some((c) => c.fillUpId === fillUp.id) ?? false;
   const fullFillKnown = after
     ? after.fullFills.some((f) => f.fillUpId === fillUp.id && f.used)
     : fillUp.fullFill === "full";
   const withFullFill = (...sentences: string[]) =>
-    [...sentences, ...(fullFillKnown ? ["The tank is now known to be full."] : [])].join(" ");
+    [
+      ...sentences,
+      ...(conflicted
+        ? ["This Fill-Up conflicts with the ones before it: something logged looks wrong."]
+        : fullFillKnown
+          ? ["The tank is now known to be full."]
+          : []),
+    ].join(" ");
 
   // Core leaves the range null exactly at stage none.
   const was = before?.economyRange ?? null;

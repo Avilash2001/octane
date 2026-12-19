@@ -392,12 +392,37 @@ describe("buildPeakEndVerdict", () => {
   });
 
   it("says so when this Fill-Up leaves no range where there was one", () => {
-    // Back at the last odometer with a Full Fill that can't fit the tank.
-    const verdict = verdictFor(scooterFill("s3", 8, 1150, 3.4, "full"), [s1, s2]);
+    // No Tank Capacity: two guessed Full Fills give a range; 39.83 L 10 km on
+    // can't follow a full tank, so a guess goes, and with one Full Fill no range.
+    const guessed = (id: string, odometer: number, loggedAt: string, fuelAmount: number, totalCost: number): FillUp => ({
+      ...PREVIOUS, id, odometer, loggedAt, fuelAmount, totalCost, fullFill: undefined,
+    });
+    const history = [
+      guessed("g1", 18000, "2026-01-10T10:00:00.000Z", 40.37, 4123.17),
+      guessed("g2", 18500, "2026-01-20T10:00:00.000Z", 38.61, 3943.29),
+    ];
+    const fillUp: FillUp = { ...PREVIOUS, id: "g3", odometer: 18510, fuelAmount: 39.83, totalCost: 3983, fullFill: "partial", loggedAt: "2026-01-21T10:00:00.000Z" };
+    const verdict = buildPeakEndVerdict({
+      vehicle: CRETA,
+      fillUp,
+      previousFillUp: history[1]!,
+      before: computeFuelEstimate(CRETA, history),
+      after: computeFuelEstimate(CRETA, [...history, fillUp]),
+    });
     assert.equal(verdict.range.movement, "lost");
     assert.equal(verdict.range.value, "--");
     assert.equal(verdict.range.headline, "No Economy Range for now");
-    assert.equal(verdict.range.caption, "Was 30–50 km/L before this Fill-Up.");
+    assert.equal(verdict.range.caption, "Was 13 km/L ± 0.1 before this Fill-Up.");
+  });
+
+  it("says when this Fill-Up conflicts with the ones before it, and claims no full tank", () => {
+    // Back at the last odometer with 3.4 L more: more added than there was room for.
+    const verdict = verdictFor(scooterFill("s3", 8, 1150, 3.4, "full"), [s1, s2]);
+    assert.equal(verdict.range.headline, "Narrowed to 23 km/L ± 0.1");
+    assert.equal(
+      verdict.range.caption,
+      "Was 30–50 km/L before this Fill-Up. This Fill-Up conflicts with the ones before it: something logged looks wrong."
+    );
   });
 
   it("leads with the money saved against the benchmark", () => {

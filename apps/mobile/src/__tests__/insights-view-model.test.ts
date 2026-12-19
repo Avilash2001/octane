@@ -139,11 +139,18 @@ describe("buildEconomyBandSeries", () => {
   });
 
   it("leaves a gap, not a band, where the range is lost after it began", () => {
-    // Odometer back at the start: nothing covers a distance, so no range there.
-    const lost = scooterFill("s3", 8, 1150, 3.4, "full");
-    const series = buildEconomyBandSeries(SCOOTER, [...NARROWING.slice(0, 2), lost]);
-    const gapIndex = series.readouts.findIndex((r) => r.id === "s3");
-    assert.ok(gapIndex > 0, "the gap step is kept after the first band");
+    // No Tank Capacity: two guessed Full Fills give a range, then 39.83 L
+    // 10 km on can't follow a full tank, so a guess goes and the range with it.
+    const guessed = (id: string, odometer: number, loggedAt: string, fuelAmount: number, totalCost: number) =>
+      fill({ id, odometer, loggedAt, fuelAmount, totalCost, fullFill: undefined });
+    const series = buildEconomyBandSeries(CRETA, [
+      guessed("g1", 18000, "2026-01-10T10:00:00.000Z", 40.37, 4123.17),
+      guessed("g2", 18500, "2026-01-20T10:00:00.000Z", 38.61, 3943.29),
+      fill({ id: "g3", odometer: 18510, loggedAt: "2026-01-21T10:00:00.000Z", fuelAmount: 39.83, fullFill: "partial" }),
+    ]);
+    assert.deepEqual(series.readouts.map((r) => r.id), ["g2", "g3"]);
+    assert.equal(series.readouts[0]!.valueLabel, "13");
+    const gapIndex = 1;
     assert.equal(series.bands[gapIndex], null);
     assert.equal(series.readouts[gapIndex]!.valueLabel, "--");
     assert.equal(series.readouts[gapIndex]!.detailLabel, "No Economy Range");
