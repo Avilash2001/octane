@@ -2,7 +2,7 @@
   "expo": {
     "name": "Octane",
     "slug": "octane",
-    "version": "0.3.0",
+    "version": "0.4.0",
     "scheme": "octane",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
