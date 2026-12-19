@@ -10,6 +10,7 @@ import {
   type FillUp,
   type LocalFuelPriceQuote,
   type Vehicle,
+  type VehicleAnalytics,
 } from "@octane/core";
 import {
   buildFillUpLedger,
@@ -146,6 +147,15 @@ describe("buildVehiclePasses", () => {
     assert.equal(bike.fuelVariantLabel, "XP95 / Speed");
     assert.equal(bike.economyValue, "--");
     assert.equal(bike.fillUpCountLabel, "1 Fill-Up");
+  });
+
+  it("says just now, not 'just now ago', for a Fill-Up logged under a minute ago", () => {
+    const [pass] = buildVehiclePasses(
+      [CRETA],
+      { [CRETA.id]: { timeSinceLastFillMs: 20_000 } as VehicleAnalytics },
+      null
+    );
+    assert.equal(pass!.elapsedLabel, "Just now");
   });
 
   it("handles a Vehicle without any Fill-Ups", () => {

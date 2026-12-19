@@ -151,6 +151,12 @@ function pluralizeFillUps(count: number): string {
   return count === 1 ? "1 Fill-Up" : `${count} Fill-Ups`;
 }
 
+/** "3d ago", but plain "Just now" rather than "Just now ago". */
+function elapsedLabel(elapsedMs: number): string {
+  const elapsed = formatElapsed(elapsedMs);
+  return elapsed === "Just now" ? elapsed : `${elapsed} ago`;
+}
+
 export function buildVehiclePasses(
   vehicles: readonly Vehicle[],
   analyticsByVehicleId: Readonly<Record<string, VehicleAnalytics | undefined>>,
@@ -170,7 +176,7 @@ export function buildVehiclePasses(
       fuelVariantLabel: getFuelVariantMeta(vehicle.defaultFuelVariant).shortLabel,
       ...economyHeadline(stats?.fuelEstimate, claimedEconomyFor(vehicle)),
       economyUnit: formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit),
-      elapsedLabel: elapsedMs !== null ? `${formatElapsed(elapsedMs)} ago` : null,
+      elapsedLabel: elapsedMs !== null ? elapsedLabel(elapsedMs) : null,
       odometerLabel: latest ? formatOdometer(latest.odometer, vehicle) : null,
       fillUpCountLabel: pluralizeFillUps(stats?.fillUpCount ?? 0),
       isActive: vehicle.id === activeVehicleId,
