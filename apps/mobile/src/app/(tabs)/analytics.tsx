@@ -59,7 +59,7 @@ export default function InsightsScreen() {
       economyRange: buildEconomyRangeReadout(activeVehicle, analytics),
       economyBand: buildEconomyBandSeries(activeVehicle, fillUps),
       ridingVariation: buildRidingVariation(analytics),
-      gaugeCurve: buildGaugeCurve(activeVehicle, analytics),
+      gaugeCurve: buildGaugeCurve(activeVehicle, analytics, fillUps),
       spend: buildSpendSeries(activeVehicle, analytics.spendByMonth),
       variants: buildFuelVariantBreakdown(activeVehicle, analytics),
       pumpVsBenchmark: buildPumpVsBenchmark(activeVehicle, analytics),

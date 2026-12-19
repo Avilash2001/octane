@@ -493,71 +493,89 @@ function withEstimate(patch: Partial<VehicleAnalytics["fuelEstimate"]>): Vehicle
   return { ...JUPITER_ANALYTICS, fuelEstimate: { ...JUPITER_ANALYTICS.fuelEstimate, ...patch } };
 }
 
-/** An uneven 5-bar curve: the top bar drains fast, the middle ones slowly. */
+/**
+ * An uneven 5-bar curve in the 5 L tank: the top bar drains fast, the middle
+ * one slowly. Each mark's fuel runs from the middle of its start to the next
+ * one's (the top mark's to the brim), as core works it out.
+ */
 const UNEVEN_CURVE: GaugeCurve = {
   markCount: 5,
   markStartsAt: [
+    { low: 0.3, high: 0.5 },
     { low: 0.9, high: 1.1 },
     { low: 1.9, high: 2.1 },
-    { low: 3.2, high: 3.4 },
-    { low: 4.2, high: 4.4 },
+    { low: 3.3, high: 3.5 },
     { low: 4.2, high: 4.4 },
   ],
-  fuelPerMark: [1.0, 1.3, 1.4, 0.96, 0.66],
-  reserveBelow: { low: 0.8, high: 1.2 },
+  fuelPerMark: [0.6, 1.0, 1.4, 0.9, 0.7],
+  reserveBelow: { low: 0.1, high: 0.3 },
 };
+
+/** The Jupiter's Fill-Ups with every Reserve reading taken as one bar instead. */
+const NO_RESERVE_READINGS = JUPITER_FILLS.map((f) =>
+  f.gaugeReading === "reserve" ? { ...f, gaugeReading: 1 } : f
+);
 
 describe("buildGaugeCurve", () => {
   it("lists the fuel each bar stands for, top bar first, and what Reserve leaves", () => {
-    assert.deepEqual(buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: UNEVEN_CURVE })), {
+    assert.deepEqual(buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: UNEVEN_CURVE }), JUPITER_FILLS), {
       caption: "Fuel each bar stands for, learned from your Gauge Readings",
       rows: [
         { key: "mark-5", label: "Top bar", volumeLabel: "≈ 0.7 L" },
-        { key: "mark-4", label: "Bar 4", volumeLabel: "≈ 1.0 L" },
+        { key: "mark-4", label: "Bar 4", volumeLabel: "≈ 0.9 L" },
         { key: "mark-3", label: "Middle bar", volumeLabel: "≈ 1.4 L" },
-        { key: "mark-2", label: "Bar 2", volumeLabel: "≈ 1.3 L" },
-        { key: "mark-1", label: "Bottom bar", volumeLabel: "≈ 1.0 L" },
+        { key: "mark-2", label: "Bar 2", volumeLabel: "≈ 1.0 L" },
+        { key: "mark-1", label: "Bottom bar", volumeLabel: "≈ 0.6 L" },
       ],
-      reserve: { key: "reserve", label: "Reserve leaves", volumeLabel: "≈ 1.0 L" },
+      reserve: { key: "reserve", label: "Reserve leaves", volumeLabel: "≈ 0.2 L" },
       accessibilityLabel:
-        "Gauge Curve: top bar about 0.7 L, bar 4 about 1.0 L, middle bar about 1.4 L, bar 2 about 1.3 L, bottom bar about 1.0 L. Reserve leaves about 1.0 L.",
+        "Gauge Curve: top bar about 0.7 L, bar 4 about 0.9 L, middle bar about 1.4 L, bar 2 about 1.0 L, bottom bar about 0.6 L. Reserve leaves about 0.2 L.",
     });
   });
 
   it("is learned from the Vehicle's own Gauge Readings", () => {
-    const model = buildGaugeCurve(JUPITER, JUPITER_ANALYTICS);
+    const model = buildGaugeCurve(JUPITER, JUPITER_ANALYTICS, JUPITER_FILLS);
     assert.ok(model, "readings that fit the history give a Gauge Curve");
     assert.deepEqual(
       model.rows.map((r) => r.label),
       ["Top bar", "Bar 4", "Middle bar", "Bar 2", "Bottom bar"]
     );
+    assert.ok(model.reserve);
     for (const row of [...model.rows, model.reserve]) {
       assert.match(row.volumeLabel, /^≈ \d+\.\d L$/);
     }
   });
 
+  it("leaves Reserve out until a Reserve reading has been logged", () => {
+    const model = buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: UNEVEN_CURVE }), NO_RESERVE_READINGS);
+    assert.equal(model?.rows.length, 5);
+    assert.equal(model?.reserve, null);
+    assert.equal(
+      model?.accessibilityLabel,
+      "Gauge Curve: top bar about 0.7 L, bar 4 about 0.9 L, middle bar about 1.4 L, bar 2 about 1.0 L, bottom bar about 0.6 L."
+    );
+    // Another Vehicle's Reserve reading doesn't count.
+    const otherBike = JUPITER_FILLS.map((f) => ({ ...f, id: `o-${f.id}`, vehicleId: "veh-other" }));
+    assert.equal(
+      buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: UNEVEN_CURVE }), [...NO_RESERVE_READINGS, ...otherBike])
+        ?.reserve,
+      null
+    );
+  });
+
   it("shows nothing without a learned Gauge Curve", () => {
-    assert.equal(buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: null })), null);
+    assert.equal(buildGaugeCurve(JUPITER, withEstimate({ gaugeCurve: null }), JUPITER_FILLS), null);
     // A gauge but no readings: nothing has been learned.
     const unread = JUPITER_FILLS.map((f) => ({ ...f, gaugeReading: null }));
     const analytics = computeVehicleAnalytics(JUPITER, unread, new Date(unread.at(-1)!.loggedAt));
-    assert.equal(buildGaugeCurve(JUPITER, analytics), null);
+    assert.equal(buildGaugeCurve(JUPITER, analytics, unread), null);
   });
 
   it("speaks the Vehicle's volume unit", () => {
     const gallons: Vehicle = { ...JUPITER, volumeUnit: "gal" };
-    const model = buildGaugeCurve(
-      gallons,
-      withEstimate({
-        gaugeCurve: {
-          ...UNEVEN_CURVE,
-          fuelPerMark: [0.26, 0.34, 0.37, 0.25, 0.17],
-          reserveBelow: { low: 0.2, high: 0.3 },
-        },
-      })
-    );
-    assert.equal(model?.rows[0]?.volumeLabel, "≈ 0.2 gal");
-    assert.equal(model?.reserve.volumeLabel, "≈ 0.3 gal");
+    const model = buildGaugeCurve(gallons, withEstimate({ gaugeCurve: UNEVEN_CURVE }), JUPITER_FILLS);
+    assert.equal(model?.rows[0]?.volumeLabel, "≈ 0.7 gal");
+    assert.equal(model?.reserve?.volumeLabel, "≈ 0.2 gal");
   });
 
   it("reads a needle gauge in eighths", () => {
@@ -567,11 +585,12 @@ describe("buildGaugeCurve", () => {
       withEstimate({
         gaugeCurve: {
           markCount: 8,
-          markStartsAt: Array.from({ length: 8 }, (_, k) => ({ low: k * 0.6, high: k * 0.6 + 0.1 })),
-          fuelPerMark: [0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.6, 0.85],
-          reserveBelow: { low: 0.3, high: 0.5 },
+          markStartsAt: Array.from({ length: 8 }, (_, k) => ({ low: 0.4 + 0.55 * k, high: 0.5 + 0.55 * k })),
+          fuelPerMark: [0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.55, 0.7],
+          reserveBelow: { low: 0.2, high: 0.4 },
         },
-      })
+      }),
+      JUPITER_FILLS
     );
     assert.deepEqual(
       model?.rows.map((r) => r.label),
@@ -584,7 +603,6 @@ describe("buildGaugeCurve", () => {
 describe("buildRidingVariation", () => {
   it("says how much the rider's economy varies between fills", () => {
     assert.deepEqual(buildRidingVariation(withEstimate({ ridingVariation: 0.12 })), {
-      value: "±12%",
       text: "Your riding varies about ±12%",
       caption: "How far one Interval's economy strays from your typical one: city against highway",
       accessibilityLabel: "Riding Variation: your riding varies about plus or minus 12 percent",
@@ -599,7 +617,6 @@ describe("buildRidingVariation", () => {
 
   it("at the 5% floor says only that the riding varies that little or less", () => {
     const model = buildRidingVariation(withEstimate({ ridingVariation: 0.05 }));
-    assert.equal(model?.value, "±5%");
     assert.equal(model?.text, "Your riding varies ±5% or less");
     assert.equal(
       model?.accessibilityLabel,
@@ -607,8 +624,18 @@ describe("buildRidingVariation", () => {
     );
   });
 
+  it("at the 30% cap says only that the riding varies that much or more", () => {
+    assert.equal(
+      buildRidingVariation(withEstimate({ ridingVariation: 0.3 }))?.text,
+      "Your riding varies ±30% or more"
+    );
+  });
+
   it("shows while the range is still wide", () => {
-    assert.equal(buildRidingVariation(withEstimate({ stage: "wide", ridingVariation: 0.2 }))?.value, "±20%");
+    assert.equal(
+      buildRidingVariation(withEstimate({ stage: "wide", ridingVariation: 0.2 }))?.text,
+      "Your riding varies about ±20%"
+    );
   });
 
   it("shows nothing at stage none", () => {

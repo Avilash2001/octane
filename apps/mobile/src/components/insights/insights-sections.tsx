@@ -160,7 +160,7 @@ export function RidingVariationNote({ model }: { model: RidingVariationModel }) 
  * "Top bar ≈ 0.7 L", "Middle bar ≈ 1.4 L", then what Reserve leaves.
  */
 export function GaugeCurveList({ model }: { model: GaugeCurveModel }) {
-  const rows = [...model.rows, model.reserve];
+  const rows = model.reserve ? [...model.rows, model.reserve] : model.rows;
   return (
     <View testID="gauge-curve" accessible accessibilityLabel={model.accessibilityLabel}>
       <Text style={[typography.caption, { color: obsidian.ivorySubtle, paddingVertical: 10 }]}>
