@@ -3,6 +3,7 @@ import { MapPin, UserX } from "lucide-react-native";
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { PricesCheckedLine } from "@/components/insights/insights-sections";
+import { AboutSection } from "@/components/settings/about-section";
 import { EraseDataRow } from "@/components/settings/erase-data-row";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
 import { closeSheet, SheetHeader } from "@/components/sheet-header";
@@ -14,7 +15,7 @@ import { buildPricesCheckedLine } from "@/view-models/insights-view-model";
 /**
  * Settings sheet, opened from the gear in the Garage header: the Benchmark
  * City, the Sync Profile entry, the app version with "Check for update",
- * and the danger zone.
+ * the About links, and the danger zone.
  */
 export default function SettingsScreen() {
   const { location, rateSheet, syncState, updates, checkForUpdate } = useOctaneStore();
@@ -98,6 +99,8 @@ export default function SettingsScreen() {
             />
           ) : null}
         </SettingsSection>
+
+        <AboutSection />
 
         <SettingsSection title="Danger Zone">
           <EraseDataRow />
