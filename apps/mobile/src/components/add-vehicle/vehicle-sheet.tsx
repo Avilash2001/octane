@@ -29,6 +29,7 @@ import { fuelVariantTone, obsidian, radius, typography } from "@/theme";
 import {
   BAR_COUNT_CHOICES,
   buildPreviewPass,
+  capacityExample,
   changeUnitPreset,
   currencyChoices,
   describeFillUpImpact,
@@ -39,6 +40,7 @@ import {
   modelSuggestions,
   selectModelProfile,
   UNIT_PRESETS,
+  unitPresetFor,
   validateVehicleDraft,
   type ModelSuggestion,
   type UnitPresetId,
@@ -185,8 +187,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
   const suggestions = makeModelTyped
     ? modelSuggestions(draft.makeModel, draft.unitPreset)
     : [];
-  const volumeUnit =
-    UNIT_PRESETS.find((p) => p.id === draft.unitPreset)?.volumeUnit ?? "L";
+  const { volumeUnit } = unitPresetFor(draft.unitPreset);
 
   const persist = async (values: VehicleDraftValues) => {
     if (savingRef.current) return;
@@ -217,8 +218,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
     });
     if (!values) {
       // accessibilityLiveRegion is Android-only; announce for VoiceOver too.
-      const firstError =
-        errors.name ?? errors.year ?? errors.tankCapacity ?? errors.barCount;
+      const firstError = errors.name ?? errors.year ?? errors.tankCapacity;
       if (firstError) AccessibilityInfo.announceForAccessibility(firstError);
       return;
     }
@@ -329,7 +329,7 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
             label={`Tank Capacity (${volumeUnit})`}
             value={draft.tankCapacity}
             onChangeText={update("tankCapacity")}
-            placeholder={volumeUnit === "gal" ? "Optional, e.g. 12.5" : "Optional, e.g. 5.1"}
+            placeholder={`Optional, e.g. ${capacityExample(volumeUnit)}`}
             error={validation.errors.tankCapacity}
             keyboardType="decimal-pad"
             autoCapitalize="none"
@@ -372,16 +372,15 @@ function VehicleForm({ vehicle }: { vehicle?: Vehicle }) {
                 selectedId={draft.barCount === null ? "" : String(draft.barCount)}
                 onSelect={(id) => update("barCount")(Number(id))}
               />
-              {validation.errors.barCount ? (
+              {draft.barCount === null ? (
                 <Text
-                  testID="bar-count-error"
-                  accessibilityLiveRegion="polite"
+                  testID="bar-count-hint"
                   style={[
                     typography.footnote,
-                    { fontSize: 12, lineHeight: 16, color: obsidian.crimson, paddingHorizontal: GUTTER },
+                    { color: obsidian.ivorySubtle, paddingHorizontal: GUTTER },
                   ]}
                 >
-                  {validation.errors.barCount}
+                  Pick how many bars to save the gauge.
                 </Text>
               ) : null}
             </>

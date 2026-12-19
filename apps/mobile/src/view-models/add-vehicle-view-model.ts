@@ -10,7 +10,6 @@ import {
   computeVehicleAnalytics,
   convertFillUpUnits,
   convertVolume,
-  findModelProfile,
   modelProfileLabel,
   searchModelProfiles,
   unitsDiffer,
@@ -103,11 +102,11 @@ export interface VehicleDraftValues {
 }
 
 export interface VehicleDraftValidation {
-  errors: { name?: string; year?: string; tankCapacity?: string; barCount?: string };
+  errors: { name?: string; year?: string; tankCapacity?: string };
   values: VehicleDraftValues | null;
 }
 
-function unitPresetFor(id: UnitPresetId): UnitPreset {
+export function unitPresetFor(id: UnitPresetId): UnitPreset {
   return UNIT_PRESETS.find((p) => p.id === id) ?? UNIT_PRESETS[0]!;
 }
 
@@ -135,6 +134,27 @@ export function formatTankCapacity(amount: number, unit: VolumeUnit): string {
   return String(Number(amount.toFixed(decimals)));
 }
 
+/** An example capacity in this unit, for the field's placeholder and error. */
+export function capacityExample(unit: VolumeUnit): string {
+  return unit === "gal" ? "12.5" : "5.1";
+}
+
+/** A Model Profile's Tank Capacity as field text in this unit. */
+function profileCapacityText(profile: ModelProfile, unit: VolumeUnit): string {
+  return formatTankCapacity(convertVolume(profile.tankCapacityLitres, "L", unit), unit);
+}
+
+/** A gauge as the draft's gauge fields; the reverse of `gaugeFromDraft`. */
+function gaugeDraftFields(
+  gauge: Gauge | null | undefined
+): Pick<VehicleDraft, "gaugeType" | "barCount"> {
+  if (!gauge) return { gaugeType: "none", barCount: null };
+  return gauge.type === "bars"
+    ? { gaugeType: "bars", barCount: gauge.barCount }
+    : { gaugeType: "needle", barCount: null };
+}
+
+/** The draft's gauge; a bar gauge without its bar count isn't one yet. */
 function gaugeFromDraft(draft: VehicleDraft): Gauge | null {
   if (draft.gaugeType === "needle") return { type: "needle" };
   if (draft.gaugeType === "bars" && draft.barCount !== null) {
@@ -169,19 +189,14 @@ export function validateVehicleDraft(
   const capacityError =
     tankCapacity === null || (tankCapacity > 0 && tankCapacity <= maxCapacity)
       ? undefined
-      : `Enter the tank size in ${units.volumeUnit}, e.g. ${units.volumeUnit === "gal" ? "12.5" : "5.1"}, or leave it blank.`;
-  const barCountError =
-    draft.gaugeType === "bars" && draft.barCount === null
-      ? "Pick how many bars a full tank shows, or set the gauge to Not set."
-      : undefined;
+      : `Enter the tank size in ${units.volumeUnit}, e.g. ${capacityExample(units.volumeUnit)}, or leave it blank.`;
 
   const errors: VehicleDraftValidation["errors"] = {};
   if (options.submitted && nameError) errors.name = nameError;
   if (options.submitted && yearError) errors.year = yearError;
   if (options.submitted && capacityError) errors.tankCapacity = capacityError;
-  if (options.submitted && barCountError) errors.barCount = barCountError;
 
-  if (nameError || yearError || capacityError || barCountError) {
+  if (nameError || yearError || capacityError) {
     return { errors, values: null };
   }
 
@@ -212,20 +227,16 @@ export interface ModelSuggestion {
 }
 
 /**
- * Model Profiles matching the typed make and model, for the autocomplete;
- * none once the text already names one (it was picked, or typed in full).
+ * Model Profiles matching the typed make and model, for the autocomplete. A
+ * name typed out in full is still offered: only picking it prefills.
  */
 export function modelSuggestions(
   makeModel: string,
-  unitPreset: UnitPresetId = "metric"
+  unitPreset: UnitPresetId
 ): ModelSuggestion[] {
-  if (findModelProfile(makeModel)) return [];
   const { volumeUnit } = unitPresetFor(unitPreset);
   return searchModelProfiles(makeModel).map((profile) => {
-    const capacity = formatTankCapacity(
-      convertVolume(profile.tankCapacityLitres, "L", volumeUnit),
-      volumeUnit
-    );
+    const capacity = profileCapacityText(profile, volumeUnit);
     const gauge =
       profile.gauge.type === "bars" ? `${profile.gauge.barCount} bars` : "needle gauge";
     return {
@@ -247,12 +258,8 @@ export function selectModelProfile(draft: VehicleDraft, profile: ModelProfile): 
   return {
     ...draft,
     makeModel: modelProfileLabel(profile),
-    tankCapacity: formatTankCapacity(
-      convertVolume(profile.tankCapacityLitres, "L", volumeUnit),
-      volumeUnit
-    ),
-    gaugeType: profile.gauge.type,
-    barCount: profile.gauge.type === "bars" ? profile.gauge.barCount : null,
+    tankCapacity: profileCapacityText(profile, volumeUnit),
+    ...gaugeDraftFields(profile.gauge),
   };
 }
 
@@ -328,8 +335,7 @@ export function draftFromVehicle(vehicle: Vehicle): VehicleDraft {
       typeof vehicle.tankCapacity === "number"
         ? formatTankCapacity(vehicle.tankCapacity, vehicle.volumeUnit)
         : "",
-    gaugeType: vehicle.gauge?.type ?? "none",
-    barCount: vehicle.gauge?.type === "bars" ? vehicle.gauge.barCount : null,
+    ...gaugeDraftFields(vehicle.gauge),
   };
 }
 

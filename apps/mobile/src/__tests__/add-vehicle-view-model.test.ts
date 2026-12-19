@@ -346,19 +346,27 @@ function validate(draft: VehicleDraft) {
 
 describe("Model Profile prefill", () => {
   it("suggests popular models as the make and model is typed", () => {
-    const suggestions = modelSuggestions("jupiter 1");
+    const suggestions = modelSuggestions("jupiter 1", "metric");
     assert.deepEqual(suggestions.map((s) => s.label), ["TVS Jupiter 125"]);
     assert.equal(suggestions[0]?.detail, "5.1 L tank · 5 bars");
     assert.equal(
       modelSuggestions("jupiter 1", "imperial")[0]?.detail,
       "1.347 gal tank · 5 bars"
     );
-    assert.deepEqual(modelSuggestions("  "), []);
-    assert.deepEqual(modelSuggestions("Hyundai Creta"), []);
+    assert.deepEqual(modelSuggestions("  ", "metric"), []);
+    assert.deepEqual(modelSuggestions("Hyundai Creta", "metric"), []);
   });
 
-  it("stops suggesting once the text is a picked model", () => {
-    assert.deepEqual(modelSuggestions("TVS Jupiter 125"), []);
+  it("still offers a model typed out in full, so picking it prefills", () => {
+    assert.deepEqual(
+      modelSuggestions("TVS Jupiter 125", "metric").map((s) => s.label),
+      ["TVS Jupiter 125"]
+    );
+    // A name that is also the start of another model offers both.
+    assert.deepEqual(
+      modelSuggestions("TVS Jupiter", "metric").map((s) => s.label).sort(),
+      ["TVS Jupiter", "TVS Jupiter 125"]
+    );
   });
 
   it("picking TVS Jupiter 125 prefills 5.1 L and its 5-bar gauge", () => {
@@ -443,10 +451,10 @@ describe("Tank Capacity and gauge validation", () => {
     assert.equal(validate({ ...DRAFT, tankCapacity: "5,1" }).values?.tankCapacity, 5.1);
   });
 
-  it("asks how many bars a bar gauge has", () => {
+  it("saves no gauge, without blocking, while a bar gauge has no bar count", () => {
     const { values, errors } = validate({ ...DRAFT, gaugeType: "bars", barCount: null });
-    assert.equal(values, null);
-    assert.match(errors.barCount ?? "", /bars/i);
+    assert.deepEqual(errors, {});
+    assert.equal(values?.gauge, null);
   });
 
   it("forgets a bar count once the gauge is not bars", () => {

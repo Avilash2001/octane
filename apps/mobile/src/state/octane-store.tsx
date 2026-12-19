@@ -72,7 +72,7 @@ import {
   type UpdateStatus,
   type UpdaterPort,
 } from "@/services/updater-port";
-import { capacityNudgeVehicle } from "@/view-models/add-vehicle-view-model";
+import { capacityNudgeVehicle as findCapacityNudgeVehicle } from "@/view-models/add-vehicle-view-model";
 import { comparableBenchmarkPrice } from "@/view-models/fuel-pricing";
 
 export interface AddVehicleInput {
@@ -923,11 +923,12 @@ export function OctaneStoreProvider({
         defaultFuelVariant: input.defaultFuelVariant,
         accentColor: input.accentColor,
         tankCapacity,
+        gauge,
       };
-      const unchanged =
-        (Object.keys(details) as (keyof typeof details)[]).every(
-          (key) => (details[key] ?? null) === (target[key] ?? null)
-        ) && JSON.stringify(gauge) === JSON.stringify(target.gauge ?? null);
+      // Gauge is a small object, so compare every detail by value.
+      const unchanged = (Object.keys(details) as (keyof typeof details)[]).every(
+        (key) => JSON.stringify(details[key] ?? null) === JSON.stringify(target[key] ?? null)
+      );
       // Saving the form answers the Tank Capacity nudge, changed or not.
       if (unchanged) {
         await retireCapacityNudge(vehicleId);
@@ -939,7 +940,6 @@ export function OctaneStoreProvider({
       const updated: Vehicle = {
         ...target,
         ...details,
-        gauge,
         updatedAt: now,
         localChangedAt: now,
       };
@@ -1450,9 +1450,9 @@ export function OctaneStoreProvider({
     [supabaseConfigured, userId, userEmail, lastSyncedAt, isSyncing, syncError, syncNotice]
   );
 
-  const capacityNudge = useMemo(
+  const capacityNudgeVehicle = useMemo(
     () =>
-      capacityNudgeVehicle(activeVehicles, retiredCapacityNudges, activeVehicle?.id ?? null),
+      findCapacityNudgeVehicle(activeVehicles, retiredCapacityNudges, activeVehicle?.id ?? null),
     [activeVehicles, retiredCapacityNudges, activeVehicle]
   );
 
@@ -1476,7 +1476,7 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
-      capacityNudgeVehicle: capacityNudge,
+      capacityNudgeVehicle,
       dismissCapacityNudge: retireCapacityNudge,
       deleteVehicle,
       addFillUp,
@@ -1515,7 +1515,7 @@ export function OctaneStoreProvider({
       selectVehicle,
       addVehicle,
       updateVehicle,
-      capacityNudge,
+      capacityNudgeVehicle,
       retireCapacityNudge,
       deleteVehicle,
       addFillUp,

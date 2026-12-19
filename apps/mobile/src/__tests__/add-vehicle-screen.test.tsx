@@ -333,16 +333,36 @@ describe("Add Vehicle — Tank Capacity, gauge and Model Profiles", () => {
     expect(saved).toMatchObject({ tankCapacity: 50, gauge: { type: "bars", barCount: 8 } });
   });
 
-  it("flags an unreadable capacity and a bar gauge without a count", async () => {
+  it("flags an unreadable capacity", async () => {
     await renderAddVehicle();
     await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
     await fireEvent.changeText(screen.getByTestId("add-vehicle-tank-capacity"), "0");
-    await fireEvent.press(screen.getByTestId("gauge-type-bars"));
     await fireEvent.press(screen.getByTestId("save-vehicle"));
 
     expect(screen.getByTestId("add-vehicle-tank-capacity-error")).toHaveTextContent(/blank/i);
-    expect(screen.getByTestId("bar-count-error")).toHaveTextContent(/bars/i);
     expect(router.back).not.toHaveBeenCalled();
+  });
+
+  it("never blocks saving on a bar gauge without a count: it saves no gauge", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Creta");
+    await fireEvent.press(screen.getByTestId("gauge-type-bars"));
+    expect(screen.getByTestId("bar-count-hint")).toHaveTextContent(/bars/i);
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved?.gauge).toBeNull();
+  });
+
+  it("prefills from a model typed out in full once it is picked", async () => {
+    const storage = await renderAddVehicle();
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-name"), "Daily Jupiter");
+    await fireEvent.changeText(screen.getByTestId("add-vehicle-make-model"), "TVS Jupiter 125");
+    await fireEvent.press(screen.getByRole("button", { name: "TVS Jupiter 125" }));
+
+    await saveAndClose();
+    const [saved] = await savedVehicles(storage);
+    expect(saved).toMatchObject({ tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } });
   });
 
   it("never nudges a Vehicle added here for its capacity later", async () => {
