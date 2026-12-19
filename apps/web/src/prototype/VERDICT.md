@@ -15,7 +15,13 @@ The owner's reasons, in their words where possible:
 ## Refinements the owner asked for, now in the prototype
 
 1. **Desktop spacing and centring.** The page had no shared container. At wide screens the text hugged the left edge and the phone sat far right. Every section now sits in one centred 1280px column, with a gutter of `max(pad, (100vw - 1280px) / 2)`. The story is a two-column grid: a wider text column (1.15fr) and the phone (1fr, at least 400px). Type scales up on large screens, so the left column fills its space.
-2. **Phone: text over the phone mockup.** Each chapter is now a gap, where the phone shows its new screen, followed by a bottom sheet in the app's own style that slides up over it. The sheet has a grab handle and consistent padding. Text never floats loose over the phone.
+2. **Phone layout, second pass.** The owner rejected the first fix (bottom-sheet cards): cards in the middle of the screen covered the phone, left a large empty space below, and did not match the seamless desktop. The phone layout now uses the desktop's language:
+   - The phone is pinned at the top and fades into the dark.
+   - The story flows on the bare canvas beneath it, with no cards, and slips under the fade as you read.
+   - The phone always shows the screen for the text in view.
+   - Features use the desktop's Playfair group list as an accordion, with no horizontal chip scroller.
+   - The shipped log runs vertically.
+   - The owner froze desktop as "literally perfect". The only later desktop change is the shipped rail: it now scrolls with the mouse wheel, by dragging, and with arrow buttons, and its right edge fades while more releases remain.
 3. **The letter ("what it is and where I'm coming from"), made more premium:**
    - It opens with a dateline under the mark.
    - The opening paragraph is set large in Playfair, and its words light up as you scroll.
@@ -28,15 +34,15 @@ The owner's reasons, in their words where possible:
 
 ## What this verdict changes in spec #63
 
-- **The pinned moment grows.** In the spec, only the Economy Range sequence is pinned (story 17). In B, one phone stays on stage from the hero through the letter, the four pillars, the Economy Range sequence and the Peak-End verdict. On phones, the chapters are bottom sheets over the sticky phone.
+- **The pinned moment grows.** In the spec, only the Economy Range sequence is pinned (story 17). In B, one phone stays on stage from the hero through the letter, the four pillars, the Economy Range sequence and the Peak-End verdict. On phones, the phone is pinned at the top and fades out, and the text flows on the canvas below it.
 - **Where the hero Vehicle Pass lives.** In B, the Vehicle Pass sits on the phone's Overview screen. Stories 4–7 (WebGL pass, pointer light, tilt, the five finishes) need a decision:
   - render the WebGL pass inside the phone screen, or
   - keep the CSS metallic pass inside the phone and drop the WebGL scene.
 
   The prototype does the second.
 - **The letter reveal (story 13)** becomes: words light up, the three questions are each tied to an Insights highlight on the phone, and the signature draws. Each pillar also gets its own phone screen: Your data, Live Readout with sources and a Conflict, Log Fill-Up, and licence.
-- **Features (stories 29–30)** become a grouped explorer: tabs, each with a rebuilt app vignette and its rows. This replaces one long ledger that prints in like a receipt. The odometer roll moves to the "45" count. Every row still links to its issue.
-- **The shipped log (story 45)** is a horizontal rail of releases.
+- **Features (stories 29–30)** become a grouped explorer (an accordion on phones): tabs, each with a rebuilt app vignette and its rows. This replaces one long ledger that prints in like a receipt. The odometer roll moves to the "45" count. Every row still links to its issue.
+- **The shipped log (story 45)** is a horizontal rail on desktop (wheel, drag and arrows) and a vertical log on phones.
 - **The try-it demo (stories 18–24)** comes straight after the sequence, as "Your turn at the pump." It has the Live Readout, the Full Fill guess from round or odd amounts, a NeoPOP Seal button, haptics, and a verdict or a Conflict.
 - **"Building now" (story 40)** puts the CSS pump display inside a second phone frame, as the Scan camera view.
 - **Section order is unchanged** from #63.

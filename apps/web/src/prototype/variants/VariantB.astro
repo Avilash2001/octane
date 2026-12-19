@@ -9,6 +9,7 @@ import PlayCta from "../components/PlayCta.astro";
 import Signature from "../components/Signature.astro";
 import PumpDisplay from "../components/PumpDisplay.astro";
 import OctaneMark from "../components/OctaneMark.astro";
+import FeatureVignette from "../components/FeatureVignette.astro";
 import {
   hero, letter, pillars, rangeSteps, rangeScale, featureGroups, featureCount,
   scan, buildingNow, later, shipped, together, proofPoints, links, issue, variantTone,
@@ -274,56 +275,7 @@ const stepCopy = [
       <div class="b-explorer__panels">
         {featureGroups.map((g, i) => (
           <div role="tabpanel" id={`b-panel-${i}`} aria-labelledby={`b-tab-${i}`} hidden={i !== 0} class="b-gpanel" tabindex="0">
-            <div class="vg" aria-hidden="true">
-              {i === 0 && (
-                <div class="vg-log">
-                  <div class="vg-readout"><span class="b-lbl">Pump unit price</span><b class="vg-big champ">₹101.51<small>/L</small></b><span class="vg-mono emerald">0.9% below Kolkata</span></div>
-                  <div class="vg-fields"><span><em>Fuel</em><b>35.8</b><i>L</i></span><span><em>Cost</em><b>3634</b><i>INR</i></span><span class="vg-fields__wide"><em>Odometer</em><b>20415</b><i>km</i></span></div>
-                </div>
-              )}
-              {i === 1 && (
-                <div class="vg-engine">
-                  <div><span class="b-lbl">Economy Range</span><b class="vg-big">42<small>km/L ± 3</small></b></div>
-                  <div class="vg-band"><span></span>{[20, 30, 40, 50, 60].map((t) => <i style={`--x:${pct(t)}%`}>{t}</i>)}</div>
-                  <div class="vg-split"><span><em class="b-lbl">Fuel Left</em><b>3.1–4.0 L</b></span><span><em class="b-lbl">Reserve near</em><b>13,610 km</b></span></div>
-                </div>
-              )}
-              {i === 2 && (
-                <div class="vg-garage">
-                  {[["#221D15","#141210","#DFC07C","Obsidian Brass"],["#23262E","#15171D","#CBD5E1","Brushed Titanium"],["#10241E","#0B1714","#34D399","British Racing"],["#131D2E","#0D131F","#7DD3FC","Cobalt Carbon"],["#271419","#170D11","#FDA4AF","Crimson Satin"]].map(([a, b2, acc, name], n) => (
-                    <span class="vg-chip" style={`--a:${a};--b:${b2};--acc:${acc};--n:${n}`}><em>{name}</em><b>{["15.7","11.2","29.0","42","14.8"][n]}</b></span>
-                  ))}
-                </div>
-              )}
-              {i === 3 && (
-                <div class="vg-insights">
-                  <div class="vg-insights__top"><span class="b-lbl">Cost per km</span><b class="vg-big">₹6.52<small>/ km</small></b><span class="vg-mono muted">16 Nov · drag to read</span></div>
-                  <svg viewBox="0 0 400 90" preserveAspectRatio="none"><path d="M0 60 C 40 50 70 72 110 56 S 180 30 220 42 S 300 22 400 28 L400 90 L0 90Z" fill="rgba(223,192,124,.14)"/><path d="M0 60 C 40 50 70 72 110 56 S 180 30 220 42 S 300 22 400 28" fill="none" stroke="#DFC07C" stroke-width="2"/><line x1="220" y1="0" x2="220" y2="90" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 3"/><circle cx="220" cy="42" r="5" fill="#F5F1E8"/></svg>
-                </div>
-              )}
-              {i === 4 && (
-                <div class="vg-prices">
-                  {[["Kolkata","₹105.41","PPAC","emerald"],["Delhi","₹94.77","PPAC","emerald"],["India (Avg)","₹101.20","Estimated","sky"]].map(([c, v, l, t]) => (
-                    <div class="vg-price"><span>{c}</span><b>{v}<small>/L</small></b><em class={t}>{l}</em></div>
-                  ))}
-                  <p class="vg-mono muted">Prices checked 19 Dec 2026</p>
-                </div>
-              )}
-              {i === 5 && (
-                <div class="vg-privacy">
-                  <div class="vg-pills"><span class="b-pill"><i class="dot champ"></i>Local</span><span class="b-pill">Sync off</span><span class="b-pill">Approximate location</span></div>
-                  <div class="vg-erase"><b>Erase Data</b><span>From this phone, the cloud and every synced phone.</span></div>
-                </div>
-              )}
-              {i === 6 && (
-                <div class="vg-polish">
-                  <span class="vg-update"><i class="dot champ"></i>Update ready · Restart</span>
-                  <span class="neo vg-neo"><span class="neo__face">Seal Fill-Up</span></span>
-                  <span class="vg-mono muted">Reduce Motion respected everywhere</span>
-                </div>
-              )}
-              <span class="vg-tag t-micro">Rebuilt from the app · sample data</span>
-            </div>
+            <FeatureVignette i={i} />
             <ul class="b-frows">
               {g.features.map((f) => (
                 <li class="b-frow">
@@ -336,6 +288,30 @@ const stepCopy = [
           </div>
         ))}
       </div>
+    </div>
+    <!-- Phones: the same groups as an accordion, styled like the desktop list -->
+    <div class="b-accordion">
+      {featureGroups.map((g, i) => (
+        <details class="b-acc" name="b-feature-groups" open={i === 0}>
+          <summary class="b-acc__sum">
+            <span class="b-acc__t">{g.title}</span>
+            <span class="b-acc__n t-mono">{String(g.features.length).padStart(2, "0")}</span>
+            <svg class="b-acc__ic" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 2v10M2 7h10" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </summary>
+          <div class="b-acc__body">
+            <FeatureVignette i={i} />
+            <ul class="b-frows">
+              {g.features.map((f) => (
+                <li class="b-frow">
+                  <span class="b-frow__name">{f.name}</span>
+                  <span class="b-frow__detail">{f.detail}</span>
+                  <a class="b-frow__ref t-mono" href={issue(f.issue)} aria-label={`${f.name}: issue ${f.issue}`}>#{f.issue}</a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </details>
+      ))}
     </div>
   </section>
 
@@ -366,8 +342,14 @@ const stepCopy = [
 
   <!-- SHIPPED: a rail of releases -->
   <section class="b-shipped" aria-labelledby="b-shipped-h">
-    <h2 id="b-shipped-h" class="b-sec-h t-display">Shipped</h2>
-    <ol class="b-rail" tabindex="0" aria-label="Releases, newest first">
+    <div class="b-shipped__head">
+      <h2 id="b-shipped-h" class="b-sec-h t-display">Shipped</h2>
+      <div class="b-rail__nav">
+        <button type="button" class="b-rail__btn" data-rail="-1" aria-label="Earlier releases"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="b-rail__btn" data-rail="1" aria-label="Later releases"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+    <ol class="b-rail" tabindex="0" aria-label="Releases, newest first" data-lenis-prevent>
       {shipped.map((r) => (
         <li class="b-rail__item">
           <p class="b-rail__ver"><span class="t-display">{r.version}</span></p>
@@ -422,6 +404,14 @@ const stepCopy = [
       const s = isDesktop() ? Math.min(1, (h - 96) / 740) : Math.min(0.86, (h - 110) / 740, (window.innerWidth - 48) / 340);
       root.style.setProperty("--ps", String(s));
       root.style.setProperty("--pb", `${Math.round(78 + 740 * s)}px`);
+      if (!isDesktop()) {
+        // Phone: a smaller phone pinned at the top, faded out where the story begins.
+        const ms = Math.min(0.76, (window.innerWidth - 96) / 340);
+        const sh = Math.round(Math.min(h * 0.52, 70 + 740 * ms * 0.78));
+        root.style.setProperty("--ps", String(ms));
+        root.style.setProperty("--sh", `${sh}px`);
+        root.style.setProperty("--pm", `${Math.round((sh - 70) / ms)}px`);
+      }
     };
     fit();
     window.addEventListener("resize", fit);
@@ -458,11 +448,12 @@ const stepCopy = [
     root.querySelectorAll<HTMLElement>(".b-ch").forEach((ch) => {
       // Desktop: a chapter is live while its text crosses the middle of the screen.
       // Phone: while its gap (where the phone shows the new screen) scrolls in.
-      const desk = isDesktop();
+      // The letter's panel is sticky, so it is tracked by its chapter instead.
+      const desk = isDesktop() && !ch.classList.contains("b-ch--letter");
       ScrollTrigger.create({
         trigger: desk ? ch.querySelector(".b-ch__panel")! : ch,
-        start: desk ? "top 68%" : "top 60%",
-        end: desk ? "bottom 32%" : "bottom 60%",
+        start: desk ? "top 68%" : isDesktop() ? "top 60%" : "top 80%",
+        end: desk ? "bottom 32%" : isDesktop() ? "bottom 60%" : "bottom 80%",
         onToggle: (self) => {
           if (!self.isActive) return;
           show(ch.dataset.screen!);
@@ -530,6 +521,52 @@ const stepCopy = [
       }
       ScrollTrigger.refresh();
     });
+
+    /* ---- Shipped rail (desktop): arrows, drag, and the mouse wheel scroll it sideways ---- */
+    const rail = root.querySelector<HTMLElement>(".b-rail")!;
+    const railBtns = [...root.querySelectorAll<HTMLButtonElement>("[data-rail]")];
+    const railState = () => {
+      const max = rail.scrollWidth - rail.clientWidth;
+      railBtns[0].disabled = rail.scrollLeft <= 2;
+      railBtns[1].disabled = rail.scrollLeft >= max - 2;
+      rail.classList.toggle("at-end", rail.scrollLeft >= max - 2);
+    };
+    const railStep = () => (rail.querySelector<HTMLElement>(".b-rail__item")?.offsetWidth ?? 340) + 28;
+    railBtns.forEach((b) => b.addEventListener("click", () => rail.scrollBy({ left: Number(b.dataset.rail) * railStep(), behavior: rm ? "auto" : "smooth" })));
+    rail.addEventListener("scroll", railState, { passive: true });
+    window.addEventListener("resize", railState);
+    railState();
+    rail.addEventListener("wheel", (e) => {
+      if (!isDesktop() || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const max = rail.scrollWidth - rail.clientWidth;
+      if ((e.deltaY > 0 && rail.scrollLeft < max - 1) || (e.deltaY < 0 && rail.scrollLeft > 1)) {
+        e.preventDefault();
+        rail.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    let drag: { x: number; left: number } | null = null;
+    rail.addEventListener("pointerdown", (e) => {
+      if (e.pointerType !== "mouse" || !isDesktop() || (e.target as HTMLElement).closest("a")) return;
+      drag = { x: e.clientX, left: rail.scrollLeft };
+      rail.classList.add("is-dragging");
+      rail.setPointerCapture(e.pointerId);
+    });
+    rail.addEventListener("pointermove", (e) => { if (drag) rail.scrollLeft = drag.left - (e.clientX - drag.x); });
+    const endDrag = () => { drag = null; rail.classList.remove("is-dragging"); };
+    rail.addEventListener("pointerup", endDrag);
+    rail.addEventListener("pointercancel", endDrag);
+
+    /* ---- Phone feature accordion: keep the opened group in view ---- */
+    root.querySelectorAll<HTMLDetailsElement>(".b-acc").forEach((d) =>
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        window.setTimeout(() => {
+          const top = d.getBoundingClientRect().top;
+          if (top < 70 || top > window.innerHeight * 0.6) scrollTo(d as unknown as HTMLElement);
+          ScrollTrigger.refresh();
+        }, 60);
+      }),
+    );
 
     /* ---- Tabs ---- */
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
@@ -759,21 +796,10 @@ const stepCopy = [
   .b-sealed__fine { font-size: 12.5px; }
 
   /* ---------- Chapters ----------
-     Phone: each chapter is a gap where the phone shows its new screen, then a
-     sheet (the app's own bottom-sheet) slides up over it carrying the story.
-     Desktop: text in a wide left column, the phone sticky in the right one. */
-  .b-ch { position: relative; padding: 0 12px; }
-  .b-ch::before { content: ""; display: block; height: 62svh; }
-  .b-ch--hero::before { height: min(calc(var(--pb) - 150px), 44svh); }
-  .b-ch--letter2::before, .b-ch--step::before { height: 52svh; }
-  .b-ch__panel {
-    position: relative; padding: 14px 22px 34px; border-radius: 28px;
-    background: linear-gradient(180deg, #131317, #0d0d10);
-    border: 1px solid var(--hair-bright);
-    box-shadow: 0 -24px 60px rgba(0,0,0,.7), 0 30px 60px rgba(0,0,0,.6);
-  }
-  .b-ch__panel::before { content: ""; display: block; width: 36px; height: 4px; margin: 0 auto 22px; border-radius: 2px; background: var(--hair-bright); }
-  .b-ch--hero .b-ch__panel { padding-bottom: 30px; }
+     Desktop: text in a wide left column, the phone sticky in the right one.
+     Phone: the phone is pinned at the top and fades into the dark; the story
+     flows on the canvas beneath it and slips under the fade as you read. */
+  .b-ch { position: relative; }
 
   .b-h1 { font-size: clamp(2.9rem, 12.5vw, 5.6rem); letter-spacing: -0.04em; line-height: .95; }
   .b-sub { margin-top: 20px; max-width: 46ch; font-size: clamp(1rem, 1.25vw, 1.3rem); line-height: 1.6; color: var(--muted); }
@@ -880,63 +906,6 @@ const stepCopy = [
   .b-gtab:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
   .b-gpanel:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 8px; border-radius: 22px; }
 
-  .vg {
-    position: relative; overflow: hidden; min-height: 200px; padding: 26px 24px 44px; border-radius: 22px;
-    background: radial-gradient(80% 120% at 90% 0%, rgba(223,192,124,.10), transparent 60%), linear-gradient(160deg, #16161b, #0c0c0f);
-    border: 1px solid var(--hair-bright);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 30px 70px -30px rgba(0,0,0,.9);
-    display: grid; align-content: center;
-  }
-  .vg-tag { position: absolute; left: 24px; bottom: 16px; color: var(--subtle); letter-spacing: 1.4px; font-size: 9px; }
-  .vg-big { display: inline-flex; align-items: baseline; gap: 6px; font: 700 clamp(2.4rem, 5vw, 3.4rem)/1 var(--f-display); letter-spacing: -0.03em; font-variant-numeric: lining-nums tabular-nums; }
-  .vg-big small { font: 700 13px/1 var(--f-mono); color: var(--muted); letter-spacing: 1px; }
-  .vg-mono { font: 500 12px/1.4 var(--f-mono); }
-  .vg-log { display: grid; gap: 22px; }
-  .vg-readout { display: grid; gap: 8px; }
-  .vg-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .vg-fields > span { display: grid; grid-template-columns: 1fr auto; align-items: center; height: 54px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--hair-bright); background: var(--surface); position: relative; }
-  .vg-fields em { position: absolute; top: -8px; left: 12px; padding: 0 6px; background: #121216; font: 700 8.5px/1.4 var(--f-mono); letter-spacing: 1.4px; text-transform: uppercase; font-style: normal; color: var(--subtle); }
-  .vg-fields b { font: 700 20px/1 var(--f-mono); }
-  .vg-fields i { font: 500 10px/1 var(--f-mono); font-style: normal; color: var(--muted); }
-  .vg-fields__wide { grid-column: 1 / -1; }
-  .vg-engine { display: grid; gap: 18px; }
-  .vg-band { position: relative; height: 36px; border-radius: 10px; background: var(--surface); border: 1px solid var(--hair); margin-bottom: 14px; }
-  .vg-band span { position: absolute; top: 5px; bottom: 5px; left: 47.5%; width: 15%; border-radius: 7px; background: rgba(223,192,124,.32); border: 1px solid rgba(243,217,153,.7); }
-  .vg-band i { position: absolute; top: calc(100% + 6px); left: var(--x); transform: translateX(-50%); font: 500 9.5px/1 var(--f-mono); font-style: normal; color: var(--subtle); }
-  .vg-split { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--hair); padding-top: 14px; }
-  .vg-split span { display: grid; gap: 6px; }
-  .vg-split span + span { padding-left: 14px; border-left: 1px solid var(--hair); }
-  .vg-split b { font: 700 16px/1 var(--f-mono); }
-  .vg-garage { display: flex; justify-content: center; height: 150px; position: relative; }
-  .vg-chip {
-    position: absolute; top: 8px; left: 50%; width: min(58%, 260px); aspect-ratio: 1.6; border-radius: 16px; padding: 14px;
-    display: flex; flex-direction: column; justify-content: space-between;
-    background: radial-gradient(70% 90% at 88% 14%, color-mix(in srgb, var(--acc) 22%, transparent), transparent 70%), linear-gradient(135deg, var(--a), var(--b));
-    border: 1px solid var(--hair-bright); box-shadow: 0 14px 30px rgba(0,0,0,.6);
-    transform: translateX(calc(-50% + (var(--n) - 2) * 21%)) rotate(calc((var(--n) - 2) * 6deg)); transform-origin: 50% 140%;
-    z-index: calc(5 - var(--n));
-  }
-  .vg-chip em { font: 700 8.5px/1 var(--f-mono); letter-spacing: 1.4px; text-transform: uppercase; font-style: normal; color: var(--acc); }
-  .vg-chip b { font: 700 28px/1 var(--f-display); }
-  .vg-insights { display: grid; gap: 12px; }
-  .vg-insights__top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
-  .vg-insights__top .b-lbl { width: 100%; }
-  .vg-insights svg { width: 100%; height: 90px; }
-  .vg-prices { display: grid; gap: 0; }
-  .vg-price { display: grid; grid-template-columns: 1fr auto 92px; gap: 14px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
-  .vg-price b { font: 700 16px/1 var(--f-mono); }
-  .vg-price small { color: var(--muted); font-size: 10px; }
-  .vg-price em { justify-self: end; font: 500 10.5px/1 var(--f-mono); font-style: normal; padding: 5px 8px; border-radius: 99px; border: 1px solid currentColor; }
-  .vg-prices .vg-mono { margin-top: 12px; }
-  .vg-privacy { display: grid; gap: 18px; }
-  .vg-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-  .vg-pills .b-pill { font-size: 11px; padding: 8px 12px; }
-  .vg-erase { display: grid; gap: 4px; padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(248,113,113,.3); background: rgba(248,113,113,.07); }
-  .vg-erase b { color: var(--crimson); font-size: 15px; }
-  .vg-erase span { color: var(--muted); font-size: 13px; }
-  .vg-polish { display: grid; justify-items: start; gap: 18px; }
-  .vg-update { display: inline-flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 99px; background: var(--raised); border: 1px solid rgba(223,192,124,.45); font: 600 13px/1 var(--f-sans); }
-  .vg-neo .neo__face { min-height: 46px; }
 
   .b-frows { list-style: none; margin: 8px 0 0; padding: 0; display: grid; }
   .b-frow { display: grid; grid-template-columns: 1fr auto; align-content: start; gap: 6px 16px; padding: 18px 0; border-bottom: 1px solid var(--hair); }
@@ -955,8 +924,6 @@ const stepCopy = [
     .b-gtab[aria-selected="true"] { background: none; color: var(--ivory); }
     .b-gtab[aria-selected="true"]::before { transform: scale(1); }
     .b-gtab__n { font-size: 12px; }
-    .vg { min-height: 240px; padding: 32px 36px 48px; }
-    .vg-tag { left: 36px; }
     .b-frows { grid-template-columns: 1fr 1fr; column-gap: 48px; }
   }
 
@@ -977,7 +944,12 @@ const stepCopy = [
 
   /* ---------- Shipped (rail) ---------- */
   .b-shipped { padding: clamp(100px, 12vw, 160px) 0; border-top: 1px solid var(--hair); }
-  .b-shipped .b-sec-h { padding-inline: var(--gut); }
+  .b-shipped__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; padding-inline: var(--gut); }
+  .b-rail__nav { display: none; gap: 10px; }
+  .b-rail__btn { all: unset; cursor: pointer; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--hair-bright); color: var(--ivory); transition: border-color 220ms, color 220ms, opacity 220ms; }
+  .b-rail__btn:hover { border-color: var(--champ); color: var(--champ); }
+  .b-rail__btn:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
+  .b-rail__btn[disabled] { opacity: .3; cursor: default; border-color: var(--hair); color: var(--ivory); }
   .b-rail { list-style: none; margin: 48px 0 0; padding: 0 var(--gut) 12px; display: grid; grid-auto-flow: column; grid-auto-columns: min(78vw, 340px); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gut); scrollbar-width: thin; }
   .b-rail__item { scroll-snap-align: start; display: grid; align-content: start; gap: 10px; padding: 28px 28px 8px 0; margin-right: 28px; border-top: 1px solid var(--champ-shadow); position: relative; }
   .b-rail__item::before { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--champ); }
@@ -1004,4 +976,84 @@ const stepCopy = [
   .b-foot nav { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; color: var(--muted); }
   .b-foot nav a { text-decoration: none; padding: 8px 0; }
   .b-foot p { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: space-between; color: var(--subtle); }
+  /* ---------- Phone layout (desktop above 900px is untouched) ---------- */
+  @media (max-width: 899px) {
+    .v-b { --gut: 22px; }
+    .b-stage {
+      grid-area: 1 / 1; align-self: start; height: var(--sh, 56svh);
+      padding-top: 70px; z-index: 2; background: var(--canvas); overflow: visible;
+    }
+    .b-stage::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 52px; background: linear-gradient(var(--canvas), rgba(7, 7, 9, 0)); }
+    .b-stage__glow { inset: 0; height: 100%; }
+    .b-phone {
+      -webkit-mask-image: linear-gradient(#000 calc(var(--pm, 560px) - 190px), transparent var(--pm, 560px));
+      mask-image: linear-gradient(#000 calc(var(--pm, 560px) - 190px), transparent var(--pm, 560px));
+    }
+    .b-chapters { grid-area: 1 / 1; padding-top: calc(var(--sh, 56svh) + 8px); }
+    .b-ch { padding: 40px var(--gut) 0; min-height: 64svh; }
+    .b-ch--hero { min-height: 0; padding-top: 40px; padding-bottom: 16svh; }
+    .b-ch--letter, .b-ch--letter2 { padding-bottom: 14svh; }
+    .b-ch--step, .b-ch--range-intro { min-height: 50svh; }
+    .b-ch__panel { opacity: .3; transition: opacity 500ms var(--ease-out); }
+    .b-ch.is-active .b-ch__panel, .b-ch--hero .b-ch__panel { opacity: 1; }
+    :global(html.rm) .b-ch .b-ch__panel { opacity: 1; }
+    .b-h1 { font-size: clamp(2.55rem, 11.6vw, 3.6rem); }
+    .b-sub { margin-top: 14px; font-size: 15.5px; }
+    .b-ch--hero :global(.play-cta) { margin-top: 20px; gap: 12px 18px; }
+    .b-dateline { margin-bottom: 16px; }
+    .b-lead { font-size: clamp(1.55rem, 7vw, 2rem); }
+    .b-sign :global(.signature) { width: 190px; }
+    .b-fig .t-display { font-size: clamp(3.6rem, 17vw, 5rem); }
+    .b-step { font-size: clamp(1.35rem, 6vw, 1.7rem); }
+    /* Screens keep their key content in the visible top of the phone */
+    .b-scr--maker { justify-content: flex-start; gap: 44px; }
+    .b-maker { padding-top: 56px; }
+    .b-three { margin: 22px 0 12px; }
+    .b-scr--sheet { justify-content: flex-start; padding-top: 70px; }
+
+    /* Features: the desktop list, as an accordion */
+    .b-explorer { display: none; }
+    .b-accordion { display: block; margin-top: 40px; border-top: 1px solid var(--hair-bright); interpolate-size: allow-keywords; }
+    .b-features__head { gap: 14px; }
+    .b-count__n { font-size: clamp(6rem, 34vw, 8.5rem); }
+    .b-count__t { font-size: clamp(1.9rem, 9vw, 2.6rem); }
+
+    /* Shipped: a vertical log */
+    .b-rail {
+      grid-auto-flow: row; grid-auto-columns: auto; overflow: visible; scroll-snap-type: none;
+      margin: 36px var(--gut) 0; padding: 0 0 0 26px; border-left: 1px solid var(--champ-shadow);
+    }
+    .b-rail__item { border-top: 0; margin-right: 0; padding: 0 0 36px; }
+    .b-rail__item::before { top: 14px; left: -31px; }
+    .b-rail__ver .t-display { font-size: 2.4rem; }
+  }
+  @media (min-width: 900px) { .b-accordion { display: none; } }
+  .b-acc { border-bottom: 1px solid var(--hair); }
+  .b-acc__sum {
+    list-style: none; position: relative; cursor: pointer;
+    display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center;
+    min-height: 66px; padding-left: 18px; font: 700 1.2rem/1.2 var(--f-display); color: var(--muted);
+    transition: color 220ms;
+  }
+  .b-acc__sum::-webkit-details-marker { display: none; }
+  .b-acc__sum::before { content: ""; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: var(--champ); transform: scale(0); transition: transform 360ms var(--ease-expo); }
+  .b-acc__sum:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 2px; }
+  .b-acc[open] .b-acc__sum { color: var(--ivory); }
+  .b-acc[open] .b-acc__sum::before { transform: scale(1); }
+  .b-acc__n { font-size: 12px; color: var(--subtle); }
+  .b-acc[open] .b-acc__n { color: var(--champ); }
+  .b-acc__ic { color: var(--subtle); transition: transform 360ms var(--ease-expo); }
+  .b-acc[open] .b-acc__ic { transform: rotate(45deg); color: var(--ivory); }
+  .b-acc__body { padding: 4px 0 28px; }
+  .b-acc::details-content { block-size: 0; overflow: hidden; transition: block-size 520ms var(--ease-expo), content-visibility 520ms allow-discrete; }
+  .b-acc[open]::details-content { block-size: auto; }
+  :global(html.rm) .b-acc::details-content { transition: none; }
+
+  /* Desktop shipped rail: arrows, drag and wheel */
+  @media (min-width: 900px) {
+    .b-rail__nav { display: flex; }
+    .b-rail { cursor: grab; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 140px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 140px), transparent); }
+    .b-rail.at-end { -webkit-mask-image: none; mask-image: none; }
+    .b-rail.is-dragging { cursor: grabbing; scroll-snap-type: none; user-select: none; }
+  }
 </style>

@@ -46,7 +46,7 @@ export function boot() {
 }
 
 export function scrollTo(target: string | HTMLElement) {
-  if (lenis) lenis.scrollTo(target as HTMLElement, { duration: 1.4 });
+  if (lenis) lenis.scrollTo(target as HTMLElement, { duration: 1.4, offset: -72 });
   else (typeof target === "string" ? document.querySelector(target) : target)?.scrollIntoView();
 }
 
