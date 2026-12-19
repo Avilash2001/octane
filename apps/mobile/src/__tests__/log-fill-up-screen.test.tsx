@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import React from "react";
 import { TextInput } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import GarageScreen from "../app/(tabs)/garage";
 import AddFillUpScreen from "../app/add-fillup";
 import { createFixedLocationPort } from "../services/location-port";
 import { createFakeScanPort, type ScanPort } from "../services/scan-port";
@@ -1093,6 +1094,135 @@ describe("Log Fill-Up — pump-fast flow", () => {
           await sealTyped();
           const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
           expect(saved?.gaugeReading ?? null).toBeNull();
+        });
+
+        describe("asked inline when the Vehicle has no gauge", () => {
+          const THREE_OF_FIVE = dashboardShowing(barGaugeLuma({ barCount: 5, lit: 3 }));
+
+          function question() {
+            return within(screen.getByTestId("fill-up-gauge-question"));
+          }
+
+          it("asks with the Dashboard Photo, and only once one is taken", async () => {
+            const seed = { vehicles: [CRETA], fillUps: [PREVIOUS] };
+            await renderLogFillUp(
+              seed,
+              createMemoryStorageAdapter(seed),
+              createFakeScanPort({ frames: THREE_OF_FIVE })
+            );
+            expect(screen.queryByTestId("fill-up-gauge-question")).toBeNull();
+
+            await scanInto("dashboard");
+            expect(question().getByText("What gauge does this Vehicle have?")).toBeTruthy();
+            expect(question().getByTestId("fill-up-gauge-question-photo")).toBeTruthy();
+            // The odometer is read either way.
+            expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
+          });
+
+          async function renderAsking(frames: readonly ScanFrame[]) {
+            const seed = { vehicles: [CRETA], fillUps: [PREVIOUS] };
+            const storage = createMemoryStorageAdapter(seed);
+            await renderLogFillUp(seed, storage, createFakeScanPort({ frames }));
+            await scanInto("dashboard");
+            return storage;
+          }
+
+          async function savedGauge(storage: OctaneStorageAdapter) {
+            const vehicles = await storage.loadAllVehicles();
+            return vehicles.find((v) => v.id === CRETA.id)?.gauge ?? null;
+          }
+
+          it("saves bars and their count to the Vehicle, then suggests the reading from the same photo", async () => {
+            const storage = await renderAsking(THREE_OF_FIVE);
+
+            await fireEvent.press(question().getByTestId("fill-up-gauge-question-type-bars"));
+            await fireEvent.press(question().getByTestId("fill-up-gauge-question-bars-5"));
+
+            await waitFor(() => {
+              expect(screen.getByTestId("fill-up-gauge-row")).toBeTruthy();
+            });
+            expect(screen.queryByTestId("fill-up-gauge-question")).toBeNull();
+            expect(await savedGauge(storage)).toEqual({ type: "bars", barCount: 5 });
+            expect(
+              screen.getByTestId("fill-up-gauge-mark-3").props.accessibilityState
+            ).toMatchObject({ selected: true });
+            expect(gaugeTag()).toHaveTextContent("Scanned");
+
+            await sealTyped();
+            const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+            expect(saved).toMatchObject({ odometer: 18520, gaugeReading: 3 });
+          });
+
+          it("saves a needle to the Vehicle and reads it in eighths from the same photo", async () => {
+            const storage = await renderAsking(
+              dashboardShowing(needleGaugeLuma({ eighths: 6 }))
+            );
+
+            await fireEvent.press(question().getByTestId("fill-up-gauge-question-type-needle"));
+
+            await waitFor(() => {
+              expect(screen.getByTestId("fill-up-gauge-row")).toBeTruthy();
+            });
+            expect(await savedGauge(storage)).toEqual({ type: "needle" });
+            expect(
+              screen.getByTestId("fill-up-gauge-mark-6").props.accessibilityState
+            ).toMatchObject({ selected: true });
+          });
+
+          it("keeps the Capacity Nudge from asking for the gauge again, but not for the Tank Capacity", async () => {
+            const storage = await renderAsking(THREE_OF_FIVE);
+            await fireEvent.press(question().getByTestId("fill-up-gauge-question-type-needle"));
+            await waitFor(() => {
+              expect(screen.getByTestId("fill-up-gauge-row")).toBeTruthy();
+            });
+            await screen.unmount();
+
+            await render(
+              <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+                <OctaneStoreProvider
+                  storage={storage}
+                  supabaseClient={null}
+                  supabaseConfigured={false}
+                  locationPort={createFixedLocationPort({
+                    location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
+                  })}
+                  bundledRateSheet={RATE_SHEET_10_DEC}
+                >
+                  <GarageScreen />
+                </OctaneStoreProvider>
+              </SafeAreaProvider>
+            );
+            // The Creta still has no Tank Capacity, so the nudge asks for that alone.
+            const nudge = within(await screen.findByTestId("capacity-nudge"));
+            expect(nudge.getByText(/Daily Creta/)).toBeTruthy();
+            expect(nudge.getByText(/Tank Capacity/)).toBeTruthy();
+            expect(nudge.queryByText(/gauge/i)).toBeNull();
+          });
+
+          it("leaves the gauge unset when skipped, and the form still seals", async () => {
+            const storage = await renderAsking(THREE_OF_FIVE);
+
+            await fireEvent.press(question().getByTestId("fill-up-gauge-question-skip"));
+            expect(screen.queryByTestId("fill-up-gauge-question")).toBeNull();
+            expect(screen.queryByTestId("fill-up-gauge-row")).toBeNull();
+
+            await sealTyped();
+            expect(await savedGauge(storage)).toBeNull();
+            const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+            expect(saved).toMatchObject({ odometer: 18520 });
+            expect(saved?.gaugeReading ?? null).toBeNull();
+          });
+
+          it("still seals when left unanswered", async () => {
+            const storage = await renderAsking(THREE_OF_FIVE);
+            await sealTyped();
+            expect(await savedGauge(storage)).toBeNull();
+          });
+
+          it("never asks for a Vehicle that has a gauge", async () => {
+            await renderScanningGauge(BARS, THREE_OF_FIVE);
+            expect(screen.queryByTestId("fill-up-gauge-question")).toBeNull();
+          });
         });
       });
 

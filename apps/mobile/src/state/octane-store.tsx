@@ -221,8 +221,17 @@ interface OctaneContextValue {
    * change converts its Fill-Ups too, in the same save, so their stats stay
    * true; a currency change leaves their amounts as they are. Saving nothing
    * new writes nothing.
+   *
+   * Saving the details form answers the Capacity Nudge for good. A save that
+   * only answers the gauge (`gaugeOnly`, the inline question on a Dashboard
+   * Photo) leaves the nudge asking for the Tank Capacity; its gauge question
+   * is answered by the gauge now set.
    */
-  updateVehicle: (vehicleId: string, input: VehicleDetailsInput) => Promise<Vehicle>;
+  updateVehicle: (
+    vehicleId: string,
+    input: VehicleDetailsInput,
+    options?: { gaugeOnly?: boolean }
+  ) => Promise<Vehicle>;
   /**
    * The Vehicle the one-time Tank Capacity and gauge nudge asks about, or
    * null. Saving a Vehicle through the form, or dismissing the nudge, retires
@@ -963,8 +972,12 @@ export function OctaneStoreProvider({
   );
 
   const updateVehicle = useCallback(
-    async (vehicleId: string, input: VehicleDetailsInput) => {
+    async (vehicleId: string, input: VehicleDetailsInput, options?: { gaugeOnly?: boolean }) => {
       const target = vehiclesRef.current.find((v) => v.id === vehicleId && !v.deletedAt);
+      // The details form asked for the capacity and gauge; the inline gauge question didn't.
+      const answerNudge = options?.gaugeOnly
+        ? async () => {}
+        : () => retireCapacityNudge(vehicleId);
       if (!target) throw new Error("This Vehicle is no longer in your Garage.");
 
       const tankCapacity =
@@ -992,7 +1005,7 @@ export function OctaneStoreProvider({
       );
       // Saving the form answers the Tank Capacity nudge, changed or not.
       if (unchanged) {
-        await retireCapacityNudge(vehicleId);
+        await answerNudge();
         return target;
       }
 
@@ -1015,7 +1028,7 @@ export function OctaneStoreProvider({
         : [];
 
       await storage.upsertVehicleWithFillUps(updated, convertedFillUps);
-      await retireCapacityNudge(vehicleId);
+      await answerNudge();
       setVehicles((prev) => prev.map((v) => (v.id === vehicleId ? updated : v)));
       if (convertedFillUps.length > 0) {
         const byId = new Map(convertedFillUps.map((f) => [f.id, f]));
