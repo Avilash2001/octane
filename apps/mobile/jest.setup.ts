@@ -146,6 +146,12 @@ jest.mock("expo-router", () => {
   };
 });
 
+// The camera and ML Kit are native: the device Scan port never loads in jest.
+// Tests of Scan pass a fake `scanPort` instead.
+jest.mock("./src/services/scan-device", () => ({
+  deviceScanPort: require("./src/services/scan-port").unavailableScanPort,
+}));
+
 // Tests are offline: the device Rate Sheet port's download fails at once.
 // Tests of the download pass a fake `rateSheetPort` instead.
 globalThis.fetch = jest.fn(() =>

@@ -18,6 +18,7 @@ import {
   type LocalFuelPriceQuote,
   type Vehicle,
 } from "@octane/core";
+import type { ScanFieldReading } from "../scan/scan-reader.ts";
 import { conflictOn, conflictVerdictSentence } from "./conflict-hint.ts";
 import {
   benchmarkPriceFor,
@@ -140,6 +141,22 @@ export function validateFillUpInputs(
 }
 
 /**
+ * How a Scan left a field: "scanned" (it passed the checks), "check" (a best
+ * guess that failed them) or "unread" (left for the rider to type). Gone once
+ * the rider edits the field.
+ */
+export type ScanTag = "scanned" | "check" | "unread";
+
+/** The two Scan photo slots, in the order they are taken. */
+export type ScanSlot = "dashboard" | "pump";
+
+const SCAN_TAG_OF: Record<ScanFieldReading["status"], ScanTag> = {
+  read: "scanned",
+  unsure: "check",
+  "not-found": "unread",
+};
+
+/**
  * Everything the rider has set on the Log Fill-Up form, as one serialisable
  * value. Changed only through `fillUpFormReducer`, so whatever sets several
  * fields at once (or saves and restores the form whole) has one place to go.
@@ -158,6 +175,10 @@ export interface FillUpForm {
   daysAgo: number;
   stationName: string;
   notes: string;
+  /** How a Scan left each field it touched. */
+  scanTags: Partial<Record<FillUpField, ScanTag>>;
+  /** Each slot's photo, a file in the app's private cache. */
+  photos: Partial<Record<ScanSlot, string>>;
 }
 
 export type FillUpFormAction =
@@ -168,7 +189,14 @@ export type FillUpFormAction =
   | { type: "fullFillAnswered"; fullFill: FullFill }
   | { type: "daysAgoSet"; daysAgo: number }
   | { type: "stationNameTyped"; text: string }
-  | { type: "notesTyped"; text: string };
+  | { type: "notesTyped"; text: string }
+  /** A Scan photo was taken in `slot` and read into the fields it found. */
+  | {
+      type: "scanRead";
+      slot: ScanSlot;
+      photoUri: string;
+      fields: Partial<Record<FillUpField, ScanFieldReading>>;
+    };
 
 /** A blank Log Fill-Up form. */
 export function newFillUpForm(): FillUpForm {
@@ -181,6 +209,8 @@ export function newFillUpForm(): FillUpForm {
     daysAgo: 0,
     stationName: "",
     notes: "",
+    scanTags: {},
+    photos: {},
   };
 }
 
@@ -195,13 +225,18 @@ export function fillUpFormOf(fillUp: FillUp): FillUpForm {
     daysAgo: 0,
     stationName: fillUp.stationName ?? "",
     notes: fillUp.notes ?? "",
+    scanTags: {},
+    photos: {},
   };
 }
 
 export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): FillUpForm {
   switch (action.type) {
-    case "inputTyped":
-      return { ...form, inputs: { ...form.inputs, [action.field]: action.text } };
+    case "inputTyped": {
+      // An edited field is the rider's own: its Scan tag would no longer be true.
+      const { [action.field]: _edited, ...scanTags } = form.scanTags;
+      return { ...form, inputs: { ...form.inputs, [action.field]: action.text }, scanTags };
+    }
     case "vehicleSelected":
       // The grade follows the new Vehicle, and marks belong to the last one's gauge.
       return {
@@ -222,7 +257,36 @@ export function fillUpFormReducer(form: FillUpForm, action: FillUpFormAction): F
       return { ...form, stationName: action.text };
     case "notesTyped":
       return { ...form, notes: action.text };
+    case "scanRead":
+      return applyScan(form, action);
   }
+}
+
+function applyScan(
+  form: FillUpForm,
+  { slot, photoUri, fields }: Extract<FillUpFormAction, { type: "scanRead" }>
+): FillUpForm {
+  const inputs = { ...form.inputs };
+  const scanTags = { ...form.scanTags };
+  for (const field of Object.keys(fields) as FillUpField[]) {
+    const reading = fields[field];
+    if (!reading) continue;
+    if (reading.status === "not-found") {
+      // Nothing read: a value the rider typed stays theirs, untagged.
+      if (inputs[field].trim() === "") scanTags[field] = "unread";
+      continue;
+    }
+    inputs[field] = reading.value;
+    scanTags[field] = SCAN_TAG_OF[reading.status];
+  }
+  return { ...form, inputs, scanTags, photos: { ...form.photos, [slot]: photoUri } };
+}
+
+/** The first field a Scan marked "Check this", in form order: it takes focus. */
+export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpField | null {
+  return (Object.keys(FIELD_NAMES) as FillUpField[]).find(
+    (field) => form.scanTags[field] === "check"
+  ) ?? null;
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

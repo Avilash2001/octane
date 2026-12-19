@@ -10,12 +10,15 @@ import {
 import * as Haptics from "expo-haptics";
 import { router } from "expo-router";
 import React from "react";
+import { TextInput } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddFillUpScreen from "../app/add-fillup";
 import { createFixedLocationPort } from "../services/location-port";
+import { createFakeScanPort, type ScanPort } from "../services/scan-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
 import { RATE_SHEET_10_DEC } from "./rate-sheet-fixture";
+import { pumpFrame } from "./scan-frames";
 
 const CRETA: Vehicle = {
   id: "veh-1",
@@ -52,7 +55,8 @@ async function renderLogFillUp(
     vehicles: [CRETA],
     fillUps: [PREVIOUS],
   },
-  storage = createMemoryStorageAdapter(seed)
+  storage = createMemoryStorageAdapter(seed),
+  scanPort?: ScanPort
 ) {
   await render(
     <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
@@ -64,6 +68,7 @@ async function renderLogFillUp(
           location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
         })}
         bundledRateSheet={RATE_SHEET_10_DEC}
+        scanPort={scanPort}
       >
         <AddFillUpScreen />
       </OctaneStoreProvider>
@@ -478,5 +483,237 @@ describe("Log Fill-Up — pump-fast flow", () => {
 
     await fireEvent.press(await screen.findByRole("button", { name: "Add Vehicle" }));
     expect(router.replace).toHaveBeenCalledWith("/add-vehicle");
+  });
+
+  describe("Scan", () => {
+    const SEED = { vehicles: [CRETA], fillUps: [PREVIOUS] };
+    // Bengaluru normal petrol in the test Rate Sheet is ₹111.68/L.
+    const STEADY_PUMP = [1, 2, 3].map(() =>
+      pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })
+    );
+
+    async function renderWithScan(scanPort: ScanPort) {
+      const storage = createMemoryStorageAdapter(SEED);
+      await renderLogFillUp(SEED, storage, scanPort);
+      // The Local Benchmark Price the Scan Reader checks against.
+      await waitFor(() => {
+        expect(readout("readout-benchmark").getByText(/\/L$/)).toBeTruthy();
+      });
+      return storage;
+    }
+
+    async function scanPump() {
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+        expect(screen.getByTestId("scan-slot-pump-thumbnail")).toBeTruthy();
+      });
+    }
+
+    function tag(field: "fuel" | "cost" | "odometer") {
+      return screen.queryByTestId(`fill-up-input-${field}-tag`);
+    }
+
+    function focusedInputs(): string[] {
+      const focus = TextInput.prototype.focus as unknown as jest.Mock;
+      return (focus.mock.contexts as { props: { testID?: string } }[]).map(
+        (input) => input.props.testID ?? ""
+      );
+    }
+
+    it("opens with the Dashboard and Pump slots above the inputs and no keyboard", async () => {
+      await renderWithScan(createFakeScanPort());
+
+      expect(screen.getByTestId("scan-slot-dashboard")).toHaveTextContent(/1 · Dashboard/);
+      expect(screen.getByTestId("scan-slot-pump")).toHaveTextContent(/2 · Pump/);
+      for (const field of ["fuel", "cost", "odometer"]) {
+        expect(screen.getByTestId(`fill-up-input-${field}`).props.autoFocus).toBeFalsy();
+      }
+      expect(focusedInputs()).toEqual([]);
+    });
+
+    it("has no slots where Scan can't run, like the web app", async () => {
+      await renderWithScan(createFakeScanPort({ available: false }));
+      expect(screen.queryByTestId("scan-slot-pump")).toBeNull();
+      expect(screen.queryByTestId("scan-slot-dashboard")).toBeNull();
+    });
+
+    it("asks for the camera only when a slot is tapped", async () => {
+      const port = createFakeScanPort({ status: "unasked", frames: [] });
+      await renderWithScan(port);
+      expect(port.permissionRequests()).toBe(0);
+
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.getByTestId("scan-viewfinder")).toBeTruthy();
+      });
+      expect(port.permissionRequests()).toBe(1);
+      expect(screen.getByText("Wait until the pump stops")).toBeTruthy();
+    });
+
+    it("says the camera is off and offers Settings when permission is denied, and typing still works", async () => {
+      const port = createFakeScanPort({ status: "unasked", requestResult: "denied" });
+      await renderWithScan(port);
+
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.getByTestId("scan-camera-denied")).toHaveTextContent(/camera is off/i);
+      });
+      expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+
+      await fireEvent.press(screen.getByTestId("scan-open-settings"));
+      expect(port.settingsOpened()).toBe(1);
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "40");
+      expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("40");
+    });
+
+    it("snaps by itself once the pump values are steady, with a haptic tick, and fills Fuel and Cost as Scanned", async () => {
+      await renderWithScan(createFakeScanPort({ frames: STEADY_PUMP }));
+      await scanPump();
+
+      expect(Haptics.selectionAsync).toHaveBeenCalled();
+      expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("4.48");
+      expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+      expect(tag("fuel")).toHaveTextContent("Scanned");
+      expect(tag("cost")).toHaveTextContent("Scanned");
+      // The pump's price per unit only checked the amounts: no field takes it.
+      expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("");
+      expect(focusedInputs()).toEqual([]);
+    });
+
+    it("keeps the camera open until the values are steady or the shutter is pressed", async () => {
+      const port = createFakeScanPort({
+        frames: [pumpFrame({ amount: "500.00", volume: "4.48", rate: "111.68" })],
+      });
+      await renderWithScan(port);
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.getByTestId("scan-viewfinder")).toBeTruthy();
+      });
+
+      await fireEvent.press(screen.getByTestId("scan-torch"));
+      expect(screen.getByTestId("scan-viewfinder").props.accessibilityState).toMatchObject({
+        checked: true,
+      });
+
+      await fireEvent.press(screen.getByTestId("scan-shutter"));
+      await waitFor(() => {
+        expect(screen.queryByTestId("scan-viewfinder")).toBeNull();
+      });
+      expect(tag("cost")).toHaveTextContent("Scanned");
+    });
+
+    it("marks a value that failed the checks Check this and focuses it, and leaves an unread one empty", async () => {
+      const port = createFakeScanPort({
+        frames: [pumpFrame({ amount: "500.00", rate: "111.68" })],
+      });
+      await renderWithScan(port);
+      await fireEvent.press(screen.getByTestId("scan-slot-pump"));
+      await waitFor(() => {
+        expect(screen.getByTestId("scan-shutter")).toBeTruthy();
+      });
+      await fireEvent.press(screen.getByTestId("scan-shutter"));
+      await waitFor(() => {
+        expect(tag("cost")).toHaveTextContent("Check this");
+      });
+
+      expect(screen.getByTestId("fill-up-input-cost").props.value).toBe("500.00");
+      expect(screen.getByTestId("fill-up-input-fuel").props.value).toBe("");
+      expect(tag("fuel")).toHaveTextContent("Couldn't read");
+      await waitFor(() => {
+        expect(focusedInputs()).toEqual(["fill-up-input-cost"]);
+      });
+    });
+
+    it("drops a field's Scanned tag once the rider edits it", async () => {
+      await renderWithScan(createFakeScanPort({ frames: STEADY_PUMP }));
+      await scanPump();
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.5");
+      expect(tag("fuel")).toBeNull();
+      expect(tag("cost")).toHaveTextContent("Scanned");
+    });
+
+    it("guesses Full Fill from the scanned amounts", async () => {
+      // ₹487.23 and 4.36 L are neither round: the pump ran until the tank was full.
+      const full = [1, 2, 3].map(() =>
+        pumpFrame({ amount: "487.23", volume: "4.36", rate: "111.68" })
+      );
+      await renderWithScan(createFakeScanPort({ frames: full }));
+      await scanPump();
+
+      expect(screen.getByTestId("fill-up-tank-full").props.accessibilityState).toMatchObject({
+        checked: true,
+      });
+    });
+
+    it("seals the scanned values through the same checks as typed ones, then deletes the photo", async () => {
+      const port = createFakeScanPort({ frames: STEADY_PUMP });
+      const storage = await renderWithScan(port);
+      await scanPump();
+      expect(port.livePhotos()).toHaveLength(1);
+
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      expect(screen.getByTestId("fill-up-input-odometer-error")).toHaveTextContent("Required");
+
+      await fireEvent.changeText(screen.getByTestId("fill-up-input-odometer"), "18520");
+      await fireEvent.press(screen.getByTestId("seal-fill-up"));
+      await waitFor(() => {
+        expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+      });
+
+      const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
+      expect(saved).toMatchObject({
+        fuelAmount: 4.48,
+        totalCost: 500,
+        odometer: 18520,
+        // ₹500 is a round, asked-for amount.
+        fullFill: "partial",
+      });
+      expect(port.livePhotos()).toEqual([]);
+    });
+
+    it("deletes the photo when the sheet is closed without sealing", async () => {
+      const port = createFakeScanPort({ frames: STEADY_PUMP });
+      await renderWithScan(port);
+      await scanPump();
+
+      await fireEvent.press(screen.getByTestId("close-log-fill-up"));
+      await waitFor(() => {
+        expect(port.livePhotos()).toEqual([]);
+      });
+    });
+
+    it("deletes the photo when the sheet goes away", async () => {
+      const port = createFakeScanPort({ frames: STEADY_PUMP });
+      await renderWithScan(port);
+      await scanPump();
+
+      await screen.unmount();
+      await waitFor(() => {
+        expect(port.livePhotos()).toEqual([]);
+      });
+    });
+
+    it("deletes a photo taken again in the same slot", async () => {
+      const port = createFakeScanPort({ frames: STEADY_PUMP });
+      await renderWithScan(port);
+      await scanPump();
+      await scanPump();
+      await waitFor(() => {
+        expect(port.livePhotos()).toHaveLength(1);
+      });
+    });
+
+    it("opens the photo full screen from its thumbnail", async () => {
+      await renderWithScan(createFakeScanPort({ frames: STEADY_PUMP }));
+      await scanPump();
+
+      await fireEvent.press(screen.getByTestId("scan-slot-pump-thumbnail"));
+      expect(screen.getByTestId("scan-photo-full")).toBeTruthy();
+      await fireEvent.press(screen.getByTestId("scan-photo-full-close"));
+      expect(screen.queryByTestId("scan-photo-full")).toBeNull();
+    });
   });
 });

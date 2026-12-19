@@ -50,6 +50,8 @@ import {
   type LocationPort,
 } from "@/services/location-port";
 import { deviceRateSheetPort, type RateSheetPort } from "@/services/rate-sheet-port";
+import { deviceScanPort } from "@/services/scan-device";
+import type { ScanPort } from "@/services/scan-port";
 import {
   buildSampleGarage,
   createUuid,
@@ -276,6 +278,8 @@ interface OctaneContextValue {
   applyUpdate: () => Promise<void>;
   /** Hides the Update ready pill for the rest of the session. */
   dismissUpdatePill: () => void;
+  /** The camera and text recognition Scan reads photos with. */
+  scanPort: ScanPort;
 }
 
 const OctaneContext = createContext<OctaneContextValue | null>(null);
@@ -410,6 +414,8 @@ export interface OctaneStoreProviderProps {
   supabaseConfigured?: boolean;
   syncRunner?: typeof syncWithSupabase;
   updater?: UpdaterPort;
+  /** The camera and text recognition for Scan; tests pass a fake. */
+  scanPort?: ScanPort;
 }
 
 export function OctaneStoreProvider({
@@ -422,6 +428,7 @@ export function OctaneStoreProvider({
   supabaseConfigured,
   syncRunner = syncWithSupabase,
   updater = deviceUpdater,
+  scanPort = deviceScanPort,
 }: OctaneStoreProviderProps) {
   const [isHydrated, setIsHydrated] = useState(false);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -1557,6 +1564,7 @@ export function OctaneStoreProvider({
       checkForUpdate,
       applyUpdate,
       dismissUpdatePill,
+      scanPort,
     }),
     [
       isHydrated,
@@ -1597,6 +1605,7 @@ export function OctaneStoreProvider({
       checkForUpdate,
       applyUpdate,
       dismissUpdatePill,
+      scanPort,
     ]
   );
 
