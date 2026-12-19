@@ -1,9 +1,10 @@
 import type { FillUp, FullFill } from "./types.ts";
 
-/** True when `value` is a positive whole multiple of `step`, to the cent. */
+/** True when `value` is a positive whole multiple of `step`, allowing only float error. */
 function isMultipleOf(value: number, step: number): boolean {
   if (!Number.isFinite(value) || value <= 0) return false;
-  return Math.round(value * 100) % Math.round(step * 100) === 0;
+  const steps = value / step;
+  return Math.abs(steps - Math.round(steps)) < 1e-6;
 }
 
 /**

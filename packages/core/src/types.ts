@@ -33,8 +33,13 @@ export type FullFill = "full" | "partial";
  */
 export type GaugeReading = number | "reserve";
 
-/** A bar gauge counts its bars; a needle gauge is read in eighths. */
-export type GaugeType = "bars" | "needle";
+/**
+ * A Vehicle's fuel gauge: a bar gauge with its number of bars, or a needle
+ * gauge, read in eighths.
+ */
+export type Gauge = { type: "bars"; barCount: number } | { type: "needle" };
+
+export type GaugeType = Gauge["type"];
 
 export interface FuelVariantMeta {
   id: FuelVariantId;
@@ -59,10 +64,8 @@ export interface Vehicle {
   currency: string;
   defaultFuelVariant: FuelVariantId;
   tankCapacity?: number;
-  /** The fuel gauge's kind; null (or nothing) when it isn't set. */
-  gaugeType?: GaugeType | null;
-  /** How many bars a `bars` gauge has; null for a needle or no gauge. */
-  gaugeBarCount?: number | null;
+  /** The fuel gauge; null (or nothing) when it isn't set. */
+  gauge?: Gauge | null;
   accentColor: string;
   createdAt: string;
   updatedAt: string;

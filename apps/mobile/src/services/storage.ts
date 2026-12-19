@@ -1,7 +1,11 @@
 import {
-  gaugeReadingFromText,
-  gaugeReadingToText,
+  gaugeFromColumns,
+  gaugeReadingFromColumn,
+  gaugeReadingToColumn,
+  gaugeToColumns,
   type FillUp,
+  type FullFill,
+  type GaugeColumns,
   type Vehicle,
 } from "@octane/core";
 import * as SQLite from "expo-sqlite";
@@ -10,7 +14,8 @@ import { ACTIVE_VEHICLE_META_KEY, type RecordIds } from "./storage-shared";
 
 export { buildSampleGarage, createUuid } from "./storage-shared";
 
-interface VehicleRow {
+/** `gauge_type` and `gauge_bar_count` from migration 2 on. */
+interface VehicleRow extends GaugeColumns {
   id: string;
   name: string;
   make_model: string | null;
@@ -21,9 +26,6 @@ interface VehicleRow {
   currency: string;
   default_fuel_variant: Vehicle["defaultFuelVariant"];
   tank_capacity: number | null;
-  /** Columns from migration 2 on. */
-  gauge_type: Vehicle["gaugeType"];
-  gauge_bar_count: number | null;
   accent_color: string;
   created_at: string;
   updated_at: string;
@@ -46,9 +48,8 @@ interface FillUpRow {
   longitude: number | null;
   local_benchmark_price: number | null;
   notes: string | null;
-  /** Columns from migration 2 on. */
-  full_fill: FillUp["fullFill"];
-  /** A Gauge Reading's text form: digits for marks, or "reserve". */
+  /** From migration 2 on, like `gauge_reading`. */
+  full_fill: FullFill | null;
   gauge_reading: string | null;
   created_at: string;
   updated_at: string;
@@ -170,8 +171,7 @@ function mapVehicleRow(r: VehicleRow): Vehicle {
     currency: r.currency,
     defaultFuelVariant: r.default_fuel_variant,
     tankCapacity: r.tank_capacity ?? undefined,
-    gaugeType: r.gauge_type ?? null,
-    gaugeBarCount: r.gauge_bar_count ?? null,
+    gauge: gaugeFromColumns(r),
     accentColor: r.accent_color,
     createdAt: r.created_at,
     updatedAt: r.updated_at,
@@ -197,7 +197,7 @@ function mapFillUpRow(r: FillUpRow): FillUp {
     localBenchmarkPrice: r.local_benchmark_price ?? undefined,
     notes: r.notes ?? undefined,
     fullFill: r.full_fill ?? null,
-    gaugeReading: gaugeReadingFromText(r.gauge_reading),
+    gaugeReading: gaugeReadingFromColumn(r.gauge_reading),
     createdAt: r.created_at,
     updatedAt: r.updated_at,
     deletedAt: r.deleted_at,
@@ -218,6 +218,7 @@ export async function upsertVehicle(vehicle: Vehicle): Promise<void> {
 }
 
 async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promise<void> {
+  const gauge = gaugeToColumns(vehicle.gauge);
   await db.runAsync(
     `INSERT INTO vehicles (
       id, name, make_model, year, license_plate, distance_unit, volume_unit,
@@ -251,8 +252,8 @@ async function writeVehicle(db: SQLite.SQLiteDatabase, vehicle: Vehicle): Promis
       vehicle.currency,
       vehicle.defaultFuelVariant,
       vehicle.tankCapacity ?? null,
-      vehicle.gaugeType ?? null,
-      vehicle.gaugeBarCount ?? null,
+      gauge.gauge_type,
+      gauge.gauge_bar_count,
       vehicle.accentColor,
       vehicle.createdAt,
       vehicle.updatedAt,
@@ -317,7 +318,7 @@ async function writeFillUp(db: SQLite.SQLiteDatabase, fillUp: FillUp): Promise<v
       fillUp.localBenchmarkPrice ?? null,
       fillUp.notes ?? null,
       fillUp.fullFill ?? null,
-      gaugeReadingToText(fillUp.gaugeReading),
+      gaugeReadingToColumn(fillUp.gaugeReading),
       fillUp.createdAt,
       fillUp.updatedAt,
       fillUp.deletedAt ?? null,

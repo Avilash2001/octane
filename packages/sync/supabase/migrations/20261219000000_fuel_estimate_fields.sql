@@ -7,7 +7,9 @@
 -- version leaves these out and Postgres keeps their values (ADR 0001's
 -- last-write-wins is unchanged). Builds on `schema.sql`.
 --
--- Not applied to the live project yet: the release ticket applies it.
+-- Not applied to the live project yet: the release ticket applies it. Apply it
+-- before shipping an app version that maps these columns: that app sends them
+-- on every push, which fails while the columns are missing.
 -- Safe to re-run: each column is added only if missing.
 
 -- Whether the fill left the tank full.

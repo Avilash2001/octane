@@ -92,7 +92,8 @@ function fakeClient(cloud: FakeCloud): SupabaseClient {
             },
           };
         },
-        // Like Postgres: an existing row takes only the columns the row sent.
+        // Like PostgREST's upsert: an existing row takes only the columns sent,
+        // so a column no row in the batch carries keeps its value.
         async upsert(upserted: CloudRow[]) {
           const rows = rowsOf(table);
           for (const row of upserted) {
@@ -487,8 +488,7 @@ describe("syncWithSupabase and the fuel-estimate fields", () => {
   const gaugedVehicle: Vehicle = {
     ...vehicle("veh-g", BEFORE_SYNC),
     tankCapacity: 5.1,
-    gaugeType: "bars",
-    gaugeBarCount: 5,
+    gauge: { type: "bars", barCount: 5 },
   };
   const fullFill: FillUp = {
     ...fillUp("fill-full", "veh-g", BEFORE_SYNC),
@@ -518,10 +518,6 @@ describe("syncWithSupabase and the fuel-estimate fields", () => {
     return { fullFill: f?.fullFill, gaugeReading: f?.gaugeReading };
   }
 
-  function gauge(v: Vehicle | undefined) {
-    return { gaugeType: v?.gaugeType, gaugeBarCount: v?.gaugeBarCount };
-  }
-
   it("carries Full Fill, Gauge Reading and the gauge to another phone", async () => {
     const cloud = await cloudWithGaugedRecords();
 
@@ -534,7 +530,7 @@ describe("syncWithSupabase and the fuel-estimate fields", () => {
     });
 
     const pulledVehicle = otherPhone.device.vehicles.get("veh-g");
-    assert.deepEqual(gauge(pulledVehicle), { gaugeType: "bars", gaugeBarCount: 5 });
+    assert.deepEqual(pulledVehicle?.gauge, { type: "bars", barCount: 5 });
     assert.equal(pulledVehicle?.tankCapacity, 5.1);
     assert.deepEqual(fuelFacts(otherPhone.device.fillUps.get("fill-full")), {
       fullFill: "full",
@@ -579,7 +575,7 @@ describe("syncWithSupabase and the fuel-estimate fields", () => {
 
     const pulledVehicle = thisPhone.device.vehicles.get("veh-g");
     assert.equal(pulledVehicle?.name, "Renamed");
-    assert.deepEqual(gauge(pulledVehicle), { gaugeType: "bars", gaugeBarCount: 5 });
+    assert.deepEqual(pulledVehicle?.gauge, { type: "bars", barCount: 5 });
     const pulledFill = thisPhone.device.fillUps.get("fill-full");
     assert.equal(pulledFill?.totalCost, 412.5);
     assert.deepEqual(fuelFacts(pulledFill), { fullFill: "full", gaugeReading: 2 });
@@ -607,10 +603,7 @@ describe("syncWithSupabase and the fuel-estimate fields", () => {
       lastSyncedAt: null,
     });
 
-    assert.deepEqual(gauge(otherPhone.device.vehicles.get("veh-old")), {
-      gaugeType: null,
-      gaugeBarCount: null,
-    });
+    assert.equal(otherPhone.device.vehicles.get("veh-old")?.gauge, null);
     assert.deepEqual(fuelFacts(otherPhone.device.fillUps.get("fill-old")), {
       fullFill: null,
       gaugeReading: null,

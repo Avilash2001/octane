@@ -209,7 +209,7 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
   describe("fuel-estimate fields", () => {
     it("stores Full Fill, Gauge Reading and the gauge, and clears them", async () => {
       await storage.upsertVehicle(
-        vehicle("veh-1", { tankCapacity: 5.1, gaugeType: "bars", gaugeBarCount: 5 })
+        vehicle("veh-1", { tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } })
       );
       await storage.upsertFillUp(
         fillUp("fill-1", "veh-1", { fullFill: "full", gaugeReading: 2 })
@@ -219,7 +219,7 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
       );
 
       const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
-      expect(v).toMatchObject({ tankCapacity: 5.1, gaugeType: "bars", gaugeBarCount: 5 });
+      expect(v).toMatchObject({ tankCapacity: 5.1, gauge: { type: "bars", barCount: 5 } });
       const fills = await storage.loadAllFillUps();
       expect(fills.find((f) => f.id === "fill-1")).toMatchObject({
         fullFill: "full",
@@ -230,12 +230,11 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
         gaugeReading: "reserve",
       });
 
-      await storage.upsertVehicle(vehicle("veh-1", { gaugeType: "needle", gaugeBarCount: null }));
+      await storage.upsertVehicle(vehicle("veh-1", { gauge: { type: "needle" } }));
       await storage.upsertFillUp(fillUp("fill-1", "veh-1", { fullFill: null, gaugeReading: 0 }));
 
       const edited = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
-      expect(edited?.gaugeType).toBe("needle");
-      expect(edited?.gaugeBarCount ?? null).toBeNull();
+      expect(edited?.gauge).toEqual({ type: "needle" });
       const editedFill = (await storage.loadAllFillUps()).find((f) => f.id === "fill-1");
       expect(editedFill?.fullFill ?? null).toBeNull();
       expect(editedFill?.gaugeReading).toBe(0);
@@ -243,8 +242,7 @@ describe.each(ADAPTERS)("$name storage adapter", ({ create }) => {
 
     it("leaves them unknown on records that never had them", async () => {
       const v = (await storage.loadAllVehicles()).find((x) => x.id === "veh-1");
-      expect(v?.gaugeType ?? null).toBeNull();
-      expect(v?.gaugeBarCount ?? null).toBeNull();
+      expect(v?.gauge ?? null).toBeNull();
       const f = (await storage.loadAllFillUps()).find((x) => x.id === "fill-1");
       expect(f?.fullFill ?? null).toBeNull();
       expect(f?.gaugeReading ?? null).toBeNull();
@@ -425,15 +423,12 @@ describe("SQLite storage made by an earlier version", () => {
     const storage = freshModuleAdapter("../services/storage");
 
     expect((await storage.loadAllFillUps())[0]?.fullFill ?? null).toBeNull();
-    await storage.upsertVehicle(vehicle("veh-old", { gaugeType: "bars", gaugeBarCount: 6 }));
+    await storage.upsertVehicle(vehicle("veh-old", { gauge: { type: "bars", barCount: 6 } }));
     await storage.upsertFillUp(
       fillUp("fill-old", "veh-old", { fullFill: "partial", gaugeReading: 3 })
     );
 
-    expect((await storage.loadAllVehicles())[0]).toMatchObject({
-      gaugeType: "bars",
-      gaugeBarCount: 6,
-    });
+    expect((await storage.loadAllVehicles())[0]?.gauge).toEqual({ type: "bars", barCount: 6 });
     expect((await storage.loadAllFillUps())[0]).toMatchObject({
       fullFill: "partial",
       gaugeReading: 3,

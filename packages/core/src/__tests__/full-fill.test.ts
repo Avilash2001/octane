@@ -19,6 +19,10 @@ describe("guessFullFill", () => {
     assert.equal(guessFullFill({ totalCost: 462.81, fuelAmount: 4.5 }), "partial");
   });
 
+  it("guesses full for an amount just off a half litre", () => {
+    assert.equal(guessFullFill({ totalCost: 463.12, fuelAmount: 4.503 }), "full");
+  });
+
   it("guesses full where the pump stopped on its own", () => {
     assert.equal(guessFullFill({ totalCost: 487.23, fuelAmount: 4.73 }), "full");
   });
