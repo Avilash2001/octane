@@ -4,8 +4,8 @@
  */
 export const site = {
   name: "Octane",
-  /** The store name's second line. */
-  secondary: "Fuel & Mileage Tracker",
+  /** The store name's second line, set under the wordmark. */
+  secondaryLine: "Fuel & Mileage Tracker",
   /** The hero headline, one entry per line as it is set on the page. */
   headline: ["Every litre,", "accounted for."],
   subline:

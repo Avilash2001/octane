@@ -2,10 +2,8 @@
  * Every address the site links to. Outside links are limited to the set in
  * spec #63 ("Outside links"); the built-site tests hold that set and fail on
  * any other outside address, so add new ones here and to the spec together.
+ * The site's own address is `site` in astro.config.mjs.
  */
-
-/** Where the site is served. Canonical and social preview addresses use it. */
-export const SITE_ORIGIN = "https://octane.avilash.org";
 
 const REPO = "https://github.com/Avilash2001/octane";
 const PLAY_PACKAGE = "com.octane.fueltracker";

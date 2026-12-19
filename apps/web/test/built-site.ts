@@ -74,12 +74,12 @@ export function builtFiles(stage: LaunchStage, ...extensions: string[]): BuiltFi
     }));
 }
 
-/** Where a file of the build sits on disk ("og.png", "_astro/x.woff2"). */
+/** Where a file of the build sits on disk ("social-preview.png", "_astro/x.woff2"). */
 export function outPath(stage: LaunchStage, file: string): string {
   return path.join(outDir(stage), ...file.split("/"));
 }
 
-/** True when the build has a file at this path ("og.png", "_astro/x.woff2"). */
+/** True when the build has a file at this path ("social-preview.png", "_astro/x.woff2"). */
 export function hasBuiltFile(stage: LaunchStage, file: string): boolean {
   return existsSync(outPath(stage, file));
 }

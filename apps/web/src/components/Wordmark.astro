@@ -2,20 +2,13 @@
 // "Octane" with the store name's second line, "Fuel & Mileage Tracker" (story 8).
 import { site } from "../content/site.ts";
 import OctaneMark from "./OctaneMark.astro";
-
-interface Props {
-  /** Show the "Fuel & Mileage Tracker" line. */
-  secondary?: boolean;
-}
-
-const { secondary = true } = Astro.props;
 ---
 
 <span class="wordmark">
   <OctaneMark size={30} />
   <span class="wordmark__text">
     <span class="wordmark__name">{site.name}</span>
-    {secondary && <span class="wordmark__sub">{site.secondary}</span>}
+    <span class="wordmark__sub">{site.secondaryLine}</span>
   </span>
 </span>
 

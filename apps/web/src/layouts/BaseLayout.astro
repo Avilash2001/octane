@@ -4,7 +4,6 @@
 // (spec #63, stories 79–80).
 import "../styles/global.css";
 import Fonts from "../components/Fonts.astro";
-import { SITE_ORIGIN } from "../site/links.ts";
 import { site } from "../content/site.ts";
 
 interface Props {
@@ -17,11 +16,14 @@ interface Props {
 }
 
 const { title, description, path, noindex = false } = Astro.props;
-const canonical = new URL(path, SITE_ORIGIN).href;
+// The site's address comes from `site` in astro.config.mjs.
+const origin = Astro.site;
+if (!origin) throw new Error("Set `site` in astro.config.mjs: canonical and preview addresses need it.");
+const canonical = new URL(path, origin).href;
 
 // Made from the app's Play store screenshots (scripts/social-preview).
 const preview = {
-  url: new URL("/social-preview.png", SITE_ORIGIN).href,
+  url: new URL("/social-preview.png", origin).href,
   width: 1200,
   height: 630,
   alt: "Octane's Overview screen beside the headline \u201cEvery litre, accounted for.\u201d",
@@ -58,7 +60,6 @@ const preview = {
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={preview.url} />
     <meta name="twitter:image:alt" content={preview.alt} />
-    <slot name="head" />
   </head>
   <body id="top">
     <slot />

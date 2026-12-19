@@ -1,9 +1,7 @@
 {
-  "extends": "astro/tsconfigs/strict",
+  "extends": ["../../tsconfig.base.json", "astro/tsconfigs/strict"],
   "compilerOptions": {
-    "types": ["node"],
-    "allowImportingTsExtensions": true,
-    "noUncheckedIndexedAccess": true
+    "types": ["node"]
   },
   "include": [".astro/types.d.ts", "src/**/*", "test/**/*", "scripts/**/*"],
   "exclude": ["dist", ".built-site"]
