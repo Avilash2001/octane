@@ -24,6 +24,10 @@ import { LaunchHandoff } from "@/components/launch-handoff";
 import { OctaneStoreProvider } from "@/state/octane-store";
 import { obsidian } from "@/theme";
 
+// A deep link straight to a sheet (the Scan Fill-Up shortcut on a cold start)
+// still opens it over the tabs, so closing it lands somewhere.
+export const unstable_settings = { anchor: "(tabs)" };
+
 // Hold the native splash until fonts are loaded and the store has hydrated;
 // LaunchHandoff hides it. The native hide is instant: the one visible
 // fade/scale is LaunchHandoff's own.

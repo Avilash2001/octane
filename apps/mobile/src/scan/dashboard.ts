@@ -73,18 +73,27 @@ interface DashboardNumber {
   /** Read with a decimal fraction, as trip meters and averages are. */
   decimal: boolean;
   role: DashboardRole | null;
+  /** The distance unit written after it or run into it, if any. */
+  unit: DistanceUnit | null;
   word: Word;
+}
+
+export type DistanceUnit = "km" | "mi";
+
+function distanceUnitOf(text: string | undefined): DistanceUnit | null {
+  const upper = text?.toUpperCase().trim();
+  return upper === "KM" ? "km" : upper === "MI" ? "mi" : null;
 }
 
 const NUMBER = /^(\d+)(?:[.,](\d+))?$/;
 
-type ParsedWord = Omit<DashboardNumber, "word">;
+type ParsedWord = Omit<DashboardNumber, "word" | "unit"> & { unit?: DistanceUnit | null };
 
 /** The number in a word, with any role written into the word itself. */
 function parseWord(word: Word): ParsedWord | null {
   const upper = word.text.toUpperCase().trim();
   const own = roleIn(OWN_ROLES, upper);
-  if (own) return { whole: null, decimal: false, role: own };
+  if (own) return { whole: null, decimal: false, role: own, unit: null };
   let rest = upper;
   let role: DashboardRole | null = null;
   for (const [prefixRole, prefix] of LABEL_PREFIXES) {
@@ -95,10 +104,11 @@ function parseWord(word: Word): ParsedWord | null {
     }
   }
   // A unit run into the number ("18520KM") says nothing about which number it is.
+  const unit = distanceUnitOf(/(KM|MI)$/.exec(rest)?.[0]);
   rest = rest.replace(/(KM|MI)$/, "");
   const match = NUMBER.exec(digitsOf(rest));
   if (!match) return null;
-  return { whole: Number(match[1]), decimal: match[2] !== undefined, role };
+  return { whole: Number(match[1]), decimal: match[2] !== undefined, role, unit };
 }
 
 function hasDigit(word: Word): boolean {
@@ -151,7 +161,7 @@ function dashboardNumbers(frame: ScanFrame): {
     if (!parsed) continue;
     if (parsed.role) roles.add(parsed.role);
     if (parsed.whole === null) {
-      numbers.push({ ...parsed, word });
+      numbers.push({ ...parsed, unit: null, word });
       continue;
     }
     const line = words.filter((w) => w.line === word.line).sort((a, b) => a.index - b.index);
@@ -166,7 +176,12 @@ function dashboardNumbers(frame: ScanFrame): {
       labelBefore(before) ??
       (unit && !hasDigit(unit) ? roleIn(UNITS, unit.text) : null) ??
       nearestStandalone(word, standalone);
-    numbers.push({ ...parsed, role, word });
+    numbers.push({
+      ...parsed,
+      role,
+      unit: parsed.unit ?? (unit && !hasDigit(unit) ? distanceUnitOf(unit.text) : null),
+      word,
+    });
   }
   return { numbers, roles };
 }
@@ -193,6 +208,8 @@ export interface DashboardFrameReading {
   odometer?: string;
   /** The odometer passed the checks: an ODO label, or a fit above the last odometer. */
   checked: boolean;
+  /** The distance unit shown beside the odometer, when the dashboard shows one. */
+  unit: DistanceUnit | null;
   /** How strongly the frame looks like an instrument cluster. */
   evidence: number;
 }
@@ -226,18 +243,25 @@ export function readDashboardFrame(
   const wholeNumbers = numbers.filter(
     (n): n is DashboardNumber & { whole: number } => n.whole !== null
   );
-  const result = (value: number | undefined, checked: boolean): DashboardFrameReading => ({
+  const result = (
+    value: number | undefined,
+    checked: boolean,
+    from?: DashboardNumber
+  ): DashboardFrameReading => ({
     ...(value === undefined ? {} : { odometer: String(value) }),
     checked,
+    unit: from?.unit ?? null,
     evidence: roles.size + (checked ? 2 : 0),
   });
 
   // The number by an ODO label.
   const labelled = wholeNumbers.find((n) => n.role === "odometer");
   if (labelled) {
-    if (lastOdometer === null) return result(labelled.whole, true);
+    if (lastOdometer === null) return result(labelled.whole, true, labelled);
     const value = fitted(labelled.whole, lastOdometer);
-    return value === null ? result(labelled.whole, false) : result(value, true);
+    return value === null
+      ? result(labelled.whole, false, labelled)
+      : result(value, true, labelled);
   }
 
   // Otherwise a number nothing else claims, above the last odometer.
@@ -247,7 +271,7 @@ export function readDashboardFrame(
     const guess = [...unclaimed].sort(
       (a, b) => Number(a.decimal) - Number(b.decimal) || b.whole - a.whole
     )[0];
-    return result(guess?.whole, false);
+    return result(guess?.whole, false, guess);
   }
   const fitting = unclaimed
     .map((n) => ({ n, value: fitted(n.whole, lastOdometer) }))
@@ -255,12 +279,13 @@ export function readDashboardFrame(
   // Trip meters and averages carry decimals; an odometer doesn't.
   const tier = fitting.some((f) => !f.n.decimal) ? fitting.filter((f) => !f.n.decimal) : fitting;
   const values = [...new Set(tier.map((f) => f.value))].sort((a, b) => a - b);
-  if (values.length === 1) return result(values[0], true);
+  const numberOf = (value: number | undefined) => tier.find((f) => f.value === value)?.n;
+  if (values.length === 1) return result(values[0], true, numberOf(values[0]));
   // Several fit: the nearest to the last odometer is the likeliest, but unsure.
-  if (values.length > 1) return result(values[0], false);
+  if (values.length > 1) return result(values[0], false, numberOf(values[0]));
   // A trip meter below the last odometer is never the odometer.
   const beyond = unclaimed
     .filter((n) => n.whole > lastOdometer)
     .sort((a, b) => a.whole - b.whole)[0];
-  return result(beyond?.whole, false);
+  return result(beyond?.whole, false, beyond);
 }

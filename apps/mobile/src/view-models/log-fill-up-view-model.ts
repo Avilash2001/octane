@@ -332,16 +332,34 @@ export function firstFieldToCheck(form: Pick<FillUpForm, "scanTags">): FillUpFie
  * Dashboard Photo and fills the Odometer, a pump display is the Pump Photo
  * and fills Fuel and Cost, whichever slot it was taken in. A photo the Scan
  * Reader can't tell stays in its slot. The pump's price per unit only
- * checked the amounts, so no field takes it.
+ * checked the amounts, so no field takes it. A Dashboard Photo whose
+ * odometer matched another Vehicle names it, for the form to switch to.
  */
 export function scanPlacement(
   slot: ScanSlot,
-  reading: Pick<ScanReading, "kind" | "fields">
-): { slot: ScanSlot; fields: Partial<Record<FillUpField, ScanFieldReading>> } {
+  reading: Pick<ScanReading, "kind" | "fields"> & { matchedVehicleId?: string | null }
+): {
+  slot: ScanSlot;
+  fields: Partial<Record<FillUpField, ScanFieldReading>>;
+  vehicleId: string | null;
+} {
   const kind = reading.kind ?? slot;
   return kind === "dashboard"
-    ? { slot: "dashboard", fields: { odometer: reading.fields.odometer } }
-    : { slot: "pump", fields: { fuel: reading.fields.fuel, cost: reading.fields.cost } };
+    ? {
+        slot: "dashboard",
+        fields: { odometer: reading.fields.odometer },
+        vehicleId: reading.matchedVehicleId ?? null,
+      }
+    : {
+        slot: "pump",
+        fields: { fuel: reading.fields.fuel, cost: reading.fields.cost },
+        vehicleId: null,
+      };
+}
+
+/** The first Scan slot without a photo, in the order they are taken; null when both have one. */
+export function nextEmptySlot(photos: Partial<Record<ScanSlot, string>>): ScanSlot | null {
+  return (["dashboard", "pump"] as const).find((slot) => !photos[slot]) ?? null;
 }
 
 /** A past Fill-Up's amounts as the form's input text, for editing. */

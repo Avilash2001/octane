@@ -50,6 +50,7 @@ import {
   firstFieldToCheck,
   gaugeRowMarks,
   newFillUpForm,
+  nextEmptySlot,
   photoDaysAgo,
   prefillFullFill,
   scanPlacement,
@@ -122,13 +123,20 @@ function LoadingSheet() {
 /**
  * Log Fill-Up: pump-fast entry with a live readout and a Peak-End verdict
  * (spec #1). Given a `fillUpId` it edits that past Fill-Up instead, in place.
+ * `scanOnOpen` (the Scan Fill-Up shortcut) opens it on the camera.
  */
-export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
+export function LogFillUpSheet({
+  fillUpId,
+  scanOnOpen = false,
+}: {
+  fillUpId?: string;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const { isHydrated, vehicles, fillUps } = useOctaneStore();
 
   if (!isHydrated) return <LoadingSheet />;
-  if (fillUpId === undefined) return <FillUpForm />;
+  if (fillUpId === undefined) return <FillUpForm scanOnOpen={scanOnOpen} />;
 
   const editing = fillUps.find((f) => f.id === fillUpId && !f.deletedAt);
   const vehicle = editing ? vehicles.find((v) => v.id === editing.vehicleId) : undefined;
@@ -158,7 +166,13 @@ export function LogFillUpSheet({ fillUpId }: { fillUpId?: string }) {
   );
 }
 
-function FillUpForm({ editing }: { editing?: FillUp }) {
+function FillUpForm({
+  editing,
+  scanOnOpen = false,
+}: {
+  editing?: FillUp;
+  scanOnOpen?: boolean;
+}) {
   const insets = useSafeAreaInsets();
   const {
     vehicles,
@@ -212,6 +226,8 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
   const [cameraDenied, setCameraDenied] = useState(false);
   // Bumped by each Scan, so its "Check this" focus runs once on the new values.
   const [scanCount, setScanCount] = useState(0);
+  // Set when a Dashboard Photo's odometer picked another Vehicle.
+  const [switchedTo, setSwitchedTo] = useState<string | null>(null);
 
   // Photos live in the private cache only as long as the Fill-Up Draft
   // (ADR 0005); photos no draft holds go when the form closes.
@@ -296,6 +312,12 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     ? {
         benchmarkPrice: comparableBenchmarkPrice(vehicle, quote),
         lastOdometer: previousFillUp?.odometer ?? null,
+        vehicleId: vehicle.id,
+        vehicles: vehicles.map((v) => ({
+          id: v.id,
+          lastOdometer: allVehicleAnalytics[v.id]?.latestFillUp?.odometer ?? null,
+          distanceUnit: v.distanceUnit,
+        })),
       }
     : null;
 
@@ -329,6 +351,16 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     if (status === "granted") setCamera(slot);
   };
 
+  // The Scan Fill-Up shortcut opens on the camera, as if the rider tapped the
+  // Dashboard slot, or a live Fill-Up Draft's next empty slot.
+  useEffect(() => {
+    const slot = nextEmptySlot(form.photos);
+    if (!scanOnOpen || !scanOffered || !vehicle || !slot) return;
+    // openCamera sets state only once the permission check has resolved.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void openCamera(slot);
+  }, [scanOnOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   /** `takenAtMs` is a gallery photo's taken-at time; a camera photo has none. */
   const onCaptured = (
     tapped: ScanSlot,
@@ -338,9 +370,16 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     // The camera closes after each photo, so the rider can pocket the phone.
     setCamera(null);
     // A photo taken in the wrong slot is used for the one it shows.
-    const { slot, fields } = scanPlacement(tapped, reading);
+    const { slot, fields, vehicleId } = scanPlacement(tapped, reading);
     const replaced = form.photos[slot];
     if (replaced && replaced !== photoUri) void scanPort.deletePhoto(replaced);
+    // The odometer fits one other Vehicle: switch first, by the Vehicle-select rules.
+    const matched = vehicleId ? vehicles.find((v) => v.id === vehicleId) : undefined;
+    const switchAction = matched
+      ? ({ type: "vehicleSelected", vehicleId: matched.id } as const)
+      : null;
+    if (switchAction) dispatch(switchAction);
+    if (slot === "dashboard") setSwitchedTo(matched?.name ?? null);
     // A gallery photo's taken-at time sets the day: "Date from photo".
     const daysAgo = takenAtMs === null ? null : photoDaysAgo(takenAtMs, openedAtMs);
     const action = {
@@ -360,7 +399,13 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
     if (!draft && vehicle && nowMs - startedAtMs < FILL_UP_DRAFT_LIFETIME_MS) {
       void saveFillUpDraft({
         startedAtMs,
-        form: { ...fillUpFormReducer(form, action), vehicleId: vehicle.id },
+        form: {
+          ...fillUpFormReducer(
+            switchAction ? fillUpFormReducer(form, switchAction) : form,
+            action
+          ),
+          vehicleId: matched?.id ?? vehicle.id,
+        },
       });
     }
   };
@@ -555,8 +600,20 @@ function FillUpForm({ editing }: { editing?: FillUp }) {
             testIDPrefix="fill-up-vehicle"
             options={vehicles.map((v) => ({ id: v.id, label: v.name }))}
             selectedId={vehicle.id}
-            onSelect={(vehicleId) => dispatch({ type: "vehicleSelected", vehicleId })}
+            onSelect={(vehicleId) => {
+              setSwitchedTo(null);
+              dispatch({ type: "vehicleSelected", vehicleId });
+            }}
           />
+        ) : null}
+        {switchedTo ? (
+          <Text
+            testID="fill-up-vehicle-switched"
+            accessibilityLiveRegion="polite"
+            style={[typography.subhead, { color: obsidian.ivoryMuted, paddingHorizontal: 20 }]}
+          >
+            {`Switched to ${switchedTo}: odometer matches`}
+          </Text>
         ) : null}
 
         <SelectorPills
