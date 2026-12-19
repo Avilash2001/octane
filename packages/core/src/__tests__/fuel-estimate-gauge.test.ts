@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { computeVehicleAnalytics } from "../analytics.ts";
 import type { FillUp, FuelEstimate, Vehicle } from "../types.ts";
-import { simulateRider, type SimulatedRiderOptions } from "./helpers/simulated-rider.ts";
+import {
+  simulateRider,
+  type SimulatedRider,
+  type SimulatedRiderOptions,
+} from "./helpers/simulated-rider.ts";
 
 const SCOOTER: Vehicle = {
   id: "veh-scooter",
@@ -52,7 +56,7 @@ describe("Fuel estimate with Gauge Readings: Reserve", () => {
 
     const withoutReading = computeVehicleAnalytics(
       SCOOTER,
-      fills.map((f) => ({ ...f, gaugeReading: null }))
+      withoutReadings(fills)
     ).fuelEstimate;
     const estimate = computeVehicleAnalytics(SCOOTER, fills).fuelEstimate;
 
@@ -114,8 +118,12 @@ function riderWithGauge(
 
 const DAY_MS = 86_400_000;
 
+/** The same Fill-Ups with no Gauge Reading. */
+const withoutReadings = (fills: readonly FillUp[]) =>
+  fills.map((f) => ({ ...f, gaugeReading: null }));
+
 /** The estimate after every fill, with the day it was logged, checking it always holds the truth. */
-function estimatesHoldingTheTruth(rider: ReturnType<typeof simulateRider>) {
+function estimatesHoldingTheTruth(rider: SimulatedRider) {
   const firstAt = Date.parse(rider.fillUps[0]!.loggedAt);
   return rider.fillUps.map((f, i) => {
     const estimate = computeVehicleAnalytics(rider.vehicle, rider.fillUps.slice(0, i + 1)).fuelEstimate;
@@ -155,7 +163,7 @@ describe("Fuel estimate with Gauge Readings: readings that can't be right", () =
     assert.equal(estimate.gaugeCurve, null);
     assert.deepEqual(
       estimate,
-      computeVehicleAnalytics(SCOOTER, fills.map((f) => ({ ...f, gaugeReading: null }))).fuelEstimate
+      computeVehicleAnalytics(SCOOTER, withoutReadings(fills)).fuelEstimate
     );
     assert.notEqual(estimate.stage, "none");
   });
@@ -167,7 +175,7 @@ describe("Fuel estimate with Gauge Readings: simulated riders", () => {
     // rider has bought about 17 L, and each end of the window is known only
     // to within a gauge band (Reserve: up to a bar-width, 1 L), so ±5–6% on
     // day 30 is what the readings honestly allow; even the true Gauge Curve,
-    // known exactly, gives ±3.7–4.6% there. ±5% holds within two months.
+    // known exactly, gives ±3.7–4.6% there. It reaches ±5% within two months.
     for (const seed of [1, 2, 3, 4, 5]) {
       const rider = riderWithGauge({
         seed,
@@ -180,7 +188,6 @@ describe("Fuel estimate with Gauge Readings: simulated riders", () => {
         fullFillRecord: "unknown",
         gauge: JUPITER_GAUGE,
       });
-      const withoutReadings = rider.fillUps.map((f) => ({ ...f, gaugeReading: null }));
 
       const atEveryFill = estimatesHoldingTheTruth(rider);
 
@@ -190,7 +197,7 @@ describe("Fuel estimate with Gauge Readings: simulated riders", () => {
       const last = atEveryFill.at(-1)!.estimate;
       assert.ok(share(last) <= 0.05, `seed ${seed}: ±${(100 * share(last)).toFixed(1)}% on day 60`);
       assert.equal(last.stage, "narrow");
-      const blind = computeVehicleAnalytics(rider.vehicle, withoutReadings).fuelEstimate;
+      const blind = computeVehicleAnalytics(rider.vehicle, withoutReadings(rider.fillUps)).fuelEstimate;
       // Without readings the same history is still about ±9.6%.
       assert.ok(share(last) <= 0.55 * share(blind), `seed ${seed}: readings about halve the range`);
     }
@@ -270,7 +277,7 @@ describe("Fuel estimate with Gauge Readings: simulated riders", () => {
     assert.equal(last.gaugeCurve?.markStartsAt.length, 8);
     const blind = computeVehicleAnalytics(
       rider.vehicle,
-      rider.fillUps.map((f) => ({ ...f, gaugeReading: null }))
+      withoutReadings(rider.fillUps)
     ).fuelEstimate;
     // About ±52% without readings; about ±15% with the needle read each week.
     assert.ok(share(last) < share(blind) / 3, `±${(100 * share(last)).toFixed(1)}%`);
@@ -292,7 +299,7 @@ describe("Fuel estimate with Gauge Readings: unchanged without them", () => {
 
   it("a Vehicle with no gauge set ignores its Fill-Ups' readings", () => {
     const rider = simulateRider(options);
-    const unread = rider.fillUps.map((f) => ({ ...f, gaugeReading: null }));
+    const unread = withoutReadings(rider.fillUps);
 
     const estimate = computeVehicleAnalytics(rider.vehicle, rider.fillUps).fuelEstimate;
 
@@ -302,7 +309,7 @@ describe("Fuel estimate with Gauge Readings: unchanged without them", () => {
 
   it("a gauge with no readings gives what no gauge gives", () => {
     const rider = simulateRider(options);
-    const unread = rider.fillUps.map((f) => ({ ...f, gaugeReading: null }));
+    const unread = withoutReadings(rider.fillUps);
     const withGauge = { ...rider.vehicle, gauge: { type: "bars", barCount: 5 } as const };
 
     const estimate = computeVehicleAnalytics(withGauge, unread).fuelEstimate;
@@ -313,7 +320,7 @@ describe("Fuel estimate with Gauge Readings: unchanged without them", () => {
 
   it("a gauge with no Tank Capacity leaves the readings out", () => {
     const rider = riderWithGauge({ ...options, enteredTankCapacity: null, fullFillRecord: "set" });
-    const unread = rider.fillUps.map((f) => ({ ...f, gaugeReading: null }));
+    const unread = withoutReadings(rider.fillUps);
 
     const estimate = computeVehicleAnalytics(rider.vehicle, rider.fillUps).fuelEstimate;
 
