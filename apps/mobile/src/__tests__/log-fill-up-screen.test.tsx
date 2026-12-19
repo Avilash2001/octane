@@ -17,6 +17,7 @@ import { createFixedLocationPort } from "../services/location-port";
 import { createFakeScanPort, type ScanPort } from "../services/scan-port";
 import {
   createMemoryStorageAdapter,
+  FILL_UP_DRAFT_META_KEY,
   type OctaneStorageAdapter,
 } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
@@ -966,6 +967,118 @@ describe("Log Fill-Up — pump-fast flow", () => {
         });
         const saved = (await storage.loadAllFillUps()).find((f) => f.id !== "fill-1");
         expect(saved).toMatchObject({ fuelAmount: 4.48, totalCost: 500, odometer: 18520 });
+      });
+    });
+
+    describe("the odometer picks the Vehicle", () => {
+      // The Creta (selected) was last filled at 18,000 km, the Activa at 4,200 km.
+      const ACTIVA: Vehicle = {
+        ...CRETA,
+        id: "veh-2",
+        name: "Activa",
+        makeModel: "Honda Activa",
+        defaultFuelVariant: "petrol_xp95",
+        gauge: { type: "bars", barCount: 6 },
+      };
+      const ACTIVA_PREVIOUS: FillUp = {
+        ...PREVIOUS,
+        id: "fill-2",
+        vehicleId: "veh-2",
+        fuelAmount: 4,
+        totalCost: 400,
+        odometer: 4200,
+      };
+      const GARAGE_SEED = {
+        vehicles: [{ ...CRETA, gauge: { type: "needle" } as const }, ACTIVA],
+        fillUps: [PREVIOUS, ACTIVA_PREVIOUS],
+      };
+
+      async function scanDashboard(...frames: ReturnType<typeof dashboardFrame>[]) {
+        const storage = createMemoryStorageAdapter(GARAGE_SEED);
+        await renderLogFillUp(GARAGE_SEED, storage, createFakeScanPort({ frames }));
+        expect(screen.getByTestId("fill-up-vehicle-veh-1").props.accessibilityState).toMatchObject({
+          selected: true,
+        });
+        await fireEvent.press(screen.getByTestId("fuel-variant-pill-diesel_normal"));
+        await fireEvent.press(screen.getByTestId("fill-up-gauge-mark-4"));
+        await fireEvent.press(screen.getByTestId("scan-slot-dashboard"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-shutter")).toBeTruthy();
+        });
+        await fireEvent.press(screen.getByTestId("scan-shutter"));
+        await waitFor(() => {
+          expect(screen.getByTestId("scan-slot-dashboard-thumbnail")).toBeTruthy();
+        });
+        return storage;
+      }
+
+      function selectedVehicle(): string | undefined {
+        return ["veh-1", "veh-2"].find(
+          (id) => screen.getByTestId(`fill-up-vehicle-${id}`).props.accessibilityState?.selected
+        );
+      }
+
+      it("switches to the one other Vehicle the odometer fits, says so, and follows the Vehicle-select rules", async () => {
+        const storage = await scanDashboard(dashboardFrame(["ODO", "4350", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-2");
+        expect(screen.getByTestId("fill-up-vehicle-switched")).toHaveTextContent(
+          "Switched to Activa: odometer matches"
+        );
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("4350");
+        expect(tag("odometer")).toHaveTextContent("Scanned");
+        // The Fill-Up Draft the photo started is for the Activa.
+        await waitFor(async () => {
+          const draft = JSON.parse((await storage.getMetaValue(FILL_UP_DRAFT_META_KEY)) ?? "{}");
+          expect(draft.form).toMatchObject({ vehicleId: "veh-2", fuelVariantOverride: null });
+        });
+        // The Fuel Variant goes back to the Activa's own, and the Gauge Reading resets.
+        expect(
+          screen.getByTestId("fuel-variant-pill-petrol_xp95").props.accessibilityState
+        ).toMatchObject({ selected: true });
+        expect(screen.getByTestId("fill-up-gauge-mark-6")).toBeTruthy();
+        expect(
+          screen.getByTestId("fill-up-gauge-mark-4").props.accessibilityState?.selected
+        ).toBeFalsy();
+
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-fuel"), "4.2");
+        await fireEvent.changeText(screen.getByTestId("fill-up-input-cost"), "469.06");
+        await fireEvent.press(screen.getByTestId("seal-fill-up"));
+        await waitFor(() => {
+          expect(screen.getByTestId("peak-end-verdict")).toBeTruthy();
+        });
+        const saved = (await storage.loadAllFillUps()).find(
+          (f) => f.id !== "fill-1" && f.id !== "fill-2"
+        );
+        expect(saved).toMatchObject({ vehicleId: "veh-2", odometer: 4350 });
+      });
+
+      it("leaves the selection alone when the odometer fits no Vehicle", async () => {
+        await scanDashboard(dashboardFrame(["ODO", "95000", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("95000");
+        expect(tag("odometer")).toHaveTextContent("Check this");
+        expect(
+          screen.getByTestId("fuel-variant-pill-diesel_normal").props.accessibilityState
+        ).toMatchObject({ selected: true });
+      });
+
+      it("leaves the selection alone when the odometer fits several Vehicles", async () => {
+        // Two unlabelled numbers, one fitting each Vehicle: the photo can't say which it is.
+        await scanDashboard(dashboardFrame(["4350"], ["18520"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+      });
+
+      it("leaves the selection alone when the odometer fits the selected Vehicle", async () => {
+        await scanDashboard(dashboardFrame(["ODO", "18520", "km"]));
+
+        expect(selectedVehicle()).toBe("veh-1");
+        expect(screen.queryByTestId("fill-up-vehicle-switched")).toBeNull();
+        expect(screen.getByTestId("fill-up-input-odometer").props.value).toBe("18520");
       });
     });
   });
