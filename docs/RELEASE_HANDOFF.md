@@ -122,6 +122,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - App created (`Octane: Fuel & Mileage Tracker`, `com.octane.fueltracker`)
   - Privacy Policy URL, Sign-in details (demo account), Ads (`No`), Advertising ID (`No`), Content Rating, Target Audience, Data Safety (`Approximate location`, `Email address`, `User IDs`, delete-account URL), Store Settings (`Auto & vehicles`, tags, contact email), and Default Store Listing completed.
   - Closed Testing (`Closed testing - Alpha`): Release `3 (0.1.0)` uploaded & sent for review; Google Group **Octane India Testers** created and linked on the **Testers** tab.
+- **Status as of 2026-12-19:** release `9 (0.4.0)` (Scan, spec #47; full rollout) was **sent for review on Closed testing - Alpha on 2026-12-19**, replacing `8 (0.3.0)`. Play warned about two expected changes: 1,343 devices are dropped (Android 7.x, minSdk 26), and the download is bigger (bundled ML Kit). The release notes are in en-US.
 - **Status as of 2026-12-14:**
   - **Closed testing - Alpha:** release `8 (0.3.0)` (full rollout) was **sent for review on 2026-12-14**; it replaces `6 (0.2.1)`, which stays live to testers until 0.3.0 is approved. Earlier: release `6 (0.2.1)` was **approved and live to testers**. The listing update (new champagne icon, feature graphic, six screenshots; old screenshots removed) is approved and shows on the public store page. Nothing is in review.
   - **Track countries:** India only (deliberate). The bundle needs Android 7.0+ (API 24).
