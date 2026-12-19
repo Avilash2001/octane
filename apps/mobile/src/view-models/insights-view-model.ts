@@ -6,6 +6,7 @@
 import {
   computeEconomyRangeHistory,
   economyRangeLabel,
+  economyShiftLabel,
   FUEL_VARIANTS,
   formatCurrency,
   formatEconomyUnit,
@@ -88,6 +89,20 @@ export interface EconomyRangeReadoutModel {
   /** Greyed out: no Economy Range yet. */
   muted: boolean;
   accessibilityLabel: string;
+}
+
+/**
+ * Drift, or a quiet note when economy rose: the current Economy Range set
+ * against the window before it. Absent while economy holds steady.
+ */
+export interface DriftNoteModel {
+  tone: "warning" | "positive";
+  /** "Drift" or "Economy Up". */
+  title: string;
+  /** "Down ~12%" or "Up ~8%". */
+  headline: string;
+  /** "Economy down ~12% since October: tyre pressure, chain or air filter worth a look". */
+  text: string;
 }
 
 export interface FuelVariantRowModel {
@@ -193,6 +208,13 @@ export function buildEconomyRangeReadout(
     muted: headline.economyMuted,
     accessibilityLabel: headline.economyNote ? `${spoken}, ${headline.economyNote}` : spoken,
   };
+}
+
+/** The Drift card where the Efficiency trend used to be, or a rise's quiet note; null when steady. */
+export function buildDriftNote(analytics: VehicleAnalytics): DriftNoteModel | null {
+  const label = economyShiftLabel(analytics.fuelEstimate);
+  if (!label) return null;
+  return { tone: label.tone, title: label.title, headline: label.headline, text: label.sentence };
 }
 
 /** How many of the latest Fill-Ups the Economy Range band steps through. */

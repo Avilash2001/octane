@@ -1,5 +1,5 @@
 import { findModelProfile } from "./model-profiles.ts";
-import type { FuelEstimate, Vehicle } from "./types.ts";
+import type { EconomyShift, FuelEstimate, Vehicle } from "./types.ts";
 import { fromKilometers, fromLiters } from "./units.ts";
 
 /**
@@ -76,4 +76,53 @@ export function economyRangeLabel(
     note: null,
     muted: false,
   };
+}
+
+/**
+ * Drift, or the quiet note for a rise, as every screen words it:
+ * "Economy down ~12% since October: tyre pressure, chain or air filter
+ * worth a look". Null when the estimate carries neither.
+ */
+export interface EconomyShiftLabel {
+  kind: "drift" | "rise";
+  /** "Drift", or "Economy Up" for a rise. */
+  title: string;
+  /** Drift warns; a rise is a quiet positive note. */
+  tone: "warning" | "positive";
+  /** "Down ~12%" or "Up ~8%". */
+  headline: string;
+  /** The whole sentence, naming the month the current window began. */
+  sentence: string;
+}
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** The month the current window began, on the rider's own clock. */
+const sinceMonth = (shift: EconomyShift) => MONTHS[new Date(shift.since).getMonth()]!;
+
+export function economyShiftLabel(estimate: FuelEstimate | undefined): EconomyShiftLabel | null {
+  if (estimate?.drift) {
+    const percent = Math.round(-estimate.drift.change * 100);
+    return {
+      kind: "drift",
+      title: "Drift",
+      tone: "warning",
+      headline: `Down ~${percent}%`,
+      sentence: `Economy down ~${percent}% since ${sinceMonth(estimate.drift)}: tyre pressure, chain or air filter worth a look`,
+    };
+  }
+  if (estimate?.rise) {
+    const percent = Math.round(estimate.rise.change * 100);
+    return {
+      kind: "rise",
+      title: "Economy Up",
+      tone: "positive",
+      headline: `Up ~${percent}%`,
+      sentence: `Economy up ~${percent}% since ${sinceMonth(estimate.rise)}`,
+    };
+  }
+  return null;
 }

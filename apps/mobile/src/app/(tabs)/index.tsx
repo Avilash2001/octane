@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { NeoPopButton } from "@/components/neo-pop-button";
 import { ClubWelcomeStage } from "@/components/overview/club-welcome-stage";
 import { FillUpLedger } from "@/components/overview/fill-up-ledger";
+import { FuelLeftNote } from "@/components/overview/fuel-left-note";
 import { LocationPrimerStage } from "@/components/overview/location-primer-stage";
 import { TelemetryStrip } from "@/components/overview/telemetry-strip";
 import { VehiclePassCarousel } from "@/components/overview/vehicle-pass-carousel";
@@ -14,6 +15,7 @@ import { useOctaneStore } from "@/state/octane-store";
 import { obsidian } from "@/theme";
 import {
   buildFillUpLedger,
+  buildFuelLeft,
   buildTelemetryStrip,
   buildVehiclePasses,
   claimedEconomyFromModelProfile,
@@ -62,6 +64,11 @@ export default function OverviewScreen() {
         ? buildTelemetryStrip(activeVehicle, activeVehicleAnalytics, activeQuote)
         : null,
     [activeVehicle, activeVehicleAnalytics, activeQuote]
+  );
+
+  const fuelLeft = React.useMemo(
+    () => (activeVehicle ? buildFuelLeft(activeVehicle, activeVehicleAnalytics) : null),
+    [activeVehicle, activeVehicleAnalytics]
   );
 
   const ledgerRows = React.useMemo(
@@ -133,6 +140,8 @@ export default function OverviewScreen() {
             accent={activeAccent}
           />
         ) : null}
+
+        {fuelLeft ? <FuelLeftNote model={fuelLeft} /> : null}
 
         <View style={{ paddingHorizontal: 20 }}>
           <NeoPopButton

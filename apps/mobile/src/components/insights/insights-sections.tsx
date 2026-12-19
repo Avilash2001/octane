@@ -6,6 +6,7 @@ import { StatStrip } from "@/components/stat-strip";
 import { fonts, obsidian, typography } from "@/theme";
 import type {
   BenchmarkQuoteRowModel,
+  DriftNoteModel,
   EconomyRangeReadoutModel,
   FuelVariantRowModel,
   PricesCheckedModel,
@@ -103,6 +104,36 @@ export function EconomyRangeReadout({ model }: { model: EconomyRangeReadoutModel
       {model.note ? (
         <Text style={[typography.caption, { color: obsidian.ivorySubtle }]}>{model.note}</Text>
       ) : null}
+    </View>
+  );
+}
+
+/**
+ * Drift: "Economy down ~12% since October: tyre pressure, chain or air filter
+ * worth a look", flagged in champagne. A rise reads quietly in emerald.
+ */
+export function DriftNote({ model }: { model: DriftNoteModel }) {
+  const drift = model.tone === "warning";
+  const color = drift ? obsidian.champagne : obsidian.emerald;
+  return (
+    <View
+      testID="drift-note"
+      accessible
+      accessibilityLabel={`${model.title}: ${model.text}`}
+      style={{ gap: 6 }}
+    >
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+        {drift ? (
+          <TriangleAlert testID="drift-note-warning" size={12} color={color} strokeWidth={2.2} />
+        ) : null}
+        <Text style={[typography.caption, { color }]}>{model.title}</Text>
+        <Text style={[typography.caption, { color: obsidian.ivoryMuted, ...TABULAR }]}>
+          {model.headline}
+        </Text>
+      </View>
+      <Text style={[typography.footnote, { color: drift ? obsidian.ivory : obsidian.ivoryMuted }]}>
+        {model.text}
+      </Text>
     </View>
   );
 }

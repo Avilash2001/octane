@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   BenchmarkQuoteList,
   CadenceSummary,
+  DriftNote,
   EconomyRangeReadout,
   FuelVariantBreakdown,
   InsightsSectionLabel,
@@ -20,6 +21,7 @@ import { obsidian, typography } from "@/theme";
 import {
   buildBenchmarkQuoteRows,
   buildCadenceSummary,
+  buildDriftNote,
   buildEconomyRangeReadout,
   buildEconomyBandSeries,
   buildFuelVariantBreakdown,
@@ -49,6 +51,7 @@ export default function InsightsScreen() {
     if (!activeVehicle || !analytics) return null;
     return {
       summary: buildCadenceSummary(activeVehicle, analytics),
+      drift: buildDriftNote(analytics),
       economyRange: buildEconomyRangeReadout(activeVehicle, analytics),
       economyBand: buildEconomyBandSeries(activeVehicle, fillUps),
       spend: buildSpendSeries(activeVehicle, analytics.spendByMonth),
@@ -111,6 +114,13 @@ export default function InsightsScreen() {
             <View style={{ paddingHorizontal: GUTTER }}>
               <CadenceSummary cells={model.summary} />
             </View>
+
+            {/* Drift sits where the Efficiency trend card used to be. */}
+            {model.drift ? (
+              <View style={{ paddingHorizontal: GUTTER }}>
+                <DriftNote model={model.drift} />
+              </View>
+            ) : null}
 
             <View style={{ paddingHorizontal: GUTTER, gap: 8 }}>
               <InsightsSectionLabel title="Fuel Economy" />

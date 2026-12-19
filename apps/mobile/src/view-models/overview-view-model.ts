@@ -10,8 +10,11 @@ import {
   formatEconomyUnit,
   formatElapsed,
   getFuelVariantMeta,
+  MS_PER_DAY,
+  type DistanceSpan,
   type FillUp,
   type FuelEstimate,
+  type LevelSpan,
   type LocalFuelPriceQuote,
   type Vehicle,
   type VehicleAnalytics,
@@ -82,11 +85,15 @@ export interface FillUpLedgerRowModel {
   monthLabel: string;
 }
 
+/** A whole number grouped per the Vehicle's locale: "1,23,450" for a rupee Vehicle. */
+function groupDigits(value: number, vehicle: Vehicle): string {
+  const locale = vehicle.currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
+  return Math.round(value).toLocaleString(locale);
+}
+
 /** Full odometer reading (never abbreviated), grouped per the Vehicle's locale. */
 export function formatOdometer(odometer: number, vehicle: Vehicle): string {
-  const locale = vehicle.currency.toUpperCase() === "INR" ? "en-IN" : "en-US";
-  const reading = Math.round(odometer).toLocaleString(locale);
-  return `${reading} ${vehicle.distanceUnit}`;
+  return `${groupDigits(odometer, vehicle)} ${vehicle.distanceUnit}`;
 }
 
 /** A count with its noun, e.g. "1 Vehicle", "3 Fill-Ups". */
@@ -238,6 +245,102 @@ function costPerDistanceLabel(vehicle: Vehicle, analytics: VehicleAnalytics): st
     return `${formatCurrency(span.low, vehicle.currency, 2)}–${formatCurrency(span.high, vehicle.currency, 2)}`;
   }
   return PLACEHOLDER;
+}
+
+/**
+ * Fuel Left on the overview, always worded from the last Fill-Up and never as
+ * the level now: Octane only learns the odometer when a fill is logged.
+ */
+export interface FuelLeftModel {
+  title: string;
+  /** "3.6–4.4 L, good for about 150–200 km, until 12,490–12,540 on the odometer, around Tue–Thu" */
+  summary: string;
+  /** "Reserve at about 12,450–12,510 on the odometer", once there is a Gauge Curve. */
+  reserveLabel: string | null;
+  accessibilityLabel: string;
+}
+
+/** Room for float error when rounding a bound outwards, in steps. */
+const ROUNDING_SLACK = 1e-6;
+
+/**
+ * A span rounded outwards to `step` (so it never claims more than the
+ * estimate), one figure when both ends meet: "3.6–4.4", "5.1".
+ */
+function roundedSpan(span: LevelSpan | DistanceSpan, step: number, format: (value: number) => string): string {
+  const low = Math.floor(span.low / step + ROUNDING_SLACK) * step;
+  const high = Math.ceil(span.high / step - ROUNDING_SLACK) * step;
+  return low === high ? format(high) : `${format(low)}–${format(high)}`;
+}
+
+/** Distances read "about": tens past 100, fives past 20, else whole units. */
+function distanceStep(high: number): number {
+  if (high >= 100) return 10;
+  if (high >= 20) return 5;
+  return 1;
+}
+
+const WEEKDAY_ABBREVIATIONS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** Local calendar days from `now`'s day to `date`'s. */
+function calendarDaysBetween(now: Date, date: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(date) - day(now)) / MS_PER_DAY);
+}
+
+/**
+ * "Tue–Thu" when the window falls from tomorrow to six days out, else dates
+ * (so today's weekday never reads as next week's): "3–5 Jan", "30 Dec–2 Jan";
+ * one day reads "Wed" or "3 Jan".
+ */
+function dateWindowLabel(earliestIso: string, latestIso: string, now: Date): string {
+  const earliest = new Date(earliestIso);
+  const latest = new Date(latestIso);
+  const sameDay = calendarDaysBetween(earliest, latest) === 0;
+  const inComingWeek = [earliest, latest].every((d) => {
+    const days = calendarDaysBetween(now, d);
+    return days >= 1 && days < 7;
+  });
+  if (inComingWeek) {
+    const weekday = (d: Date) => WEEKDAY_ABBREVIATIONS[d.getDay()]!;
+    return sameDay ? weekday(earliest) : `${weekday(earliest)}–${weekday(latest)}`;
+  }
+  const month = (d: Date) => MONTH_ABBREVIATIONS[d.getMonth()]!;
+  if (sameDay) return `${earliest.getDate()} ${month(earliest)}`;
+  return earliest.getMonth() === latest.getMonth() && earliest.getFullYear() === latest.getFullYear()
+    ? `${earliest.getDate()}–${latest.getDate()} ${month(latest)}`
+    : `${earliest.getDate()} ${month(earliest)}–${latest.getDate()} ${month(latest)}`;
+}
+
+/** The overview's Fuel Left, in the Vehicle's units; null when the estimate has none. */
+export function buildFuelLeft(
+  vehicle: Vehicle,
+  analytics: VehicleAnalytics | null,
+  now: Date = new Date()
+): FuelLeftModel | null {
+  const fuelLeft = analytics?.fuelEstimate.fuelLeft ?? null;
+  if (!fuelLeft) return null;
+  const odometer = (span: DistanceSpan) => roundedSpan(span, 10, (v) => groupDigits(v, vehicle));
+
+  const parts = [
+    `${roundedSpan(fuelLeft.volume, 0.1, (v) => v.toFixed(1))} ${vehicle.volumeUnit}`,
+    `good for about ${roundedSpan(fuelLeft.distance, distanceStep(fuelLeft.distance.high), (v) => groupDigits(v, vehicle))} ${vehicle.distanceUnit}`,
+    `until ${odometer(fuelLeft.emptyAtOdometer)} on the odometer`,
+  ];
+  if (fuelLeft.emptyBetween) {
+    parts.push(`around ${dateWindowLabel(fuelLeft.emptyBetween.earliest, fuelLeft.emptyBetween.latest, now)}`);
+  }
+  const summary = parts.join(", ");
+  const reserveLabel = fuelLeft.reserveAtOdometer
+    ? `Reserve at about ${odometer(fuelLeft.reserveAtOdometer)} on the odometer`
+    : null;
+  const title = "After your last fill";
+  return {
+    title,
+    summary,
+    reserveLabel,
+    accessibilityLabel: `${title}: ${summary}${reserveLabel ? `. ${reserveLabel}` : ""}`,
+  };
 }
 
 export function buildFillUpLedger(

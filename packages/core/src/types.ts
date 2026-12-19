@@ -226,6 +226,82 @@ export interface GaugeCurve {
   reserveBelow: LevelSpan;
 }
 
+/** A distance, or an odometer reading, the history allows anywhere from low to high, in the Vehicle's distance unit. */
+export interface DistanceSpan {
+  low: number;
+  high: number;
+}
+
+/**
+ * Fuel Left: the fuel in the tank just after the last Fill-Up (in tank order),
+ * and what follows from it. Always worded from that fill, never as the level
+ * now: Octane only learns the odometer at a Fill-Up.
+ */
+export interface FuelLeft {
+  /** The Fill-Up it is after: the last one in tank order. */
+  afterFillUpId: string;
+  /** The tank level just after that fill, in the Vehicle's volume unit. */
+  volume: LevelSpan;
+  /** How far that lasts to empty: the volume over the Economy Range. */
+  distance: DistanceSpan;
+  /** The odometer reading where the tank should run empty. */
+  emptyAtOdometer: DistanceSpan;
+  /** The odometer reading where Reserve should come on; null without a Gauge Curve. */
+  reserveAtOdometer: DistanceSpan | null;
+  /**
+   * The Vehicle's average distance per day over the Economy Range window;
+   * null when its Fill-Ups span less than a day.
+   */
+  distancePerDay: number | null;
+  /** When the tank should run empty at that pace (ISO timestamps); null without a pace. */
+  emptyBetween: { earliest: string; latest: string } | null;
+}
+
+/**
+ * Which way a Conflict failed. burned_more_than_held: the distance needs more
+ * fuel than the tank held and was added. added_more_than_room: more fuel was
+ * added than the tank had room for.
+ */
+export type ConflictDirection = "burned_more_than_held" | "added_more_than_room";
+
+/** What usually causes a Conflict, for hints in the app. */
+export type ConflictCause =
+  | "fill_not_logged"
+  | "odometer_too_high"
+  | "odometer_too_low"
+  | "wrong_full_fill"
+  | "tank_capacity_too_small";
+
+/**
+ * A history that no Riding Variation up to the cap explains (ADR 0004). The
+ * solve breaks the chain at the Interval ending at this Fill-Up (the tank
+ * level after it is unknown again) and carries on.
+ */
+export interface Conflict {
+  /** The Fill-Up that ends the Interval that doesn't fit. */
+  fillUpId: string;
+  direction: ConflictDirection;
+  /** Most likely first. */
+  likelyCauses: ConflictCause[];
+}
+
+/**
+ * A lasting change in Fuel Economy: the current window's Economy Range set
+ * against the previous window's (the window that ended where this one
+ * starts), as Octane showed it then.
+ */
+export interface EconomyShift {
+  /**
+   * Middle to middle, as a share of the previous window's middle: −0.12 is
+   * "down ~12%".
+   */
+  change: number;
+  /** When the current window began: its first Fill-Up's `loggedAt`, which closed the previous window. */
+  since: string;
+  /** The previous window's Economy Range. */
+  previousRange: EconomyRange;
+}
+
 /**
  * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
  * from the whole history on every call.
@@ -242,11 +318,27 @@ export interface FuelEstimate {
   effectiveTankCapacity: number | null;
   /** Every Fill-Up treated as a Full Fill, in tank order. */
   fullFills: FullFillUse[];
+  /** Where the chain was broken because the history didn't fit, in tank order. */
+  conflicts: Conflict[];
   /**
    * The Gauge Curve, once the Vehicle has a gauge, a Tank Capacity and Gauge
    * Readings that fit the history; null otherwise.
    */
   gaugeCurve: GaugeCurve | null;
+  /** Fuel Left after the last fill; null at stage none or without a Tank Capacity. */
+  fuelLeft: FuelLeft | null;
+  /**
+   * Drift: present only when the current Economy Range sits wholly more than
+   * 10% below the previous window's (its high under 90% of that low), so
+   * overlapping ranges never alarm. Null otherwise.
+   */
+  drift: EconomyShift | null;
+  /**
+   * The mirror of Drift, for a quiet positive note: the current range wholly
+   * more than 10% above the previous window's (its low over 110% of that
+   * high). Null otherwise.
+   */
+  rise: EconomyShift | null;
 }
 
 export interface VehicleAnalytics {
