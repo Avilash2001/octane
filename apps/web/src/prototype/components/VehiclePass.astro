@@ -1,0 +1,214 @@
+---
+// PROTOTYPE stand-in for the WebGL Vehicle Pass (spec #63, stories 4–7):
+// CSS 3D tilt, a pointer/tilt-driven specular sheen, and the five Collector
+// Vault finishes cycling. Rebuilt from apps/mobile/src/components/vehicle-pass.tsx.
+import { finishes, passVehicles } from "../content";
+interface Props { class?: string; cycle?: boolean; start?: number; label?: string }
+const { class: cls = "", cycle = true, start = 0, label = "A Vehicle Pass from the Collector Vault, cycling through its five metallic finishes" } = Astro.props;
+---
+<div class:list={["vpass", cls]} data-vpass data-cycle={cycle ? "1" : "0"} data-index={start} role="img" aria-label={label}>
+  <div class="vpass__tilt">
+    <div class="vpass__card">
+      {finishes.map((f, i) => (
+        <div
+          class:list={["vpass__finish", { "is-on": i === start }]}
+          style={`--a:${f.a};--b:${f.b};--c:${f.c};--accent:${f.accent};--glow:${f.glow}`}
+        >
+          <div class="vpass__brush" />
+          <div class="vpass__content">
+            <div class="vpass__top">
+              <div class="vpass__names">
+                <span class="vpass__finish-name">{f.label}</span>
+                <span class="vpass__nick">{passVehicles[i].nickname}</span>
+                <span class="vpass__model">{passVehicles[i].model}</span>
+              </div>
+              <span class="vpass__ago">5d ago</span>
+            </div>
+            <div class="vpass__mid">
+              <span class="vpass__metric">
+                <span class="vpass__num">{passVehicles[i].metric}</span>
+                <span class="vpass__unit">{passVehicles[i].unit}</span>
+              </span>
+              <span class="vpass__grade">{passVehicles[i].variant}</span>
+            </div>
+            <div class="vpass__foot">
+              <span><span class="vpass__lbl">Odometer</span> {passVehicles[i].odometer} km</span>
+              <span class="vpass__fills">{passVehicles[i].fills} Fill-Ups</span>
+            </div>
+          </div>
+        </div>
+      ))}
+      <div class="vpass__sheen" />
+      <div class="vpass__edge" />
+    </div>
+  </div>
+</div>
+
+<style>
+  .vpass {
+    --w: 360px;
+    --mx: 50%;
+    --my: 30%;
+    --rx: 0deg;
+    --ry: 0deg;
+    width: var(--w);
+    max-width: 100%;
+    perspective: 1100px;
+  }
+  .vpass__tilt {
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transform-style: preserve-3d;
+    transition: transform 600ms var(--ease-out);
+    will-change: transform;
+  }
+  .vpass__card {
+    position: relative;
+    aspect-ratio: 1.6;
+    border-radius: 22px;
+    overflow: hidden;
+    border: 1px solid var(--hair-bright);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.65), 0 40px 90px -30px rgba(0, 0, 0, 0.9);
+    background: #0b0b0d;
+    container-type: inline-size;
+  }
+  .vpass__finish {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity 900ms var(--ease-out);
+    background:
+      radial-gradient(70% 90% at 88% 14%, var(--glow), transparent 70%),
+      linear-gradient(135deg, var(--a) 0%, var(--b) 52%, var(--c) 100%);
+  }
+  .vpass__finish.is-on {
+    opacity: 1;
+  }
+  /* Brushed-metal grain */
+  .vpass__brush {
+    position: absolute;
+    inset: 0;
+    opacity: 0.5;
+    background: repeating-linear-gradient(
+      100deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0) 2px,
+      rgba(0, 0, 0, 0.03) 3px,
+      rgba(255, 255, 255, 0) 5px
+    );
+    mix-blend-mode: overlay;
+  }
+  .vpass__sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(38% 60% at var(--mx) var(--my), rgba(255, 245, 220, 0.16), transparent 70%),
+      linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.05) 45%, transparent 60%);
+    mix-blend-mode: screen;
+  }
+  .vpass__edge {
+    position: absolute;
+    left: 10%;
+    right: 10%;
+    top: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--specular), transparent);
+  }
+  .vpass__content {
+    position: absolute;
+    inset: 0;
+    padding: 6.2cqi;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .vpass__top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .vpass__names {
+    display: grid;
+    gap: 0.9cqi;
+  }
+  .vpass__finish-name {
+    font: 700 max(9px, 2.9cqi) / 1.3 var(--f-mono);
+    letter-spacing: 0.5cqi;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .vpass__nick {
+    font: 700 max(14px, 5.6cqi) / 1.15 var(--f-sans);
+    letter-spacing: -0.03em;
+    color: var(--ivory);
+  }
+  .vpass__model {
+    font: 500 max(10px, 3.8cqi) / 1.3 var(--f-sans);
+    color: var(--muted);
+  }
+  .vpass__ago {
+    font: 500 max(9px, 3cqi) / 1 var(--f-mono);
+    color: var(--ivory);
+    padding: 1.6cqi 2.6cqi;
+    border-radius: 99px;
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid var(--hair);
+    white-space: nowrap;
+  }
+  .vpass__mid {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 8px;
+  }
+  .vpass__metric {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2.2cqi;
+  }
+  .vpass__num {
+    font: 700 max(30px, 14.2cqi) / 1 var(--f-display);
+    letter-spacing: -0.03em;
+    color: var(--ivory);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .vpass__unit {
+    font: 700 max(10px, 3.8cqi) / 1 var(--f-mono);
+    letter-spacing: 0.3cqi;
+    color: var(--accent);
+  }
+  .vpass__grade {
+    font: 500 max(9px, 3.3cqi) / 1 var(--f-mono);
+    color: var(--accent);
+    padding: 1.8cqi 3cqi;
+    border-radius: 99px;
+    border: 1px solid var(--accent);
+    white-space: nowrap;
+  }
+  .vpass__foot {
+    display: flex;
+    justify-content: space-between;
+    padding-top: 3cqi;
+    border-top: 1px solid var(--hair);
+    font: 500 max(9px, 3.3cqi) / 1 var(--f-mono);
+    color: var(--ivory);
+    font-variant-numeric: tabular-nums;
+  }
+  .vpass__lbl {
+    color: var(--subtle);
+    letter-spacing: 0.5cqi;
+    text-transform: uppercase;
+    margin-right: 1cqi;
+  }
+  .vpass__fills {
+    font-weight: 700;
+  }
+  :global(html.rm) .vpass__tilt {
+    transform: none !important;
+    transition: none;
+  }
+  :global(html.rm) .vpass__finish {
+    transition-duration: 300ms;
+  }
+</style>

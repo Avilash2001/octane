@@ -1,0 +1,1320 @@
+---
+// VARIANT A: Editorial long-scroll ("the notebook").
+// Generous typographic pacing; the letter is given room; sections flow one
+// after another. One authored motion per chapter.
+import Wordmark from "../components/Wordmark.astro";
+import VehiclePass from "../components/VehiclePass.astro";
+import PlayCta from "../components/PlayCta.astro";
+import Signature from "../components/Signature.astro";
+import PumpDisplay from "../components/PumpDisplay.astro";
+import OctaneMark from "../components/OctaneMark.astro";
+import {
+  hero, letter, pillars, rangeSteps, rangeScale, featureGroups, featureCount,
+  scan, buildingNow, later, shipped, together, proofPoints, finishes, links, issue, variantTone,
+} from "../content";
+const econ = [null, 43.1, 41.0, 42.8, 41.6];
+const pct = (v: number) => ((v - rangeScale.min) / (rangeScale.max - rangeScale.min)) * 100;
+const last = rangeSteps[rangeSteps.length - 1];
+---
+<main class="v-a" id="top">
+  <header class="a-top">
+    <a href="#top" class="a-top__home" aria-label="Octane, back to top"><Wordmark id="a-top" /></a>
+    <nav class="a-top__nav" aria-label="Sections">
+      <a href="#a-letter">Letter</a>
+      <a href="#a-range">Product</a>
+      <a href="#a-features">Features</a>
+      <a href="#a-shipped">Shipped</a>
+    </nav>
+    <a class="a-top__cta" href={links.closedTest} rel="noopener">Join the closed test</a>
+  </header>
+
+  <!-- HERO -->
+  <section class="a-hero" aria-labelledby="a-h1">
+    <div class="a-hero__copy">
+      <h1 id="a-h1" class="a-hero__h1 t-display" data-a-split>Every litre,<br /> accounted for.</h1>
+      <p class="a-hero__note t-mono" aria-hidden="true">
+        <span>35.8&nbsp;L</span><span>₹3,634</span><span>20,415&nbsp;km</span>
+      </p>
+      <p class="a-hero__sub" data-a-fade>{hero.subline}</p>
+      <div data-a-fade><PlayCta /></div>
+    </div>
+    <div class="a-hero__object" data-a-pass>
+      <VehiclePass class="a-hero__pass" />
+      <p class="a-hero__finish t-caption" aria-live="polite">
+        <span class="a-hero__finish-dots">{finishes.map((_, i) => <i class:list={{ on: i === 0 }} />)}</span>
+        <span data-a-finish-name>{finishes[0].label}</span>
+        <span class="a-hero__finish-of">one of five Collector Vault finishes</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- LETTER -->
+  <section class="a-letter" id="a-letter" aria-labelledby="a-letter-h">
+    <aside class="a-letter__margin">
+      <h2 id="a-letter-h" class="a-letter__h">A letter from the person who built&nbsp;Octane</h2>
+      <p class="t-caption a-letter__meta">Kolkata<br />December 2026</p>
+    </aside>
+    <div class="a-letter__body">
+      <p class="a-letter__lead" data-a-words>{letter.paragraphs[0]}</p>
+      {letter.paragraphs.slice(1).map((p) => <p class="a-letter__p" data-a-words>{p}</p>)}
+      <div class="a-letter__sign" data-a-sign>
+        <Signature />
+        <p class="a-letter__name"><strong>{letter.name}</strong>, {letter.city}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- PILLARS -->
+  <section class="a-pillars" aria-labelledby="a-pillars-h">
+    <h2 id="a-pillars-h" class="a-sec-h t-display">What Octane stands&nbsp;for</h2>
+    {pillars.map((p) => (
+      <article class="a-pillar" data-a-pillar>
+        <span class="a-pillar__rule" aria-hidden="true" />
+        <p class="a-pillar__fig" aria-hidden="true">
+          <span class="a-pillar__num t-display">{p.figure}</span>
+          <span class="a-pillar__unit t-micro">{p.unit}</span>
+        </p>
+        <div class="a-pillar__text">
+          <h3 class="a-pillar__title">{p.title}</h3>
+          <ul class="a-pillar__claims">
+            {p.claims.map((c) => <li>{c}</li>)}
+          </ul>
+        </div>
+      </article>
+    ))}
+  </section>
+
+  <!-- LIVE PRODUCT: Economy Range narrows -->
+  <section class="a-range" id="a-range" aria-labelledby="a-range-h">
+    <div class="a-range__pin" data-a-range>
+      <div class="a-range__head">
+        <h2 id="a-range-h" class="a-sec-h t-display">Sharper with every&nbsp;fill.</h2>
+        <p class="a-range__intro">Five Fill-Ups on a sample Vehicle. Octane never pretends to know an exact figure it hasn't earned: the Economy Range starts wide and narrows as your fills add up.</p>
+      </div>
+      <div class="a-range__stage">
+        <div class="a-range__readout">
+          <p class="t-micro a-range__lbl">Economy Range · Commute Pulsar</p>
+          <p class="a-range__value" aria-live="polite">
+            <span class="a-range__num" data-a-rnum>{rangeSteps[0].label.replace(" km/L", "")}</span>
+            <span class="a-range__unit" data-a-runit>km/L</span>
+            <span class="a-range__learning" data-a-rlearn>learning</span>
+          </p>
+          <div class="a-band" aria-hidden="true">
+            <div class="a-band__track">
+              {[20, 30, 40, 50, 60].map((t) => <span class="a-band__tick" style={`--x:${pct(t)}%`}><i>{t}</i></span>)}
+              <span class="a-band__band" data-a-band style={`--lo:${pct(rangeSteps[0].lo)}%;--hi:${pct(rangeSteps[0].hi)}%`} />
+              {econ.map((e, i) => e && <span class="a-band__dot" data-a-dot={i} style={`--x:${pct(e)}%`} />)}
+            </div>
+          </div>
+          <p class="a-range__verdict" data-a-verdict>
+            <span class="a-range__check" aria-hidden="true"><svg viewBox="0 0 16 16" width="12" height="12"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+            Narrowed to <strong>{last.label}</strong>
+          </p>
+        </div>
+        <ol class="a-ledger" aria-label="Sample Fill-Up ledger">
+          {rangeSteps.map((s, i) => (
+            <li class="a-ledger__row" data-a-row={i}>
+              <span class="a-ledger__date"><b>{s.day}</b><span class="t-micro">{s.month}</span></span>
+              <span class="a-ledger__bar" style={`background:${variantTone[s.variant]}`} />
+              <span class="a-ledger__main">
+                <span class="a-ledger__l">{s.litres} L <span class="t-micro">{s.variant === "xp95" ? "XP95" : "Petrol"}</span></span>
+                <span class="a-ledger__sub t-mono">{s.odometer} km · {s.interval}</span>
+              </span>
+              <span class="a-ledger__right">
+                <span class="a-ledger__cost t-mono">{s.cost}</span>
+                <span class="a-ledger__range t-mono">{s.label}</span>
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <ol class="a-range__multiples" aria-label="How the Economy Range narrowed, fill by fill">
+        {rangeSteps.map((s, i) => (
+          <li>
+            <span class="t-micro">Fill {i + 1}</span>
+            <span class="a-mini"><span style={`--lo:${pct(s.lo)}%;--hi:${pct(s.hi)}%`} /></span>
+            <span class="t-mono">{s.label}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </section>
+
+  <!-- EVERYTHING OCTANE DOES -->
+  <section class="a-features" id="a-features" aria-labelledby="a-features-h">
+    <div class="a-features__head">
+      <h2 id="a-features-h" class="a-sec-h t-display">Everything Octane&nbsp;does</h2>
+      <p class="a-features__count t-mono"><span data-a-count={featureCount}>{featureCount}</span> features in 0.3.0, each linked to the issue where it was specced.</p>
+    </div>
+    <div class="a-features__cols">
+      {featureGroups.map((g) => (
+        <section class="a-group" aria-label={g.title}>
+          <h3 class="a-group__h">{g.title}</h3>
+          <ul class="a-group__list">
+            {g.features.map((f) => (
+              <li class="a-feat" data-a-feat>
+                <span class="a-feat__name">{f.name}</span>
+                <span class="a-feat__detail">{f.detail}</span>
+                <a class="a-feat__ref t-mono" href={issue(f.issue)} aria-label={`${f.name}: issue ${f.issue}`}>#{f.issue}</a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </section>
+
+  <!-- BUILDING NOW -->
+  <section class="a-now" aria-labelledby="a-now-h">
+    <h2 id="a-now-h" class="a-sec-h t-display">Building&nbsp;now</h2>
+    <div class="a-scan">
+      <div class="a-scan__text">
+        <h3 class="a-scan__h"><span class="t-display">Scan</span> <span class="a-scan__tag t-micro">{scan.release}</span></h3>
+        <p class="a-scan__sum">{scan.summary}</p>
+        <ul class="a-scan__promises">
+          {scan.promises.map((p) => <li>{p}</li>)}
+        </ul>
+        <a class="a-link t-mono" href={issue(scan.issue)}>Read the Scan spec, #{scan.issue}</a>
+      </div>
+      <PumpDisplay class="a-scan__pump" />
+    </div>
+    <div class="a-now__more">
+      <div>
+        <h3 class="a-now__h">Also in progress</h3>
+        <ul class="a-now__list">
+          {buildingNow.slice(1).map((b) => <li><span>{b.name}</span> <span class="a-now__d">{b.detail}</span> <a class="t-mono" href={issue(b.issue)}>#{b.issue}</a></li>)}
+        </ul>
+      </div>
+      <div>
+        <h3 class="a-now__h">Later, no dates</h3>
+        <ul class="a-now__list a-now__list--later">
+          {later.map((l) => <li>{l}</li>)}
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHIPPED -->
+  <section class="a-shipped" id="a-shipped" aria-labelledby="a-shipped-h">
+    <h2 id="a-shipped-h" class="a-sec-h t-display">Shipped</h2>
+    <ol class="a-log">
+      <span class="a-log__spine" aria-hidden="true" data-a-spine />
+      {shipped.map((r) => (
+        <li class="a-log__item">
+          <p class="a-log__ver"><span class="t-display">{r.version}</span><span class="t-caption">{r.date}</span></p>
+          <div class="a-log__body">
+            <h3 class="a-log__title">{r.title}</h3>
+            <p class="a-log__lines">{r.lines}</p>
+            <a class="a-link t-mono" href={r.href}>{r.href.includes("/issues/") ? `Spec #${r.href.split("/").pop()}` : "View on GitHub"}</a>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- BUILD IT WITH ME -->
+  <section class="a-together" aria-labelledby="a-together-h">
+    <h2 id="a-together-h" class="a-sec-h t-display">Build it with&nbsp;me</h2>
+    <ul class="a-together__list">
+      {together.map((t) => (
+        <li>
+          <a href={t.href} rel="noopener" class="a-together__link">
+            <span class="a-together__label">{t.label}</span>
+            <span class="a-together__note">{t.note}</span>
+            <svg class="a-together__arrow" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 17 17 5M8 5h9v9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <!-- CLOSING CTA -->
+  <section class="a-close" aria-labelledby="a-close-h">
+    <OctaneMark size={56} id="a-close" />
+    <h2 id="a-close-h" class="a-close__h t-display">Know where you&nbsp;stand.</h2>
+    <ul class="a-close__proof">
+      {proofPoints.map((p) => <li class="t-micro">{p}</li>)}
+    </ul>
+    <PlayCta align="center" />
+  </section>
+
+  <footer class="a-foot">
+    <Wordmark id="a-foot" />
+    <nav class="a-foot__links" aria-label="Footer">
+      <a href={links.privacy}>Privacy policy</a>
+      <a href={links.deleteAccount}>Account Deletion</a>
+      <a href={links.repo}>GitHub</a>
+      <a href={links.coffee}>Buy me a coffee</a>
+    </nav>
+    <p class="a-foot__meta t-caption">
+      <span>Designed and built by <a href={links.site}>Avilash Ghosh</a></span>
+      <span>This site sets no cookies.</span>
+    </p>
+  </footer>
+</main>
+
+<script>
+  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo } from "../motion";
+  import { rangeSteps, finishes } from "../content";
+
+  const root = document.querySelector<HTMLElement>(".v-a");
+  if (root && document.documentElement.dataset.variant === "A") {
+    boot();
+    const rm = reduced();
+    magnetize(root);
+
+    root.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        scrollTo(a.getAttribute("href")!);
+      }),
+    );
+
+    // Finish caption follows the pass.
+    const pass = root.querySelector<HTMLElement>("[data-vpass]");
+    const finishName = root.querySelector<HTMLElement>("[data-a-finish-name]");
+    const dots = root.querySelectorAll(".a-hero__finish-dots i");
+    pass?.addEventListener("vpass:change", (e) => {
+      const i = (e as CustomEvent).detail as number;
+      if (finishName) finishName.textContent = finishes[i].label;
+      dots.forEach((d, n) => d.classList.toggle("on", n === i));
+    });
+
+    document.fonts.ready.then(() => {
+      /* ---- Hero: lines rise out of a mask after the intro hands over ---- */
+      const h1 = root.querySelector<HTMLElement>("[data-a-split]")!;
+      if (!rm) {
+        const split = new SplitText(h1, { type: "lines", mask: "lines" });
+        gsap.set(split.lines, { yPercent: 105 });
+        gsap.set(root.querySelectorAll("[data-a-fade], .a-hero__note span"), { autoAlpha: 0, y: 18 });
+        gsap.set("[data-a-pass]", { autoAlpha: 0, y: 40, rotateX: 24, transformPerspective: 1200 });
+        introDone().then(() => {
+          const tl = gsap.timeline({ defaults: { ease: "expo.out" } });
+          tl.to(split.lines, { yPercent: 0, duration: 1.3, stagger: 0.12 })
+            .to(".a-hero__note span", { autoAlpha: 1, y: 0, duration: 0.8, stagger: 0.08 }, 0.5)
+            .to(root.querySelectorAll("[data-a-fade]"), { autoAlpha: 1, y: 0, duration: 1, stagger: 0.12 }, 0.6)
+            .to("[data-a-pass]", { autoAlpha: 1, y: 0, rotateX: 0, duration: 1.6 }, 0.35);
+        });
+
+        /* ---- Letter: words light up as you read down ---- */
+        root.querySelectorAll<HTMLElement>("[data-a-words]").forEach((p) => {
+          const s = new SplitText(p, { type: "words" });
+          gsap.fromTo(
+            s.words,
+            { opacity: 0.16 },
+            { opacity: 1, ease: "none", stagger: 0.1, scrollTrigger: { trigger: p, start: "top 82%", end: "bottom 52%", scrub: true } },
+          );
+        });
+
+        /* ---- Pillars: the rule draws, the figure arrives ---- */
+        root.querySelectorAll<HTMLElement>("[data-a-pillar]").forEach((el) => {
+          const tl = gsap.timeline({ scrollTrigger: { trigger: el, start: "top 78%" }, defaults: { ease: "expo.out" } });
+          tl.from(el.querySelector(".a-pillar__rule"), { scaleX: 0, transformOrigin: "left", duration: 1.4 })
+            .from(el.querySelector(".a-pillar__num"), { yPercent: 40, autoAlpha: 0, duration: 1.2 }, 0.1)
+            .from(el.querySelectorAll(".a-pillar__unit, .a-pillar__title, .a-pillar__claims li"), { autoAlpha: 0, y: 14, duration: 0.9, stagger: 0.06 }, 0.25);
+        });
+
+        /* ---- Features: rows settle in, group by group ---- */
+        root.querySelectorAll<HTMLElement>(".a-group").forEach((g) => {
+          gsap.from(g.querySelectorAll("[data-a-feat], .a-group__h"), {
+            autoAlpha: 0, y: 12, duration: 0.8, ease: "expo.out", stagger: 0.04,
+            scrollTrigger: { trigger: g, start: "top 85%" },
+          });
+        });
+
+        /* ---- Shipped: the spine draws down the log ---- */
+        gsap.from("[data-a-spine]", {
+          scaleY: 0, transformOrigin: "top", ease: "none",
+          scrollTrigger: { trigger: ".a-log", start: "top 75%", end: "bottom 60%", scrub: true },
+        });
+      }
+
+      const sig = root.querySelector<SVGElement>("[data-signature]");
+      if (sig) drawSignature(sig, root.querySelector("[data-a-sign]")!);
+
+      /* ---- Live product: a short pinned sequence; the Economy Range narrows ---- */
+      const pin = root.querySelector<HTMLElement>("[data-a-range]")!;
+      const rows = [...root.querySelectorAll<HTMLElement>("[data-a-row]")];
+      const band = root.querySelector<HTMLElement>("[data-a-band]")!;
+      const rnum = root.querySelector<HTMLElement>("[data-a-rnum]")!;
+      const runit = root.querySelector<HTMLElement>("[data-a-runit]")!;
+      const rlearn = root.querySelector<HTMLElement>("[data-a-rlearn]")!;
+      const verdict = root.querySelector<HTMLElement>("[data-a-verdict]")!;
+      const dotsEls = [...root.querySelectorAll<HTMLElement>("[data-a-dot]")];
+      const pct = (v: number) => ((v - 20) / 40) * 100;
+      const apply = (step: number) => {
+        const s = rangeSteps[step];
+        rows.forEach((r, i) => r.classList.toggle("is-in", i <= step));
+        rows.forEach((r, i) => r.classList.toggle("is-current", i === step));
+        dotsEls.forEach((d) => d.classList.toggle("is-in", Number(d.dataset.aDot) <= step));
+        band.style.setProperty("--lo", pct(s.lo) + "%");
+        band.style.setProperty("--hi", pct(s.hi) + "%");
+        const final = !s.learning;
+        rnum.textContent = final ? "42" : s.label.replace(" km/L", "");
+        runit.textContent = final ? "km/L ± 3" : "km/L";
+        rlearn.hidden = final;
+        verdict.classList.toggle("is-on", final);
+        pin.classList.toggle("is-final", final);
+      };
+
+      if (rm) {
+        pin.classList.add("is-static");
+        apply(rangeSteps.length - 1);
+      } else {
+        apply(0);
+        let current = 0;
+        ScrollTrigger.create({
+          trigger: pin,
+          start: isDesktop() ? "top top" : "top top",
+          end: () => "+=" + window.innerHeight * 1.8,
+          pin: true,
+          pinSpacing: true,
+          onUpdate: (self) => {
+            const step = Math.min(rangeSteps.length - 1, Math.floor(self.progress * rangeSteps.length * 0.999 + 0.0001));
+            if (step !== current) {
+              current = step;
+              apply(step);
+              gsap.fromTo(rnum, { yPercent: 30, autoAlpha: 0.2 }, { yPercent: 0, autoAlpha: 1, duration: 0.5, ease: "expo.out" });
+            }
+          },
+        });
+      }
+      ScrollTrigger.refresh();
+    });
+  }
+</script>
+
+<style>
+  .v-a {
+    --pad: clamp(20px, 5vw, 72px);
+    --max: 1360px;
+    position: relative;
+  }
+  .v-a > section,
+  .v-a > header,
+  .v-a > footer {
+    padding-inline: var(--pad);
+  }
+  .v-a > * {
+    max-width: calc(var(--max) + 2 * var(--pad));
+    margin-inline: auto;
+  }
+  .a-sec-h {
+    font-size: clamp(2.4rem, 5.4vw, 4.6rem);
+    line-height: 1;
+    letter-spacing: -0.035em;
+  }
+  .a-link {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    font-size: 13px;
+    color: var(--champ);
+  }
+
+  /* ---------- Top ---------- */
+  .a-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding-block: 22px;
+  }
+  .a-top__home {
+    text-decoration: none;
+  }
+  .a-top__nav {
+    display: none;
+    gap: 34px;
+    font: 600 13.5px/1 var(--f-sans);
+    color: var(--muted);
+  }
+  .a-top__nav a {
+    text-decoration: none;
+    padding: 10px 0;
+  }
+  .a-top__nav a:hover {
+    color: var(--ivory);
+  }
+  .a-top__cta {
+    font: 600 13.5px/1 var(--f-sans);
+    color: var(--champ);
+    text-decoration: none;
+    padding: 12px 16px;
+    border: 1px solid rgba(223, 192, 124, 0.35);
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .a-top__cta:hover {
+    border-color: var(--champ);
+  }
+  @media (max-width: 520px) {
+    .a-top__cta {
+      display: none;
+    }
+  }
+  @media (min-width: 900px) {
+    .a-top__nav {
+      display: flex;
+    }
+  }
+
+  /* ---------- Hero ---------- */
+  .a-hero {
+    display: grid;
+    gap: 56px;
+    padding-top: clamp(40px, 9vh, 110px);
+    padding-bottom: clamp(80px, 14vh, 160px);
+  }
+  .a-hero__h1 {
+    font-size: clamp(3.3rem, 8.4vw, 7rem);
+    line-height: 0.95;
+    letter-spacing: -0.04em;
+  }
+  .a-hero__note {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    margin-top: 26px;
+    font-size: 12px;
+    letter-spacing: 0.5px;
+    color: var(--subtle);
+  }
+  .a-hero__note span + span::before {
+    content: "";
+    display: inline-block;
+    width: 18px;
+    height: 1px;
+    margin-right: 18px;
+    vertical-align: middle;
+    background: var(--hair-bright);
+  }
+  .a-hero__sub {
+    margin-top: 30px;
+    max-width: 44ch;
+    font-size: clamp(1.05rem, 1.35vw, 1.25rem);
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .a-hero__copy :global(.play-cta) {
+    margin-top: 36px;
+  }
+  .a-hero__object {
+    display: grid;
+    justify-items: center;
+    gap: 22px;
+  }
+  .a-hero :global(.a-hero__pass) {
+    --w: min(100%, 520px);
+  }
+  .a-hero__finish {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 12px;
+    color: var(--ivory);
+  }
+  .a-hero__finish-of {
+    color: var(--subtle);
+  }
+  .a-hero__finish-dots {
+    display: inline-flex;
+    gap: 5px;
+  }
+  .a-hero__finish-dots i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--hair-bright);
+    transition: background 400ms;
+  }
+  .a-hero__finish-dots i.on {
+    background: var(--champ);
+  }
+  @media (min-width: 1000px) {
+    .a-hero {
+      grid-template-columns: 1.15fr 1fr;
+      align-items: end;
+      min-height: calc(100svh - 80px);
+    }
+    .a-hero__object {
+      padding-bottom: 20px;
+    }
+  }
+
+  /* ---------- Letter ---------- */
+  .a-letter {
+    display: grid;
+    gap: 36px;
+    padding-block: clamp(80px, 14vw, 200px);
+    border-top: 1px solid var(--hair);
+  }
+  .a-letter__h {
+    font: 600 15px/1.45 var(--f-sans);
+    color: var(--muted);
+    max-width: 22ch;
+  }
+  .a-letter__meta {
+    margin-top: 14px;
+    color: var(--subtle);
+  }
+  .a-letter__body {
+    max-width: 44rem;
+  }
+  .a-letter__lead {
+    font: 700 clamp(1.75rem, 3.3vw, 2.75rem) / 1.18 var(--f-display);
+    letter-spacing: -0.02em;
+    text-wrap: pretty;
+  }
+  .a-letter__p {
+    margin-top: 1.4em;
+    font-size: clamp(1.1rem, 1.45vw, 1.3rem);
+    line-height: 1.65;
+    color: var(--ivory);
+    text-wrap: pretty;
+  }
+  .a-letter__lead + .a-letter__p {
+    margin-top: 1.8em;
+  }
+  .a-letter__sign {
+    margin-top: 56px;
+  }
+  .a-letter__name {
+    margin-top: 10px;
+    font-size: 15px;
+    color: var(--muted);
+  }
+  .a-letter__name strong {
+    color: var(--ivory);
+    font-weight: 700;
+  }
+  @media (min-width: 1000px) {
+    .a-letter {
+      grid-template-columns: 1fr 2.6fr;
+      column-gap: 64px;
+    }
+    .a-letter__margin {
+      position: sticky;
+      top: 120px;
+      align-self: start;
+    }
+  }
+
+  /* ---------- Pillars ---------- */
+  .a-pillars {
+    padding-block: clamp(60px, 10vw, 140px);
+  }
+  .a-pillars .a-sec-h {
+    margin-bottom: clamp(48px, 7vw, 96px);
+    max-width: 12ch;
+  }
+  .a-pillar {
+    position: relative;
+    display: grid;
+    gap: 22px;
+    padding-block: clamp(36px, 5vw, 64px);
+  }
+  .a-pillar__rule {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1px;
+    background: var(--hair-bright);
+  }
+  .a-pillar__fig {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .a-pillar__num {
+    font-size: clamp(4.5rem, 12vw, 9.5rem);
+    line-height: 0.85;
+    letter-spacing: -0.05em;
+    color: var(--ivory);
+  }
+  .a-pillar:nth-of-type(2) .a-pillar__num {
+    color: var(--champ);
+  }
+  .a-pillar__unit {
+    color: var(--muted);
+  }
+  .a-pillar__title {
+    font: 700 clamp(1.5rem, 2.4vw, 2.1rem) / 1.15 var(--f-display);
+    letter-spacing: -0.02em;
+  }
+  .a-pillar__claims {
+    list-style: none;
+    margin: 18px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .a-pillar__claims li {
+    font-size: 16px;
+    line-height: 1.55;
+    color: var(--muted);
+    max-width: 52ch;
+  }
+  @media (min-width: 1000px) {
+    .a-pillar {
+      grid-template-columns: 1fr 1fr;
+      column-gap: 64px;
+      align-items: start;
+    }
+  }
+
+  /* ---------- Live product ---------- */
+  .a-range {
+    padding-block: clamp(40px, 6vw, 80px);
+  }
+  .a-range__pin {
+    min-height: 100svh;
+    display: grid;
+    align-content: center;
+    gap: clamp(28px, 4vw, 56px);
+    padding-block: 40px;
+  }
+  .a-range__intro {
+    margin-top: 18px;
+    max-width: 52ch;
+    font-size: 16px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .a-range__stage {
+    display: grid;
+    gap: 28px;
+  }
+  .a-range__lbl {
+    color: var(--subtle);
+  }
+  .a-range__value {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 12px;
+    margin-top: 10px;
+  }
+  .a-range__num {
+    display: inline-block;
+    font: 700 clamp(3.4rem, 8vw, 6rem) / 1 var(--f-display);
+    letter-spacing: -0.04em;
+    font-variant-numeric: lining-nums tabular-nums;
+    transition: color 400ms;
+  }
+  .is-final .a-range__num {
+    color: var(--champ);
+  }
+  .a-range__unit {
+    font: 700 clamp(14px, 1.4vw, 18px) / 1 var(--f-mono);
+    color: var(--champ);
+  }
+  .a-range__learning {
+    font: 500 12px/1 var(--f-mono);
+    color: var(--sky);
+    padding: 6px 10px;
+    border-radius: 99px;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+  }
+  .a-band {
+    margin-top: 30px;
+    padding-bottom: 26px;
+  }
+  .a-band__track {
+    position: relative;
+    height: 44px;
+    border-radius: 10px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+  }
+  .a-band__tick {
+    position: absolute;
+    left: var(--x);
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--hair);
+  }
+  .a-band__tick i {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: 0;
+    transform: translateX(-50%);
+    font: 500 11px/1 var(--f-mono);
+    font-style: normal;
+    color: var(--subtle);
+  }
+  .a-band__band {
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: var(--lo);
+    width: calc(var(--hi) - var(--lo));
+    border-radius: 7px;
+    background: linear-gradient(180deg, rgba(223, 192, 124, 0.36), rgba(223, 192, 124, 0.18));
+    border: 1px solid rgba(243, 217, 153, 0.7);
+    transition: left 700ms var(--ease-expo), width 700ms var(--ease-expo);
+  }
+  .a-band__dot {
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    width: 8px;
+    height: 8px;
+    margin: -4px 0 0 -4px;
+    border-radius: 50%;
+    background: var(--ivory);
+    box-shadow: 0 0 0 3px var(--canvas);
+    opacity: 0;
+    transform: scale(0.2);
+    transition: opacity 400ms, transform 500ms var(--ease-expo);
+  }
+  .a-band__dot.is-in {
+    opacity: 1;
+    transform: none;
+  }
+  .a-range__verdict {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 8px;
+    padding: 10px 16px 10px 10px;
+    border-radius: 99px;
+    background: var(--surface);
+    border: 1px solid var(--hair-bright);
+    font-size: 15px;
+    color: var(--muted);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 500ms, transform 600ms var(--ease-expo);
+  }
+  .a-range__verdict strong {
+    color: var(--ivory);
+    font-weight: 700;
+  }
+  .a-range__verdict.is-on {
+    opacity: 1;
+    transform: none;
+  }
+  .a-range__check {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--champ);
+    color: var(--ink);
+  }
+  .a-ledger {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-top: 1px solid var(--hair);
+  }
+  .a-ledger__row {
+    display: grid;
+    grid-template-columns: 38px 3px 1fr auto;
+    align-items: center;
+    gap: 14px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--hair);
+    opacity: 0.14;
+    transition: opacity 400ms;
+  }
+  .a-ledger__row.is-in {
+    opacity: 0.62;
+  }
+  .a-ledger__row.is-current {
+    opacity: 1;
+  }
+  .a-ledger__date {
+    display: grid;
+    justify-items: center;
+    gap: 2px;
+  }
+  .a-ledger__date b {
+    font: 700 20px/1 var(--f-display);
+  }
+  .a-ledger__date .t-micro {
+    color: var(--subtle);
+  }
+  .a-ledger__bar {
+    height: 34px;
+    border-radius: 2px;
+  }
+  .a-ledger__main {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+  }
+  .a-ledger__l {
+    font: 700 16px/1.2 var(--f-sans);
+  }
+  .a-ledger__l .t-micro {
+    color: var(--muted);
+    margin-left: 6px;
+  }
+  .a-ledger__sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .a-ledger__right {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
+  }
+  .a-ledger__cost {
+    font: 700 15px/1 var(--f-mono);
+  }
+  .a-ledger__range {
+    font-size: 12px;
+    color: var(--emerald);
+  }
+  .a-range__multiples {
+    display: none;
+  }
+  .is-static .a-range__multiples {
+    display: grid;
+    gap: 10px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .a-range__multiples li {
+    display: grid;
+    grid-template-columns: 56px 1fr 110px;
+    gap: 14px;
+    align-items: center;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .a-mini {
+    position: relative;
+    height: 10px;
+    border-radius: 5px;
+    background: var(--surface);
+    border: 1px solid var(--hair);
+  }
+  .a-mini span {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    left: var(--lo);
+    width: calc(var(--hi) - var(--lo));
+    border-radius: 4px;
+    background: rgba(223, 192, 124, 0.5);
+  }
+  .is-static .a-ledger__row {
+    opacity: 1;
+  }
+  @media (min-width: 1000px) {
+    .a-range__pin {
+      grid-template-columns: 1fr;
+    }
+    .a-range__stage {
+      grid-template-columns: 1.1fr 1fr;
+      gap: 72px;
+      align-items: center;
+    }
+  }
+  @media (max-width: 999px) {
+    .a-range__intro {
+      display: none;
+    }
+    .is-static .a-range__intro {
+      display: block;
+    }
+    .a-range__pin {
+      gap: 22px;
+      padding-block: 24px;
+    }
+    .a-ledger__row {
+      padding: 9px 0;
+    }
+  }
+
+  /* ---------- Features ---------- */
+  .a-features {
+    padding-block: clamp(80px, 12vw, 180px);
+    border-top: 1px solid var(--hair);
+  }
+  .a-features__head {
+    display: grid;
+    gap: 18px;
+    margin-bottom: clamp(40px, 6vw, 80px);
+  }
+  .a-features__count {
+    font-size: 13px;
+    color: var(--muted);
+    max-width: 44ch;
+  }
+  .a-features__cols {
+    display: grid;
+    gap: 56px;
+  }
+  .a-group__h {
+    font: 700 clamp(1.35rem, 2vw, 1.75rem) / 1.2 var(--f-display);
+    letter-spacing: -0.015em;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hair-bright);
+  }
+  .a-group__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .a-feat {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .a-feat__name {
+    font: 700 15.5px/1.35 var(--f-sans);
+  }
+  .a-feat__detail {
+    grid-column: 1;
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .a-feat__ref {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: start;
+    font-size: 12px;
+    color: var(--subtle);
+    text-decoration: none;
+    padding: 4px 0 10px 10px;
+  }
+  .a-feat__ref:hover {
+    color: var(--champ);
+  }
+  @media (min-width: 900px) {
+    .a-features__head {
+      grid-template-columns: 1fr 1fr;
+      align-items: end;
+    }
+    .a-features__cols {
+      display: block;
+      columns: 2;
+      column-gap: 72px;
+    }
+    .a-group {
+      break-inside: avoid;
+      margin-bottom: 64px;
+    }
+  }
+  @media (min-width: 1400px) {
+    .a-features__cols {
+      columns: 3;
+      column-gap: 56px;
+    }
+  }
+
+  /* ---------- Building now ---------- */
+  .a-now {
+    padding-block: clamp(80px, 12vw, 180px);
+    border-top: 1px solid var(--hair);
+  }
+  .a-scan {
+    display: grid;
+    gap: 48px;
+    margin-top: clamp(40px, 6vw, 80px);
+  }
+  .a-scan__h {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .a-scan__h .t-display {
+    font-size: clamp(3rem, 6vw, 5rem);
+  }
+  .a-scan__tag {
+    color: var(--sky);
+    padding: 7px 11px;
+    border-radius: 99px;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+  }
+  .a-scan__sum {
+    margin-top: 22px;
+    max-width: 48ch;
+    font-size: clamp(1.05rem, 1.3vw, 1.2rem);
+    line-height: 1.6;
+  }
+  .a-scan__promises {
+    margin: 22px 0 12px;
+    padding: 0;
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    color: var(--muted);
+  }
+  .a-scan__promises li {
+    padding-left: 22px;
+    position: relative;
+  }
+  .a-scan__promises li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.65em;
+    width: 10px;
+    height: 1px;
+    background: var(--champ);
+  }
+  .a-now__more {
+    display: grid;
+    gap: 40px;
+    margin-top: clamp(56px, 8vw, 110px);
+  }
+  .a-now__h {
+    font: 700 1.4rem/1.2 var(--f-display);
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hair-bright);
+  }
+  .a-now__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .a-now__list li {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--hair);
+    font-weight: 700;
+  }
+  .a-now__d {
+    font-weight: 500;
+    color: var(--muted);
+    flex: 1;
+  }
+  .a-now__list a {
+    font-size: 12px;
+    color: var(--subtle);
+    text-decoration: none;
+  }
+  .a-now__list--later li {
+    font-weight: 500;
+    color: var(--muted);
+  }
+  @media (min-width: 1000px) {
+    .a-scan {
+      grid-template-columns: 1fr 1fr;
+      align-items: center;
+      gap: 80px;
+    }
+    .a-scan__pump {
+      justify-self: end;
+    }
+    .a-now__more {
+      grid-template-columns: 1fr 1fr;
+      gap: 72px;
+    }
+  }
+
+  /* ---------- Shipped ---------- */
+  .a-shipped {
+    padding-block: clamp(80px, 12vw, 180px);
+    border-top: 1px solid var(--hair);
+  }
+  .a-log {
+    position: relative;
+    list-style: none;
+    margin: clamp(40px, 6vw, 80px) 0 0;
+    padding: 0 0 0 26px;
+  }
+  .a-log__spine {
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 1px;
+    background: linear-gradient(var(--champ), var(--champ-shadow) 70%, transparent);
+  }
+  .a-log__item {
+    position: relative;
+    display: grid;
+    gap: 12px;
+    padding-block: 28px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .a-log__item::before {
+    content: "";
+    position: absolute;
+    left: -30px;
+    top: 38px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--canvas);
+    border: 1px solid var(--champ);
+  }
+  .a-log__ver {
+    display: flex;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .a-log__ver .t-display {
+    font-size: clamp(2rem, 3.4vw, 2.8rem);
+  }
+  .a-log__ver .t-caption {
+    color: var(--subtle);
+  }
+  .a-log__title {
+    font: 700 18px/1.3 var(--f-sans);
+  }
+  .a-log__lines {
+    margin-top: 6px;
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 60ch;
+  }
+  @media (min-width: 900px) {
+    .a-log__item {
+      grid-template-columns: 300px 1fr;
+      gap: 48px;
+    }
+  }
+
+  /* ---------- Together ---------- */
+  .a-together {
+    padding-block: clamp(80px, 12vw, 180px);
+    border-top: 1px solid var(--hair);
+  }
+  .a-together__list {
+    list-style: none;
+    margin: clamp(40px, 6vw, 72px) 0 0;
+    padding: 0;
+    border-top: 1px solid var(--hair-bright);
+  }
+  .a-together__link {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 24px;
+    align-items: center;
+    padding: 22px 0;
+    border-bottom: 1px solid var(--hair);
+    text-decoration: none;
+    transition: padding 300ms var(--ease-out);
+  }
+  .a-together__label {
+    font: 700 clamp(1.3rem, 2.6vw, 2.1rem) / 1.15 var(--f-display);
+    letter-spacing: -0.015em;
+  }
+  .a-together__note {
+    grid-column: 1;
+    font-size: 14.5px;
+    color: var(--muted);
+  }
+  .a-together__arrow {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    color: var(--subtle);
+    transition: color 300ms, transform 300ms var(--ease-out);
+  }
+  .a-together__link:hover .a-together__arrow {
+    color: var(--champ);
+    transform: translate(3px, -3px);
+  }
+  .a-together__link:hover {
+    padding-left: 10px;
+  }
+  :global(html.rm) .a-together__link:hover {
+    padding-left: 0;
+  }
+  @media (min-width: 900px) {
+    .a-together__link {
+      grid-template-columns: 1fr 1.2fr auto;
+    }
+    .a-together__note {
+      grid-column: 2;
+      grid-row: 1;
+    }
+    .a-together__arrow {
+      grid-column: 3;
+      grid-row: 1;
+    }
+  }
+
+  /* ---------- Close ---------- */
+  .a-close {
+    display: grid;
+    justify-items: center;
+    text-align: center;
+    gap: 28px;
+    padding-block: clamp(110px, 16vw, 220px);
+    border-top: 1px solid var(--hair);
+    background: radial-gradient(60% 50% at 50% 38%, rgba(223, 192, 124, 0.07), transparent 70%);
+  }
+  .a-close__h {
+    font-size: clamp(3rem, 7.6vw, 6rem);
+    letter-spacing: -0.04em;
+    max-width: 11ch;
+  }
+  .a-close__proof {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 0;
+    color: var(--muted);
+  }
+  .a-close__proof li {
+    padding: 0 16px;
+  }
+  .a-close__proof li + li {
+    border-left: 1px solid var(--hair-bright);
+  }
+
+  /* ---------- Footer ---------- */
+  .a-foot {
+    display: grid;
+    gap: 26px;
+    padding-block: 48px 96px;
+    border-top: 1px solid var(--hair);
+  }
+  .a-foot__links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .a-foot__links a {
+    text-decoration: none;
+    padding: 8px 0;
+  }
+  .a-foot__links a:hover {
+    color: var(--ivory);
+  }
+  .a-foot__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 28px;
+    color: var(--subtle);
+  }
+  @media (min-width: 900px) {
+    .a-foot {
+      grid-template-columns: auto 1fr;
+      align-items: center;
+    }
+    .a-foot__links {
+      justify-content: flex-end;
+    }
+    .a-foot__meta {
+      grid-column: 1 / -1;
+      justify-content: space-between;
+    }
+  }
+</style>

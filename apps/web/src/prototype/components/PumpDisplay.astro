@@ -1,0 +1,82 @@
+---
+// Scan, drawn in CSS: a fuel-pump display with a viewfinder sweeping it and
+// reading off Fuel and Cost (spec #63, story 40). The sweep loops; reduced
+// motion shows the finished read.
+interface Props { class?: string }
+const { class: cls = "" } = Astro.props;
+---
+<figure class:list={["pump", cls]} data-pump>
+  <div class="pump__body">
+    <div class="pump__brand"><span>HP</span><span class="t-micro">Pump 04 · Nozzle 2</span></div>
+    <div class="pump__lcd">
+      <div class="pump__row" data-read="cost"><span class="pump__k">Amount ₹</span><span class="pump__v"><i>8888.88</i><b>3634.00</b></span></div>
+      <div class="pump__row" data-read="fuel"><span class="pump__k">Volume L</span><span class="pump__v"><i>888.88</i><b>35.80</b></span></div>
+      <div class="pump__row pump__row--rate"><span class="pump__k">Rate ₹/L</span><span class="pump__v"><i>888.88</i><b>101.51</b></span></div>
+    </div>
+    <div class="pump__finder" aria-hidden="true">
+      <span class="c tl"></span><span class="c tr"></span><span class="c bl"></span><span class="c br"></span>
+      <span class="pump__sweep"></span>
+    </div>
+  </div>
+  <figcaption class="pump__reads">
+    <span class="pump__read pump__read--fuel"><span class="t-micro">Fuel</span><span class="pump__read-v"><b>35.8</b> <em>L</em></span></span>
+    <span class="pump__read pump__read--cost"><span class="t-micro">Cost</span><span class="pump__read-v"><b>₹3,634</b></span></span>
+  </figcaption>
+</figure>
+<style>
+  .pump { margin: 0; position: relative; width: min(100%, 420px); }
+  .pump__body {
+    position: relative; padding: 22px 22px 26px; border-radius: 18px;
+    background: linear-gradient(180deg, #1b1b20, #111114);
+    border: 1px solid var(--hair-bright);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 30px 60px -20px rgba(0,0,0,.8);
+  }
+  .pump__brand { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; color: var(--subtle); }
+  .pump__brand span:first-child { font: 700 13px/1 var(--f-sans); letter-spacing: 2px; color: var(--muted); }
+  .pump__lcd {
+    display: grid; gap: 10px; padding: 16px 18px; border-radius: 10px;
+    background: radial-gradient(120% 140% at 30% 0%, #1d2416, #0c0f09);
+    border: 1px solid rgba(0,0,0,.6);
+    box-shadow: inset 0 2px 10px rgba(0,0,0,.7);
+  }
+  .pump__row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+  .pump__k { font: 700 10px/1 var(--f-mono); letter-spacing: 1.6px; text-transform: uppercase; color: rgba(190, 230, 140, .5); }
+  .pump__v { position: relative; font: 700 clamp(26px, 6vw, 34px)/1 var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: 1px; }
+  .pump__v i { font-style: normal; color: rgba(190, 230, 140, .07); }
+  .pump__v b { position: absolute; right: 0; top: 0; color: #c6ef8c; text-shadow: 0 0 12px rgba(198,239,140,.45); }
+  .pump__row--rate .pump__v { font-size: clamp(18px, 4vw, 22px); }
+  .pump__finder { position: absolute; inset: 52px 10px 14px; pointer-events: none; }
+  .pump__finder .c { position: absolute; width: 22px; height: 22px; border: 2px solid var(--champ); }
+  .c.tl { left: 0; top: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 8px; }
+  .c.tr { right: 0; top: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 8px; }
+  .c.bl { left: 0; bottom: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 8px; }
+  .c.br { right: 0; bottom: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 8px; }
+  .pump__sweep {
+    position: absolute; left: 6px; right: 6px; height: 2px; top: 0;
+    background: linear-gradient(90deg, transparent, var(--champ-bright), transparent);
+    box-shadow: 0 0 18px 4px rgba(243, 217, 153, .35);
+    animation: pump-sweep 3.6s var(--ease-out) infinite;
+  }
+  .pump__reads { display: flex; gap: 12px; margin-top: 16px; }
+  .pump__read {
+    flex: 1; display: grid; gap: 6px; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--hair-bright); background: var(--surface); color: var(--muted);
+    animation: pump-read 3.6s var(--ease-out) infinite;
+  }
+  .pump__read--cost { animation-delay: .25s; }
+  .pump__read-v { color: var(--ivory); font: 700 20px/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+  .pump__read-v em { font-style: normal; font-size: 13px; color: var(--champ); }
+  @keyframes pump-sweep {
+    0% { transform: translateY(0); opacity: 0; }
+    8% { opacity: 1; }
+    55% { transform: translateY(150px); opacity: 1; }
+    65%, 100% { transform: translateY(150px); opacity: 0; }
+  }
+  @keyframes pump-read {
+    0%, 45% { opacity: .25; transform: translateY(6px); border-color: var(--hair); }
+    60%, 92% { opacity: 1; transform: none; border-color: rgba(223,192,124,.55); }
+    100% { opacity: .25; transform: translateY(6px); }
+  }
+  :global(html.rm) .pump__sweep { animation: none; top: 50%; opacity: .55; }
+  :global(html.rm) .pump__read { animation: none; border-color: rgba(223,192,124,.55); }
+</style>

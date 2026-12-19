@@ -1,0 +1,14 @@
+---
+// Stand-in signature until the owner supplies his own. Draws itself via stroke-dashoffset.
+interface Props { class?: string }
+const { class: cls = "" } = Astro.props;
+---
+<svg class:list={["signature", cls]} viewBox="0 0 200 84" fill="none" aria-hidden="true" data-signature>
+  <path pathLength="1" d="M8 62 C 20 40 34 14 44 10 C 50 8 46 30 42 48 C 40 58 38 64 40 60 C 46 48 52 40 58 44 C 62 47 58 58 62 58 C 68 58 70 36 74 30 C 76 27 76 40 76 50 C 76 58 80 58 84 50 C 88 42 90 40 94 44 C 98 48 94 58 100 56 C 106 54 108 44 114 44 C 120 44 116 56 122 56 C 128 56 132 20 138 14 C 142 10 140 40 138 56 C 140 46 146 42 150 46 C 154 50 152 58 158 56 C 166 54 170 48 176 46" />
+  <path pathLength="1" d="M28 40 C 44 38 60 35 76 34" />
+  <path pathLength="1" d="M16 76 C 70 68 130 66 192 58" />
+</svg>
+<style>
+  .signature { width: 220px; height: auto; overflow: visible; }
+  .signature path { stroke: var(--champ); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+</style>

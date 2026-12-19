@@ -1,0 +1,539 @@
+---
+// VARIANT C: The page as a ledger.
+// The whole page is one ruled Fill-Up ledger: a Ref column, an Entry column
+// and an Amount column run top to bottom, every section is a numbered entry,
+// and rows print in like a pump receipt. The column header sticks and renames
+// itself per entry. The Economy Range is a running balance.
+import Wordmark from "../components/Wordmark.astro";
+import VehiclePass from "../components/VehiclePass.astro";
+import PlayCta from "../components/PlayCta.astro";
+import Signature from "../components/Signature.astro";
+import PumpDisplay from "../components/PumpDisplay.astro";
+import {
+  hero, letter, pillars, rangeSteps, rangeScale, featureGroups, featureCount,
+  scan, buildingNow, later, shipped, together, proofPoints, links, issue, variantTone,
+} from "../content";
+const pct = (v: number) => ((v - rangeScale.min) / (rangeScale.max - rangeScale.min)) * 100;
+const pad = (n: number) => String(n).padStart(3, "0");
+const receipt = [
+  { k: "Fuel", v: "35.80", u: "L" },
+  { k: "Cost", v: "₹3,634.00", u: "" },
+  { k: "Odometer", v: "20,415", u: "km" },
+];
+const terms = [
+  { k: "Economy Range", v: "42", u: "km/L ± 3", champ: true },
+  { k: "Account needed", v: "None", u: "" },
+  { k: "Ads", v: "None", u: "" },
+  { k: "Your data", v: "On your phone", u: "" },
+];
+---
+<main class="v-c" id="c-top">
+  <div class="c-sheet">
+    <span class="c-rule c-rule--ref" aria-hidden="true"></span>
+    <span class="c-rule c-rule--amt" aria-hidden="true"></span>
+
+    <header class="c-mast">
+      <a href="#c-top" class="c-mast__home" aria-label="Octane, back to top"><Wordmark id="c-top" /></a>
+      <p class="c-mast__meta t-caption"><span>Ledger 0.3.0</span><span>19 Dec 2026 · Kolkata</span></p>
+    </header>
+
+    <div class="c-colhead" aria-hidden="true" data-c-colhead>
+      <span data-c-h="ref">Ref</span><span data-c-h="entry">Entry</span><span data-c-h="amt">Amount</span>
+    </div>
+
+    <!-- 001 HERO -->
+    <section class="c-entry c-hero" data-cols="Ref|Entry|Amount" aria-labelledby="c-h1">
+      <div class="c-ref"><span class="c-no">{pad(1)}</span><span class="c-date">19 DEC</span></div>
+      <div class="c-body">
+        <h1 id="c-h1" class="c-h1 t-display" data-c-split>Every litre, accounted&nbsp;for.</h1>
+        <p class="c-sub">{hero.subline}</p>
+        <PlayCta />
+        <div class="c-receipt" role="table" aria-label="A Fill-Up, and what Octane charges for it">
+          {receipt.map((r) => (
+            <div class="c-line" role="row" data-c-print><span role="cell">{r.k}</span><span class="c-dots" aria-hidden="true"></span><span role="cell" class="c-line__v"><b>{r.v}</b>{r.u && <em>{r.u}</em>}</span></div>
+          ))}
+          <div class="c-line c-line--rule" aria-hidden="true" data-c-print></div>
+          {terms.map((r) => (
+            <div class:list={["c-line", { "c-line--champ": r.champ }]} role="row" data-c-print><span role="cell">{r.k}</span><span class="c-dots" aria-hidden="true"></span><span role="cell" class="c-line__v"><b>{r.v}</b>{r.u && <em>{r.u}</em>}</span></div>
+          ))}
+          <div class="c-line c-line--total" role="row" data-c-print><span role="cell">Price</span><span class="c-dots" aria-hidden="true"></span><span role="cell" class="c-line__v"><b data-c-roll="0" data-c-prefix="₹" data-c-dec="2">₹0.00</b></span></div>
+        </div>
+      </div>
+      <div class="c-amt c-hero__amt">
+        <VehiclePass class="c-hero__pass" />
+        <p class="t-caption c-hero__cap">Vehicle Pass · Collector Vault</p>
+      </div>
+    </section>
+
+    <!-- 002 LETTER -->
+    <section class="c-entry c-letter" data-cols="Ref|Note|Signed" aria-labelledby="c-letter-h">
+      <div class="c-ref"><span class="c-no">{pad(2)}</span><span class="c-date">Note</span></div>
+      <div class="c-body">
+        <h2 id="c-letter-h" class="c-h2">A note from the person who built&nbsp;it</h2>
+        {letter.paragraphs.map((p) => <p class="c-letter__p" data-c-print>{p}</p>)}
+      </div>
+      <div class="c-amt c-letter__sign" data-c-sign>
+        <div class="c-sigline"><Signature /></div>
+        <p><strong>{letter.name}</strong><br />{letter.city}</p>
+      </div>
+    </section>
+
+    <!-- 003–006 PILLARS -->
+    {pillars.map((p, i) => (
+      <section class="c-entry c-pillar" data-cols="Ref|Principle|Measure" aria-labelledby={`c-p${i}`}>
+        <div class="c-ref"><span class="c-no">{pad(3 + i)}</span><span class="c-date">Principle</span></div>
+        <div class="c-body">
+          <h2 id={`c-p${i}`} class="c-h2 c-pillar__h">{p.title}</h2>
+          <ul class="c-sub-rows">{p.claims.map((c) => <li data-c-print>{c}</li>)}</ul>
+        </div>
+        <div class="c-amt c-figure" aria-hidden="true">
+          <span class="c-figure__n t-display">{p.figure}</span>
+          <span class="c-figure__u t-micro">{p.unit}</span>
+        </div>
+      </section>
+    ))}
+
+    <!-- 007 LIVE PRODUCT: running balance -->
+    <section class="c-entry c-range" data-cols="Date|Fill-Up|Balance" aria-labelledby="c-range-h">
+      <div class="c-ref"><span class="c-no">{pad(7)}</span><span class="c-date">Sample</span></div>
+      <div class="c-body">
+        <h2 id="c-range-h" class="c-h2">The Economy Range, as a running&nbsp;balance</h2>
+        <p class="c-note">Five Fill-Ups on a sample Commute Pulsar. Each one narrows the balance. Octane shows a span until it has earned a figure.</p>
+        <div class="c-balance-m" aria-hidden="true"><span class="t-micro">Balance</span><span class="t-display" data-c-bal>30–50</span><span class="t-micro" data-c-balu>km/L · learning</span></div>
+        <ol class="c-fills">
+          {rangeSteps.map((s, i) => (
+            <li class="c-fill" data-c-fill={i}>
+              <span class="c-fill__date t-mono">{s.date}</span>
+              <span class="c-fill__bar" style={`background:${variantTone[s.variant]}`}></span>
+              <span class="c-fill__main"><span><b>{s.litres} L</b> <em class="t-micro">{s.variant === "xp95" ? "XP95" : "Petrol"}</em></span><small class="t-mono">{s.cost} · {s.odometer} km · {s.interval}</small></span>
+              <span class="c-fill__band" aria-hidden="true"><span style={`--lo:${pct(s.lo)}%;--hi:${pct(s.hi)}%`}></span></span>
+              <span class="c-fill__range t-mono">{s.label}{s.learning ? " · learning" : ""}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+      <div class="c-amt c-balance">
+        <div class="c-balance__stick">
+          <p class="t-micro c-balance__lbl">Economy Range</p>
+          <p class="c-balance__v" aria-live="polite"><span class="t-display" data-c-bal>30–50</span><span class="t-micro" data-c-balu>km/L · learning</span></p>
+          <p class="c-balance__verdict" data-c-verdict>Narrowed to <b>39–45 km/L</b></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 008 EVERYTHING -->
+    <section class="c-entry c-features" data-cols="Issue|Feature|Status" aria-labelledby="c-feat-h">
+      <div class="c-ref"><span class="c-no">{pad(8)}</span><span class="c-date">0.3.0</span></div>
+      <div class="c-body"><h2 id="c-feat-h" class="c-h2">Everything Octane&nbsp;does</h2></div>
+      <div class="c-amt"></div>
+      {featureGroups.map((g) => (
+        <>
+          <div class="c-group" data-c-print>
+            <span class="c-ref"></span>
+            <h3 class="c-group__h">{g.title}</h3>
+            <span class="c-amt c-group__sub t-mono">{g.features.length} items</span>
+          </div>
+          {g.features.map((f) => (
+            <div class="c-feat" data-c-print>
+              <a class="c-ref c-feat__ref t-mono" href={issue(f.issue)} aria-label={`${f.name}: issue ${f.issue}`}>#{f.issue}</a>
+              <span class="c-feat__body"><b>{f.name}</b><span>{f.detail}</span></span>
+              <span class="c-amt c-feat__st t-micro">Shipped</span>
+            </div>
+          ))}
+        </>
+      ))}
+      <div class="c-total" data-c-print>
+        <span class="c-ref"></span>
+        <span class="c-total__k">Total shipped</span>
+        <span class="c-amt c-total__v"><b class="t-display" data-c-roll={featureCount}>{featureCount}</b><em class="t-micro">features</em></span>
+      </div>
+    </section>
+
+    <!-- 009 BUILDING NOW -->
+    <section class="c-entry c-now" data-cols="Issue|Pending|Status" aria-labelledby="c-now-h">
+      <div class="c-ref"><span class="c-no">{pad(9)}</span><span class="c-date">Pending</span></div>
+      <div class="c-body">
+        <h2 id="c-now-h" class="c-h2">Building&nbsp;now</h2>
+        <div class="c-scan">
+          <div>
+            <h3 class="c-scan__h t-display">Scan</h3>
+            <p class="c-scan__p">{scan.summary}</p>
+            <ul class="c-sub-rows">{scan.promises.map((p) => <li>{p}</li>)}</ul>
+          </div>
+          <PumpDisplay class="c-scan__pump" />
+        </div>
+      </div>
+      <div class="c-amt c-pending"><span class="t-micro">Pending</span><span class="t-mono">0.4.0</span></div>
+      {buildingNow.slice(1).map((b) => (
+        <div class="c-feat c-feat--pending" data-c-print>
+          <a class="c-ref c-feat__ref t-mono" href={issue(b.issue)}>#{b.issue}</a>
+          <span class="c-feat__body"><b>{b.name}</b><span>{b.detail}</span></span>
+          <span class="c-amt c-feat__st c-feat__st--pending t-micro">In progress</span>
+        </div>
+      ))}
+      {later.map((l) => (
+        <div class="c-feat c-feat--later" data-c-print>
+          <span class="c-ref"></span>
+          <span class="c-feat__body"><b>{l}</b></span>
+          <span class="c-amt c-feat__st c-feat__st--later t-micro">Later · no date</span>
+        </div>
+      ))}
+    </section>
+
+    <!-- 010 SHIPPED LOG -->
+    <section class="c-entry c-log" data-cols="Date|Release|Spec" aria-labelledby="c-log-h">
+      <div class="c-ref"><span class="c-no">{pad(10)}</span><span class="c-date">Posted</span></div>
+      <div class="c-body"><h2 id="c-log-h" class="c-h2">Shipped&nbsp;log</h2></div>
+      <div class="c-amt"></div>
+      {shipped.map((r) => (
+        <div class="c-feat c-rel" data-c-print>
+          <span class="c-ref c-rel__date t-mono">{r.date}</span>
+          <span class="c-feat__body"><b><span class="c-rel__v t-display">{r.version}</span> {r.title}</b><span>{r.lines}</span></span>
+          <a class="c-amt c-rel__spec t-mono" href={r.href}>{r.href.includes("/issues/") ? `#${r.href.split("/").pop()}` : "GitHub"}</a>
+        </div>
+      ))}
+    </section>
+
+    <!-- 011 TOGETHER -->
+    <section class="c-entry c-together" data-cols="Ref|Contribution|Cost" aria-labelledby="c-tog-h">
+      <div class="c-ref"><span class="c-no">{pad(11)}</span><span class="c-date">Open</span></div>
+      <div class="c-body"><h2 id="c-tog-h" class="c-h2">Build it with&nbsp;me</h2></div>
+      <div class="c-amt"></div>
+      {together.map((t, i) => (
+        <a class="c-feat c-tog" href={t.href} rel="noopener" data-c-print>
+          <span class="c-ref t-mono c-tog__n">{String.fromCharCode(97 + i)}</span>
+          <span class="c-feat__body"><b>{t.label}</b><span>{t.note}</span></span>
+          <span class="c-amt c-tog__go t-mono">{t.label.startsWith("Buy") ? "Optional" : "Free"} <svg width="11" height="11" viewBox="0 0 14 14" aria-hidden="true"><path d="M3 11 11 3M5 3h6v6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        </a>
+      ))}
+    </section>
+
+    <!-- TOTAL + CTA -->
+    <section class="c-entry c-close" data-cols="Ref|Total|Due" aria-labelledby="c-close-h">
+      <div class="c-ref"><span class="c-no">Total</span></div>
+      <div class="c-body">
+        <h2 id="c-close-h" class="c-close__h t-display">Know where you&nbsp;stand.</h2>
+        <ul class="c-proof">{proofPoints.map((p) => <li data-c-print><span>{p}</span><svg class="c-proof__tick" width="14" height="14" viewBox="0 0 16 16" role="img" aria-label="yes"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></li>)}</ul>
+        <PlayCta />
+      </div>
+      <div class="c-amt c-due">
+        <span class="t-micro">Total due</span>
+        <span class="c-due__v t-display">₹0.00</span>
+        <span class="t-micro c-due__fine">now and always</span>
+      </div>
+    </section>
+
+    <footer class="c-foot">
+      <div class="c-tear" aria-hidden="true"></div>
+      <p class="c-foot__thanks t-caption">Thank you. This site sets no cookies.</p>
+      <nav class="c-foot__nav" aria-label="Footer"><a href={links.privacy}>Privacy policy</a><a href={links.deleteAccount}>Account Deletion</a><a href={links.repo}>GitHub</a><a href={links.coffee}>Buy me a coffee</a></nav>
+      <p class="t-caption c-foot__by">Designed and built by <a href={links.site}>Avilash Ghosh</a></p>
+    </footer>
+  </div>
+</main>
+
+<script>
+  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, magnetize, drawSignature, rollNumber } from "../motion";
+  import { rangeSteps } from "../content";
+
+  const root = document.querySelector<HTMLElement>(".v-c");
+  if (root && document.documentElement.dataset.variant === "C") {
+    boot();
+    const rm = reduced();
+    magnetize(root);
+
+    /* ---- Sticky column header renames itself per entry ---- */
+    const heads = [...root.querySelectorAll<HTMLElement>("[data-c-h]")];
+    const setCols = (cols: string) => {
+      const [a, b, c] = cols.split("|");
+      [a, b, c].forEach((t, i) => {
+        if (heads[i].textContent === t) return;
+        heads[i].textContent = t;
+        if (!rm) gsap.fromTo(heads[i], { yPercent: 60, autoAlpha: 0 }, { yPercent: 0, autoAlpha: 1, duration: 0.45, ease: "expo.out" });
+      });
+    };
+    root.querySelectorAll<HTMLElement>(".c-entry").forEach((e) => {
+      ScrollTrigger.create({ trigger: e, start: "top 90px", end: "bottom 90px", onToggle: (s) => s.isActive && setCols(e.dataset.cols!) });
+    });
+
+    document.fonts.ready.then(() => {
+      const sig = root.querySelector<SVGElement>("[data-signature]");
+      if (sig) drawSignature(sig, root.querySelector("[data-c-sign]")!);
+
+      if (!rm) {
+        /* ---- Hero headline types onto the sheet ---- */
+        const split = new SplitText(root.querySelector("[data-c-split]")!, { type: "lines", mask: "lines" });
+        gsap.set(split.lines, { yPercent: 105 });
+        gsap.set(".c-hero .c-sub, .c-hero .play-cta, .c-hero__amt", { autoAlpha: 0, y: 14 });
+        introDone().then(() => {
+          gsap.timeline({ defaults: { ease: "expo.out" } })
+            .to(split.lines, { yPercent: 0, duration: 1.2, stagger: 0.1 })
+            .to(".c-hero .c-sub, .c-hero .play-cta", { autoAlpha: 1, y: 0, duration: 0.9, stagger: 0.1 }, 0.35)
+            .to(".c-hero__amt", { autoAlpha: 1, y: 0, duration: 1.4 }, 0.25);
+        });
+
+        /* ---- Rows print in, top edge first, like a pump receipt ---- */
+        gsap.set("[data-c-print]", { clipPath: "inset(0 0 100% 0)", y: -6 });
+        ScrollTrigger.batch("[data-c-print]", {
+          start: "top 92%",
+          once: true,
+          onEnter: (els) =>
+            gsap.to(els, { clipPath: "inset(0 0 0% 0)", y: 0, duration: 0.55, ease: "steps(6)", stagger: 0.07, overwrite: true }),
+        });
+
+        /* ---- The rules draw down the page as you go ---- */
+        gsap.from(".c-rule", { scaleY: 0, transformOrigin: "top", ease: "none", scrollTrigger: { trigger: ".c-sheet", start: "top top", end: "bottom bottom", scrub: true } });
+      }
+
+      /* ---- Figures roll like an odometer ---- */
+      root.querySelectorAll<HTMLElement>("[data-c-roll]").forEach((el) => {
+        const to = Number(el.dataset.cRoll);
+        ScrollTrigger.create({
+          trigger: el, start: "top 90%", once: true,
+          onEnter: () => rollNumber(el, to, { prefix: el.dataset.cPrefix ?? "", decimals: Number(el.dataset.cDec ?? 0) }),
+        });
+      });
+
+      /* ---- Running balance: each Fill-Up that prints narrows the Economy Range ---- */
+      const bal = [...root.querySelectorAll<HTMLElement>("[data-c-bal]")];
+      const balu = [...root.querySelectorAll<HTMLElement>("[data-c-balu]")];
+      const verdict = root.querySelector<HTMLElement>("[data-c-verdict]")!;
+      const fills = [...root.querySelectorAll<HTMLElement>("[data-c-fill]")];
+      const setBal = (i: number) => {
+        const s = rangeSteps[i];
+        const final = !s.learning;
+        bal.forEach((b) => { b.textContent = final ? "42" : s.label.replace(" km/L", ""); b.classList.toggle("is-final", final); });
+        balu.forEach((b) => { b.textContent = final ? "km/L ± 3" : "km/L · learning"; b.classList.toggle("is-final", final); });
+        verdict.classList.toggle("is-on", final);
+        fills.forEach((f, n) => f.classList.toggle("is-in", n <= i));
+        if (!rm) gsap.fromTo(bal, { yPercent: -35, autoAlpha: 0.2 }, { yPercent: 0, autoAlpha: 1, duration: 0.5, ease: "expo.out" });
+      };
+      if (rm) setBal(rangeSteps.length - 1);
+      else {
+        setBal(0);
+        fills.forEach((f, i) =>
+          ScrollTrigger.create({ trigger: f, start: "top 62%", onEnter: () => setBal(i), onLeaveBack: () => setBal(Math.max(0, i - 1)) }),
+        );
+      }
+      ScrollTrigger.refresh();
+    });
+  }
+</script>
+
+<style>
+  .v-c {
+    --pad: clamp(16px, 4vw, 56px);
+    --ref: 0px;
+    --amt: 0px;
+    --gut: 0px;
+    padding-inline: var(--pad);
+    background:
+      repeating-linear-gradient(180deg, transparent 0 39px, rgba(255, 255, 255, 0.018) 39px 40px);
+  }
+  .c-sheet {
+    position: relative;
+    max-width: 1360px;
+    margin: 0 auto;
+  }
+  .c-rule {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--hair);
+    display: none;
+  }
+  .c-rule--ref { left: var(--ref); }
+  .c-rule--amt { right: var(--amt); }
+
+  /* Shared row grid: Ref | Entry | Amount (phone: ref+amount on one line, entry below) */
+  .c-entry, .c-colhead, .c-group, .c-feat, .c-total {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "ref amt" "body body";
+    column-gap: 16px;
+  }
+  .c-ref { grid-area: ref; }
+  .c-body, .c-feat__body, .c-group__h, .c-total__k { grid-area: body; min-width: 0; }
+  .c-amt { grid-area: amt; text-align: right; }
+
+  .c-mast {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 22px 0 18px; border-bottom: 3px double var(--hair-bright);
+  }
+  .c-mast__home { text-decoration: none; }
+  .c-mast__meta { display: grid; justify-items: end; gap: 2px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.4px; font-size: 10px; }
+
+  .c-colhead {
+    position: sticky; top: 0; z-index: 10;
+    grid-template-areas: "ref body amt";
+    grid-template-columns: auto 1fr auto;
+    padding: 11px 0; background: var(--canvas);
+    border-bottom: 1px solid var(--hair-bright);
+    font: 700 10px/1 var(--f-mono); letter-spacing: 1.8px; text-transform: uppercase; color: var(--subtle);
+  }
+  .c-colhead span { display: inline-block; }
+  .c-colhead [data-c-h="entry"] { padding-left: 16px; }
+
+  .c-entry { padding: clamp(40px, 6vw, 72px) 0; border-bottom: 1px solid var(--hair-bright); row-gap: 18px; }
+  .c-no { font: 700 13px/1 var(--f-mono); color: var(--champ); letter-spacing: 1px; }
+  .c-ref { display: flex; gap: 12px; align-items: baseline; }
+  .c-date { font: 700 10px/1 var(--f-mono); letter-spacing: 1.6px; text-transform: uppercase; color: var(--subtle); }
+  .c-h2 { font: 700 clamp(1.7rem, 3vw, 2.6rem)/1.08 var(--f-display); letter-spacing: -0.02em; max-width: 22ch; }
+
+  /* Hero */
+  .c-h1 { font-size: clamp(3.2rem, 7.2vw, 6.4rem); letter-spacing: -0.04em; line-height: .95; max-width: 9.5ch; }
+  .c-sub { margin-top: 22px; max-width: 46ch; font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.6; color: var(--muted); }
+  .c-hero :global(.play-cta) { margin-top: 28px; }
+  .c-receipt { margin-top: clamp(40px, 6vw, 64px); max-width: 560px; font: 500 14px/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+  .c-line { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; color: var(--muted); }
+  .c-dots { flex: 1; border-bottom: 1px dotted rgba(255,255,255,.16); transform: translateY(-4px); }
+  .c-line__v { display: inline-flex; gap: 6px; align-items: baseline; color: var(--ivory); }
+  .c-line__v b { font-weight: 700; }
+  .c-line__v em { font-style: normal; font-size: 11px; color: var(--muted); }
+  .c-line--rule { border-top: 1px dashed var(--hair-bright); padding: 0; margin: 8px 0; }
+  .c-line--champ .c-line__v b, .c-line--champ .c-line__v em { color: var(--champ); }
+  .c-line--total { margin-top: 10px; padding-top: 14px; border-top: 3px double var(--hair-bright); font-size: 16px; color: var(--ivory); }
+  .c-line--total .c-line__v b { font: 700 28px/1 var(--f-display); color: var(--champ); }
+  .c-hero { grid-template-areas: "ref amt" "body body" "pass pass"; }
+  .c-hero__amt { grid-area: pass; justify-self: stretch; text-align: left; margin-top: 12px; }
+  .c-hero :global(.c-hero__pass) { --w: min(100%, 380px); }
+  .c-hero__cap { margin-top: 12px; color: var(--subtle); }
+
+  /* Letter */
+  .c-letter__p { font-size: clamp(1.05rem, 1.35vw, 1.22rem); line-height: 1.7; margin-top: 1.1em; max-width: 40rem; }
+  .c-letter__p:first-of-type { font: 700 clamp(1.4rem, 2.4vw, 2rem)/1.3 var(--f-display); letter-spacing: -0.015em; }
+  .c-letter__sign { grid-area: auto; grid-column: 1 / -1; text-align: left; margin-top: 18px; }
+  .c-sigline { border-bottom: 1px solid var(--hair-bright); padding-bottom: 4px; max-width: 280px; }
+  .c-sigline :global(.signature) { width: 210px; }
+  .c-letter__sign p { margin-top: 10px; font-size: 14px; color: var(--muted); line-height: 1.5; }
+  .c-letter__sign strong { color: var(--ivory); }
+
+  /* Pillars */
+  .c-sub-rows { list-style: none; margin: 18px 0 0; padding: 0; max-width: 52ch; }
+  .c-sub-rows li { padding: 11px 0; border-top: 1px solid var(--hair); color: var(--muted); line-height: 1.5; }
+  .c-figure { display: grid; justify-items: end; align-content: start; gap: 6px; }
+  .c-figure__n { font-size: clamp(3rem, 7vw, 6.5rem); line-height: .85; letter-spacing: -0.05em; }
+  .c-pillar:nth-of-type(2) .c-figure__n { color: var(--champ); }
+  .c-figure__u { color: var(--muted); max-width: 18ch; text-align: right; }
+
+  /* Running balance */
+  .c-note { margin-top: 14px; color: var(--muted); max-width: 50ch; line-height: 1.6; }
+  .c-fills { list-style: none; margin: 28px 0 0; padding: 0; }
+  .c-fill {
+    display: grid; grid-template-columns: 52px 3px 1fr; grid-template-areas: "date bar main" ". . band" ". . range";
+    gap: 6px 14px; align-items: center; padding: 16px 0; border-top: 1px solid var(--hair);
+    opacity: .3; transition: opacity 400ms;
+  }
+  .c-fill.is-in { opacity: 1; }
+  .c-fill__date { grid-area: date; font-size: 12px; color: var(--muted); }
+  .c-fill__bar { grid-area: bar; height: 34px; border-radius: 2px; }
+  .c-fill__main { grid-area: main; display: grid; gap: 4px; }
+  .c-fill__main b { font: 700 16px/1.2 var(--f-sans); }
+  .c-fill__main em { font-style: normal; color: var(--muted); margin-left: 6px; }
+  .c-fill__main small { font-size: 11.5px; color: var(--muted); }
+  .c-fill__band { grid-area: band; position: relative; height: 10px; border-radius: 5px; background: var(--surface); border: 1px solid var(--hair); }
+  .c-fill__band span { position: absolute; top: 1px; bottom: 1px; left: var(--lo); width: calc(var(--hi) - var(--lo)); border-radius: 4px; background: rgba(223,192,124,.55); }
+  .c-fill__range { grid-area: range; font-size: 12px; color: var(--emerald); }
+  .c-balance { grid-area: amt; }
+  .c-balance__stick { position: sticky; top: 60px; display: grid; justify-items: end; gap: 6px; }
+  .c-balance__lbl { color: var(--subtle); }
+  .c-balance__v { display: grid; justify-items: end; gap: 6px; }
+  .c-balance__v .t-display { font-size: clamp(2.6rem, 5vw, 4.6rem); line-height: .9; letter-spacing: -0.04em; transition: color 400ms; }
+  .c-balance__v .t-display.is-final { color: var(--champ); }
+  .c-balance__v .t-micro { color: var(--sky); }
+  .c-balance__v .t-micro.is-final, .c-balance-m .t-micro.is-final { color: var(--champ) !important; }
+  .c-balance__verdict { font-size: 13.5px; color: var(--muted); opacity: 0; transition: opacity 400ms; text-align: right; }
+  .c-balance__verdict b { color: var(--ivory); }
+  .c-balance__verdict.is-on { opacity: 1; }
+
+  /* Features and other ledger rows */
+  .c-group { grid-column: 1 / -1; padding: 34px 0 10px; border-bottom: 1px solid var(--hair-bright); align-items: baseline; }
+  .c-group__h { font: 700 1.35rem/1.2 var(--f-display); letter-spacing: -0.01em; }
+  .c-group__sub { font-size: 11px; color: var(--subtle); }
+  .c-feat { grid-column: 1 / -1; padding: 14px 0; border-bottom: 1px solid var(--hair); row-gap: 6px; text-decoration: none; }
+  .c-feat__ref { font-size: 12px; color: var(--subtle); text-decoration: none; }
+  a.c-feat__ref:hover { color: var(--champ); }
+  .c-feat__body { display: grid; gap: 3px; }
+  .c-feat__body b { font: 700 15.5px/1.35 var(--f-sans); }
+  .c-feat__body > span { color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+  .c-feat__st { color: var(--emerald); }
+  .c-feat__st--pending { color: var(--sky); }
+  .c-feat__st--later { color: var(--subtle); }
+  .c-total { grid-column: 1 / -1; padding: 22px 0 0; border-top: 3px double var(--hair-bright); margin-top: -1px; align-items: baseline; }
+  .c-total__k { font: 700 13px/1 var(--f-mono); letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+  .c-total__v { display: inline-flex; gap: 10px; align-items: baseline; justify-content: flex-end; }
+  .c-total__v b { font-size: clamp(2.6rem, 5vw, 4rem); color: var(--champ); }
+  .c-total__v em { font-style: normal; color: var(--muted); }
+
+  .c-scan { display: grid; gap: 32px; margin-top: 28px; }
+  .c-scan__h { font-size: clamp(2.6rem, 5vw, 4rem); }
+  .c-scan__p { margin-top: 14px; line-height: 1.6; max-width: 48ch; }
+  .c-pending { display: grid; justify-items: end; gap: 6px; color: var(--sky); }
+
+  .c-rel__date { font-size: 11.5px; color: var(--muted); }
+  .c-rel__v { font-size: 1.4rem; margin-right: 8px; }
+  .c-rel__spec { font-size: 12.5px; color: var(--champ); text-decoration: none; }
+  .c-tog { color: inherit; }
+  .c-tog__n { color: var(--subtle); font-size: 12px; }
+  .c-tog__go { display: inline-flex; gap: 6px; align-items: center; justify-content: flex-end; font-size: 12px; color: var(--champ); }
+  .c-tog:hover .c-feat__body b { color: var(--champ); }
+
+  .c-close__h { font-size: clamp(2.8rem, 6.4vw, 5.6rem); letter-spacing: -0.04em; max-width: 11ch; }
+  .c-proof { list-style: none; margin: 28px 0 30px; padding: 0; max-width: 460px; font: 500 14px/1 var(--f-mono); }
+  .c-proof li { display: flex; justify-content: space-between; padding: 11px 0; border-bottom: 1px dotted rgba(255,255,255,.16); }
+  .c-proof__tick { color: var(--emerald); }
+  .c-due { display: grid; justify-items: end; align-content: start; gap: 8px; }
+  .c-due .t-micro { color: var(--subtle); }
+  .c-due__v { font-size: clamp(2.8rem, 6vw, 5rem); color: var(--champ); line-height: .9; }
+
+  .c-foot { display: grid; justify-items: center; gap: 18px; padding: 0 0 110px; text-align: center; }
+  .c-tear { width: 100%; height: 14px; background: linear-gradient(135deg, var(--canvas) 50%, transparent 50%) 0 0 / 14px 14px, linear-gradient(225deg, var(--canvas) 50%, transparent 50%) 0 0 / 14px 14px, var(--surface); margin-bottom: 36px; }
+  .c-foot__thanks { color: var(--ivory); letter-spacing: 1.6px; text-transform: uppercase; }
+  .c-foot__nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 24px; font-size: 14px; color: var(--muted); }
+  .c-foot__nav a { text-decoration: none; padding: 8px 0; }
+  .c-foot__by { color: var(--subtle); }
+
+  @media (min-width: 900px) {
+    .v-c { --ref: 132px; --amt: 300px; }
+    .c-rule { display: block; }
+    .c-entry, .c-colhead, .c-group, .c-feat, .c-total {
+      grid-template-columns: var(--ref) 1fr var(--amt);
+      grid-template-areas: "ref body amt";
+      column-gap: 0;
+    }
+    .c-ref { padding-right: 20px; flex-direction: column; gap: 8px; }
+    .c-body, .c-feat__body, .c-group__h, .c-total__k { padding: 0 40px; }
+    .c-amt { padding-left: 28px; }
+    .c-colhead [data-c-h="entry"] { padding-left: 40px; }
+    .c-colhead [data-c-h="amt"] { text-align: right; }
+    .c-hero { grid-template-areas: "ref body amt"; }
+    .c-hero__amt { grid-area: amt; margin-top: 0; align-self: center; }
+    .c-hero :global(.c-hero__pass) { --w: 100%; }
+    .c-hero__cap { text-align: right; }
+    .c-hero .c-body { padding-right: 56px; }
+    .c-letter__sign { grid-area: amt; grid-column: auto; align-self: end; text-align: right; margin-top: 0; }
+    .c-sigline { margin-left: auto; }
+    .c-sigline :global(.signature) { margin-left: auto; }
+    .c-group .c-ref, .c-total .c-ref { display: block; }
+    .c-feat { align-items: baseline; }
+    .c-scan { grid-template-columns: 1fr 1fr; align-items: center; }
+  }
+  .c-balance-m { display: none; }
+  @media (max-width: 899px) {
+    .c-balance { display: none; }
+    .c-balance-m {
+      position: sticky; top: 36px; z-index: 5; display: flex; align-items: baseline; gap: 10px;
+      margin-top: 20px; padding: 12px 0; background: var(--canvas); border-bottom: 1px solid var(--hair-bright);
+    }
+    .c-balance-m .t-display { font-size: 2.2rem; line-height: 1; transition: color 400ms; }
+    .c-balance-m .t-display.is-final { color: var(--champ); }
+    .c-balance-m .t-micro:first-child { color: var(--subtle); margin-right: auto; }
+    .c-balance-m .t-micro:last-child { color: var(--sky); }
+    .c-colhead { grid-template-columns: auto 1fr auto; }
+    .c-group .c-ref, .c-total .c-ref { display: none; }
+    .c-group { grid-template-areas: "body amt"; }
+    .c-total { grid-template-areas: "body amt"; }
+    .c-balance__stick { top: 50px; }
+  }
+</style>

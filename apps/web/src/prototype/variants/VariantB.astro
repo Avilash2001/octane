@@ -1,0 +1,745 @@
+---
+// VARIANT B: Pinned product stage.
+// A phone running Octane stays on stage while the story, the letter, the
+// pillars and the Economy Range sequence scroll past and change its screen.
+// After the sequence the visitor takes over and logs a Fill-Up themselves.
+import Wordmark from "../components/Wordmark.astro";
+import VehiclePass from "../components/VehiclePass.astro";
+import PlayCta from "../components/PlayCta.astro";
+import Signature from "../components/Signature.astro";
+import PumpDisplay from "../components/PumpDisplay.astro";
+import OctaneMark from "../components/OctaneMark.astro";
+import {
+  hero, letter, pillars, rangeSteps, rangeScale, featureGroups, featureCount,
+  scan, buildingNow, later, shipped, together, proofPoints, links, issue, variantTone,
+} from "../content";
+const pct = (v: number) => ((v - rangeScale.min) / (rangeScale.max - rangeScale.min)) * 100;
+const pillarScreens = ["yours", "trust", "extra", "free"];
+const stepCopy = [
+  "The first Fill-Up. Octane knows nothing about this Pulsar yet, so it says so.",
+  "One interval in. The range tightens, but it is still learning.",
+  "A fill of XP95. Different grade, same honesty.",
+  "Four fills. The span has shrunk by more than half.",
+  "Five fills, and it has earned a figure.",
+];
+---
+<main class="v-b" id="b-top">
+  <header class="b-top">
+    <a href="#b-top" class="b-top__home" aria-label="Octane, back to top"><Wordmark id="b-top" /></a>
+    <a class="b-top__cta" href="#b-try">Try a Fill-Up</a>
+  </header>
+
+  <div class="b-story" data-b-story>
+    <!-- THE STAGE: one phone, many screens -->
+    <div class="b-stage" aria-hidden="true">
+      <div class="b-stage__glow" data-b-glow></div>
+      <div class="b-phone" data-b-phone>
+        <div class="b-phone__screen">
+          <span class="b-phone__cam"></span>
+
+          <!-- Overview -->
+          <section class="b-scr is-on" data-scr="overview">
+            <div class="b-app-top"><OctaneMark size={22} id="b-ov" /><span class="b-app-name">OCTANE</span><span class="b-pill"><i class="dot sky"></i>Kolkata</span><span class="b-pill"><i class="dot champ"></i>Local</span></div>
+            <VehiclePass class="b-scr__pass" />
+            <div class="b-strip">
+              <div><b>₹15,010</b><span>Total spent</span></div>
+              <div><b>₹102.44<small>/L</small></b><span>Local benchmark</span></div>
+              <div><b class="champ">₹6.69</b><span>Cost / km</span></div>
+            </div>
+            <span class="neo b-scr__neo"><span class="neo__face">Log Fill-Up</span></span>
+            <p class="b-lbl">Fill-Up ledger · 4</p>
+            <div class="b-row"><span class="b-row__d"><b>8</b>DEC</span><i style="background:#DFC07C"></i><span class="b-row__m"><b>35.2 L</b> <em>PETROL</em><small>19,930 km · ₹102.56/L</small></span><span class="b-row__r"><b>₹3,610</b><small>15.6 km/L</small></span></div>
+          </section>
+
+          <!-- Insights: the letter's questions -->
+          <section class="b-scr" data-scr="insights">
+            <h3 class="b-scr__title">Insights</h3>
+            <p class="b-lbl">Fuel Variant breakdown</p>
+            <div class="b-variant"><i style="background:#DFC07C"></i><span><b>Petrol</b><small>12 fills · ₹102.44/L</small></span><span class="b-variant__r"><b>15.6</b><small>km/L</small></span></div>
+            <div class="b-variant"><i style="background:#E2A06E"></i><span><b>XP95 / Speed</b><small>3 fills · ₹109.61/L</small></span><span class="b-variant__r"><b>16.2</b><small>km/L</small></span></div>
+            <div class="b-verdict-line">XP95 returned <b>+0.6 km/L</b> for <b>+₹7.17/L</b>. Petrol is the better deal.</div>
+            <p class="b-lbl">Cost per km</p>
+            <svg class="b-chart" viewBox="0 0 280 110" preserveAspectRatio="none"><defs><linearGradient id="bchart" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(223,192,124,.35)"/><stop offset="1" stop-color="rgba(223,192,124,0)"/></linearGradient></defs><path d="M0 70 C 30 60 50 80 80 64 S 130 40 160 52 S 220 30 280 38 L280 110 L0 110Z" fill="url(#bchart)"/><path d="M0 70 C 30 60 50 80 80 64 S 130 40 160 52 S 220 30 280 38" fill="none" stroke="#DFC07C" stroke-width="2"/><line x1="160" y1="0" x2="160" y2="110" stroke="rgba(255,255,255,.3)" stroke-dasharray="3 3"/><circle cx="160" cy="52" r="4" fill="#F5F1E8"/></svg>
+            <p class="b-chart__read">16 Nov · <b>₹6.52 / km</b></p>
+          </section>
+
+          <!-- Pillar: Yours -->
+          <section class="b-scr" data-scr="yours">
+            <h3 class="b-scr__title">Your data</h3>
+            <div class="b-big"><OctaneMark size={40} id="b-yours" /><p><b>Stays on this phone.</b><span>No account. Approximate location only.</span></p></div>
+            <div class="b-set"><span>Sync Profile</span><em class="muted">Off</em></div>
+            <div class="b-set"><span>Location</span><em class="muted">Approximate</em></div>
+            <div class="b-set"><span>Benchmark City</span><em>Kolkata</em></div>
+            <div class="b-set b-set--danger"><span>Erase Data</span><em>Every phone</em></div>
+            <div class="b-set b-set--danger"><span>Delete account</span><em>In the app</em></div>
+          </section>
+
+          <!-- Pillar: Trust -->
+          <section class="b-scr" data-scr="trust">
+            <p class="b-lbl">Pump unit price</p>
+            <p class="b-hero-metric champ">₹101.51<small>/L</small></p>
+            <div class="b-split">
+              <div><p class="b-lbl">Local benchmark</p><b>₹102.44/L</b><span class="emerald">0.9% below</span></div>
+              <div><p class="b-lbl">Source</p><b>PPAC</b><span class="muted">Checked 19 Dec</span></div>
+            </div>
+            <div class="b-conflict"><span class="b-conflict__ic">!</span><span><b>Conflict on 24 Nov</b><small>More fuel burned than the tank holds. A Fill-Up may be missing. Your entries are untouched.</small></span></div>
+          </section>
+
+          <!-- Pillar: Nothing extra -->
+          <section class="b-scr" data-scr="extra">
+            <h3 class="b-scr__title">Log Fill-Up</h3>
+            <div class="b-fields">
+              <div class="b-field"><span class="b-lbl">Fuel</span><b>35.8<em>L</em></b></div>
+              <div class="b-field"><span class="b-lbl">Cost</span><b>3634<em>INR</em></b></div>
+              <div class="b-field b-field--wide"><span class="b-lbl">Odometer</span><b>20415<em>km</em></b></div>
+            </div>
+            <p class="b-three">Three numbers.<br />That is a Fill-Up.</p>
+            <span class="neo b-scr__neo"><span class="neo__face">Seal Fill-Up</span></span>
+          </section>
+
+          <!-- Pillar: Free -->
+          <section class="b-scr" data-scr="free">
+            <div class="b-free">
+              <OctaneMark size={64} id="b-free" />
+              <p class="b-free__name">Octane 0.3.0</p>
+              <p class="b-hero-metric">₹0<small>forever</small></p>
+            </div>
+            <div class="b-set"><span>Licence</span><em>MIT</em></div>
+            <div class="b-set"><span>Ads</span><em>None</em></div>
+            <div class="b-set"><span>Source</span><em class="champ">github.com/Avilash2001/octane</em></div>
+          </section>
+
+          <!-- Economy Range sequence -->
+          <section class="b-scr" data-scr="range">
+            <p class="b-lbl">Economy Range · Commute Pulsar</p>
+            <p class="b-hero-metric b-range__val"><span data-b-rnum>30–50</span><small data-b-runit>km/L</small></p>
+            <p class="b-learning" data-b-rlearn>learning</p>
+            <div class="b-band"><span class="b-band__band" data-b-band style={`--lo:${pct(30)}%;--hi:${pct(50)}%`}></span>{[20, 30, 40, 50, 60].map((t) => <span class="b-band__t" style={`--x:${pct(t)}%`}><i>{t}</i></span>)}</div>
+            <div class="b-ledger">
+              {rangeSteps.map((s, i) => (
+                <div class="b-row" data-b-row={i}><span class="b-row__d"><b>{s.day}</b>{s.month}</span><i style={`background:${variantTone[s.variant]}`}></i><span class="b-row__m"><b>{s.litres} L</b> <em>{s.variant === "xp95" ? "XP95" : "PETROL"}</em><small>{s.odometer} km · {s.interval}</small></span><span class="b-row__r"><b>{s.cost}</b><small>{s.label}</small></span></div>
+              )).reverse()}
+            </div>
+          </section>
+
+          <!-- Peak-End verdict -->
+          <section class="b-scr b-scr--sheet" data-scr="verdict">
+            <div class="b-sealed">
+              <span class="b-sealed__check"><svg viewBox="0 0 16 16" width="18" height="18"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <div><p class="b-sealed__h">Fill-Up Sealed</p><p class="muted">Commute Pulsar</p></div>
+            </div>
+            <p class="b-lbl">Economy Range</p>
+            <p class="b-hero-metric champ">42<small>km/L ± 3</small></p>
+            <p class="b-sealed__note">Narrowed to <b>39–45 km/L</b></p>
+            <p class="b-sealed__save emerald">₹4.20 saved</p>
+            <p class="muted b-sealed__fine">0.5% below the Local Benchmark Price</p>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- THE CHAPTERS -->
+    <div class="b-chapters">
+      <section class="b-ch b-ch--hero" data-screen="overview" aria-labelledby="b-h1">
+        <div class="b-ch__panel">
+          <h1 id="b-h1" class="b-h1 t-display" data-b-split>Every litre,<br /> accounted for.</h1>
+          <p class="b-sub">{hero.subline}</p>
+          <PlayCta />
+        </div>
+      </section>
+
+      <section class="b-ch b-ch--letter" data-screen="insights" aria-labelledby="b-letter-h">
+        <div class="b-ch__panel">
+          <h2 id="b-letter-h" class="sr-only">A letter from the person who built Octane</h2>
+          {letter.paragraphs.map((p, i) => <p class:list={["b-letter__p", { "b-letter__p--lead": i === 0 }]}>{p}</p>)}
+          <div class="b-sign" data-b-sign><Signature /><p><strong>{letter.name}</strong>, {letter.city}</p></div>
+        </div>
+      </section>
+
+      {pillars.map((p, i) => (
+        <section class="b-ch b-ch--pillar" data-screen={pillarScreens[i]} aria-labelledby={`b-p${i}`}>
+          <div class="b-ch__panel">
+            <p class="b-fig" aria-hidden="true"><span class="t-display">{p.figure}</span><span class="t-micro">{p.unit}</span></p>
+            <h2 id={`b-p${i}`} class="b-ch__h">{p.title}</h2>
+            <ul class="b-claims">{p.claims.map((c) => <li>{c}</li>)}</ul>
+          </div>
+        </section>
+      ))}
+
+      <section class="b-ch b-ch--range-intro" data-screen="range" data-step="0" aria-labelledby="b-range-h">
+        <div class="b-ch__panel">
+          <h2 id="b-range-h" class="b-ch__h b-ch__h--big t-display">Sharper with every&nbsp;fill.</h2>
+          <p class="b-step"><span class="t-micro">Fill 1 · {rangeSteps[0].label} · learning</span>{stepCopy[0]}</p>
+        </div>
+      </section>
+      {rangeSteps.slice(1).map((s, i) => (
+        <section class="b-ch b-ch--step" data-screen="range" data-step={i + 1}>
+          <div class="b-ch__panel">
+            <p class="b-step"><span class="t-micro">Fill {i + 2} · {s.label}{s.learning ? " · learning" : ""}</span>{stepCopy[i + 1]}</p>
+          </div>
+        </section>
+      ))}
+      <section class="b-ch b-ch--step" data-screen="verdict">
+        <div class="b-ch__panel">
+          <p class="b-step"><span class="t-micro">The Peak-End verdict</span>Every Seal Fill-Up ends on what that fill taught Octane: here, narrowed to 39–45&nbsp;km/L.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- TRY IT: the visitor takes over -->
+  <section class="b-try" id="b-try" aria-labelledby="b-try-h">
+    <div class="b-try__text">
+      <h2 id="b-try-h" class="b-sec-h t-display">Your turn at the&nbsp;pump.</h2>
+      <p class="b-try__p">Log the Pulsar's next Fill-Up. Watch the Live Readout as you type, then seal it. Try a round amount, then an odd one: Octane guesses whether the tank was filled.</p>
+      <p class="b-try__fine t-caption">Sample Vehicle. Nothing you type leaves this page.</p>
+    </div>
+    <form class="b-demo" data-b-demo onsubmit="return false">
+      <div class="b-demo__readout">
+        <p class="b-lbl">Pump unit price</p>
+        <p class="b-hero-metric champ" aria-live="polite"><span data-d-price>—</span><small>/L</small></p>
+        <div class="b-split">
+          <div><p class="b-lbl">Local benchmark</p><b>₹105.41/L</b><span data-d-bench class="muted">Kolkata · PPAC</span></div>
+          <div><p class="b-lbl">Interval</p><b data-d-interval>—</b><span class="muted">since 13,388 km</span></div>
+        </div>
+      </div>
+      <div class="b-demo__fields">
+        <label class="b-in"><span class="b-lbl">Fuel</span><input inputmode="decimal" name="fuel" value="8.2" autocomplete="off" /><em>L</em></label>
+        <label class="b-in"><span class="b-lbl">Cost</span><input inputmode="decimal" name="cost" value="" placeholder="864.36" autocomplete="off" /><em>INR</em></label>
+        <label class="b-in b-in--wide"><span class="b-lbl">Odometer</span><input inputmode="numeric" name="odo" value="13729" autocomplete="off" /><em>km</em></label>
+      </div>
+      <label class="b-toggle"><input type="checkbox" name="full" data-d-full /><span class="b-toggle__track"></span><span>Tank full <em class="muted" data-d-guess></em></span></label>
+      <button class="neo b-demo__seal" type="button" data-d-seal><span class="neo__face">Seal Fill-Up</span></button>
+      <div class="b-demo__verdict" data-d-verdict hidden>
+        <span class="b-sealed__check"><svg viewBox="0 0 16 16" width="16" height="16"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+        <p data-d-verdict-text></p>
+      </div>
+    </form>
+  </section>
+
+  <!-- EVERYTHING: grouped tabs, ledger rows -->
+  <section class="b-features" aria-labelledby="b-features-h">
+    <div class="b-features__head">
+      <h2 id="b-features-h" class="b-sec-h t-display">All {featureCount} things it&nbsp;does.</h2>
+      <p class="b-features__p">Grouped the way you meet them. Each links to the issue where it was specced.</p>
+    </div>
+    <div class="b-tabs" data-b-tabs>
+      <div class="b-tabs__list" role="tablist" aria-label="Feature groups">
+        {featureGroups.map((g, i) => (
+          <button role="tab" id={`b-tab-${i}`} aria-controls={`b-panel-${i}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1} class="b-tab">
+            <span class="b-tab__n t-mono">{g.features.length}</span>{g.title}
+          </button>
+        ))}
+      </div>
+      <div class="b-tabs__panels">
+        {featureGroups.map((g, i) => (
+          <div role="tabpanel" id={`b-panel-${i}`} aria-labelledby={`b-tab-${i}`} hidden={i !== 0} class="b-panel">
+            {g.features.map((f) => (
+              <div class="b-feat">
+                <span class="b-feat__name">{f.name}</span>
+                <span class="b-feat__detail">{f.detail}</span>
+                <a class="b-feat__ref t-mono" href={issue(f.issue)}>#{f.issue}</a>
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <!-- BUILDING NOW: the stage comes back with Scan on it -->
+  <section class="b-now" aria-labelledby="b-now-h">
+    <div class="b-now__stage">
+      <div class="b-phone b-phone--scan">
+        <div class="b-phone__screen b-phone__screen--cam">
+          <span class="b-phone__cam"></span>
+          <p class="b-cam__top t-micro">Pump Photo</p>
+          <PumpDisplay class="b-now__pump" />
+        </div>
+      </div>
+    </div>
+    <div class="b-now__text">
+      <h2 id="b-now-h" class="b-sec-h t-display">Building now: Scan</h2>
+      <p class="b-now__tag t-micro">{scan.release} · not shipped yet</p>
+      <p class="b-now__p">{scan.summary}</p>
+      <ul class="b-claims">{scan.promises.map((p) => <li>{p}</li>)}</ul>
+      <div class="b-now__more">
+        <p class="b-lbl">Also in progress</p>
+        <ul>{buildingNow.slice(1).map((b) => <li><a href={issue(b.issue)}>{b.name}</a> <span class="muted">{b.detail}</span></li>)}</ul>
+        <p class="b-lbl">Later, no dates</p>
+        <p class="muted">{later.join(" · ")}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- SHIPPED: a rail of releases -->
+  <section class="b-shipped" aria-labelledby="b-shipped-h">
+    <h2 id="b-shipped-h" class="b-sec-h t-display">Shipped</h2>
+    <ol class="b-rail" tabindex="0" aria-label="Releases, newest first">
+      {shipped.map((r) => (
+        <li class="b-rail__item">
+          <p class="b-rail__ver"><span class="t-display">{r.version}</span></p>
+          <p class="t-caption muted">{r.date}</p>
+          <h3>{r.title}</h3>
+          <p class="muted">{r.lines}</p>
+          <a class="t-mono" href={r.href}>{r.href.includes("/issues/") ? `Spec #${r.href.split("/").pop()}` : "View on GitHub"}</a>
+        </li>
+      ))}
+    </ol>
+  </section>
+
+  <!-- TOGETHER + CLOSE -->
+  <section class="b-close" aria-labelledby="b-close-h">
+    <div class="b-close__cta">
+      <h2 id="b-close-h" class="b-close__h t-display">Every litre, accounted for.</h2>
+      <ul class="b-proof">{proofPoints.map((p) => <li><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="#DFC07C" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>{p}</li>)}</ul>
+      <PlayCta />
+    </div>
+    <div class="b-together">
+      <h3 class="b-together__h">Build it with me</h3>
+      <ul>
+        {together.map((t) => <li><a href={t.href} rel="noopener"><b>{t.label}</b><span>{t.note}</span></a></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <footer class="b-foot">
+    <Wordmark id="b-foot" />
+    <nav aria-label="Footer"><a href={links.privacy}>Privacy policy</a><a href={links.deleteAccount}>Account Deletion</a><a href={links.repo}>GitHub</a><a href={links.coffee}>Buy me a coffee</a></nav>
+    <p class="t-caption"><span>Designed and built by <a href={links.site}>Avilash Ghosh</a></span><span>This site sets no cookies.</span></p>
+  </footer>
+</main>
+
+<script>
+  import { gsap, ScrollTrigger, SplitText, boot, reduced, introDone, isDesktop, magnetize, drawSignature, scrollTo } from "../motion";
+  import { rangeSteps } from "../content";
+
+  const root = document.querySelector<HTMLElement>(".v-b");
+  if (root && document.documentElement.dataset.variant === "B") {
+    boot();
+    const rm = reduced();
+    magnetize(root);
+    root.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach((a) =>
+      a.addEventListener("click", (e) => { e.preventDefault(); scrollTo(a.getAttribute("href")!); }),
+    );
+
+    /* ---- Fit the phone to the viewport ---- */
+    const phone = root.querySelector<HTMLElement>("[data-b-phone]")!;
+    const fit = () => {
+      const h = window.innerHeight;
+      const s = isDesktop() ? Math.min(1, (h - 80) / 740) : Math.min(0.78, (h * 0.56) / 740, (window.innerWidth - 40) / 340);
+      root.style.setProperty("--ps", String(s));
+    };
+    fit();
+    window.addEventListener("resize", fit);
+
+    /* ---- Screen switching ---- */
+    const screens = new Map([...root.querySelectorAll<HTMLElement>("[data-scr]")].map((s) => [s.dataset.scr!, s]));
+    let currentScreen = "overview";
+    const show = (name: string) => {
+      if (name === currentScreen) return;
+      screens.get(currentScreen)?.classList.remove("is-on");
+      screens.get(name)?.classList.add("is-on");
+      currentScreen = name;
+    };
+
+    const band = root.querySelector<HTMLElement>("[data-b-band]")!;
+    const rnum = root.querySelector<HTMLElement>("[data-b-rnum]")!;
+    const runit = root.querySelector<HTMLElement>("[data-b-runit]")!;
+    const rlearn = root.querySelector<HTMLElement>("[data-b-rlearn]")!;
+    const rows = [...root.querySelectorAll<HTMLElement>("[data-b-row]")];
+    const pct = (v: number) => ((v - 20) / 40) * 100;
+    const step = (i: number) => {
+      const s = rangeSteps[i];
+      band.style.setProperty("--lo", pct(s.lo) + "%");
+      band.style.setProperty("--hi", pct(s.hi) + "%");
+      const final = !s.learning;
+      rnum.textContent = final ? "42" : s.label.replace(" km/L", "");
+      runit.textContent = final ? "km/L ± 3" : "km/L";
+      rlearn.style.visibility = final ? "hidden" : "visible";
+      rnum.parentElement!.classList.toggle("champ", final);
+      rows.forEach((r) => r.classList.toggle("is-in", Number(r.dataset.bRow) <= i));
+    };
+    step(0);
+
+    root.querySelectorAll<HTMLElement>(".b-ch").forEach((ch) => {
+      ScrollTrigger.create({
+        trigger: ch,
+        start: "top 55%",
+        end: "bottom 55%",
+        onToggle: (self) => {
+          if (!self.isActive) return;
+          show(ch.dataset.screen!);
+          if (ch.dataset.step) step(Number(ch.dataset.step));
+          root.querySelectorAll(".b-ch").forEach((c) => c.classList.toggle("is-active", c === ch));
+        },
+      });
+    });
+
+    document.fonts.ready.then(() => {
+      const sig = root.querySelector<SVGElement>("[data-signature]");
+      if (sig) drawSignature(sig, root.querySelector("[data-b-sign]")!);
+      if (!rm) {
+        const split = new SplitText(root.querySelector("[data-b-split]")!, { type: "lines", mask: "lines" });
+        gsap.set(split.lines, { yPercent: 105 });
+        gsap.set(".b-ch--hero .b-sub, .b-ch--hero .play-cta", { autoAlpha: 0, y: 16 });
+        gsap.set(phone, { yPercent: 18, autoAlpha: 0, rotateX: 18, transformPerspective: 1400 });
+        introDone().then(() => {
+          gsap.timeline({ defaults: { ease: "expo.out" } })
+            .to(phone, { yPercent: 0, autoAlpha: 1, rotateX: 0, duration: 1.8 }, 0)
+            .to(split.lines, { yPercent: 0, duration: 1.3, stagger: 0.12 }, 0.15)
+            .to(".b-ch--hero .b-sub, .b-ch--hero .play-cta", { autoAlpha: 1, y: 0, duration: 1, stagger: 0.12 }, 0.5);
+        });
+        // The phone leans as the story moves; the glow follows the active finish of the story.
+        gsap.to(phone, {
+          rotateY: isDesktop() ? -8 : 0, rotateZ: isDesktop() ? 1.5 : 0, ease: "none",
+          scrollTrigger: { trigger: "[data-b-story]", start: "top top", end: "bottom bottom", scrub: 1 },
+        });
+        gsap.from(root.querySelectorAll(".b-rail__item"), {
+          autoAlpha: 0, y: 24, stagger: 0.08, duration: 0.9, ease: "expo.out",
+          scrollTrigger: { trigger: ".b-rail", start: "top 80%" },
+        });
+      }
+      ScrollTrigger.refresh();
+    });
+
+    /* ---- Tabs ---- */
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const select = (i: number, focus = false) => {
+      tabs.forEach((t, n) => { t.setAttribute("aria-selected", String(n === i)); t.tabIndex = n === i ? 0 : -1; });
+      panels.forEach((p, n) => (p.hidden = n !== i));
+      if (focus) tabs[i].focus();
+      if (!rm) gsap.from(panels[i].children, { autoAlpha: 0, y: 10, stagger: 0.03, duration: 0.5, ease: "expo.out" });
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener("click", () => select(i));
+      t.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); e.stopPropagation(); select((i + 1) % tabs.length, true); }
+        if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); e.stopPropagation(); select((i - 1 + tabs.length) % tabs.length, true); }
+      });
+    });
+
+    /* ---- Try-it demo (hard-coded maths; the real build delegates to @octane/core) ---- */
+    const form = root.querySelector<HTMLFormElement>("[data-b-demo]")!;
+    const $ = (s: string) => form.querySelector<HTMLElement>(s)!;
+    const full = form.querySelector<HTMLInputElement>("[data-d-full]")!;
+    let userTouchedFull = false;
+    full.addEventListener("change", () => (userTouchedFull = true));
+    const read = () => {
+      const fuel = parseFloat((form.elements.namedItem("fuel") as HTMLInputElement).value);
+      const costRaw = (form.elements.namedItem("cost") as HTMLInputElement).value;
+      const cost = parseFloat(costRaw);
+      const odo = parseFloat((form.elements.namedItem("odo") as HTMLInputElement).value);
+      $("[data-d-price]").textContent = fuel > 0 && cost > 0 ? "₹" + (cost / fuel).toFixed(2) : "—";
+      const interval = odo - 13388;
+      $("[data-d-interval]").textContent = odo > 0 ? (interval >= 0 ? "+" : "") + interval.toLocaleString("en-IN") + " km" : "—";
+      if (cost > 0) {
+        const odd = Math.round(cost) % 10 !== 0 || costRaw.includes(".");
+        if (!userTouchedFull) full.checked = odd;
+        $("[data-d-guess]").textContent = odd ? "· an odd amount, so probably full" : "· a round amount, so probably partial";
+        const diff = ((cost / fuel - 105.41) / 105.41) * 100;
+        $("[data-d-bench]").textContent = isFinite(diff) ? `${Math.abs(diff).toFixed(1)}% ${diff <= 0 ? "below" : "above"}` : "Kolkata · PPAC";
+        $("[data-d-bench]").className = diff <= 0 ? "emerald" : "crimson";
+      }
+      return { fuel, cost, odo, interval };
+    };
+    form.addEventListener("input", read);
+    read();
+    $("[data-d-seal]").addEventListener("click", () => {
+      const { fuel, interval } = read();
+      const v = $("[data-d-verdict]");
+      const text = $("[data-d-verdict-text]");
+      if ("vibrate" in navigator) navigator.vibrate?.(12);
+      if (!(fuel > 0) || !(interval > 0)) {
+        text.innerHTML = "<b>Conflict.</b> The odometer has to be past 13,388 km. Octane flags it rather than guessing.";
+      } else {
+        const e = interval / fuel;
+        if (e < 25 || e > 60) text.innerHTML = `<b>Conflict.</b> ${e.toFixed(1)} km/L is far outside 39–45 km/L. A missed Fill-Up or a typo? It is flagged, never hidden.`;
+        else {
+          const lo = Math.max(39, Math.min(41, Math.floor(e) - 2));
+          const hi = Math.min(45, Math.max(43, Math.ceil(e) + 2));
+          text.innerHTML = `Fill-Up Sealed. <b>Narrowed to ${lo}–${hi} km/L</b>`;
+        }
+      }
+      v.hidden = false;
+      if (!rm) gsap.fromTo(v, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.6, ease: "expo.out" });
+    });
+  }
+</script>
+
+<style>
+  .v-b {
+    --pad: clamp(20px, 5vw, 72px);
+    --ps: 1;
+  }
+  .v-b .muted { color: var(--muted); }
+  .v-b .champ { color: var(--champ); }
+  .v-b .emerald { color: var(--emerald); }
+  .v-b .crimson { color: var(--crimson); }
+  .b-sec-h { font-size: clamp(2.3rem, 5vw, 4.4rem); letter-spacing: -0.035em; }
+
+  .b-top {
+    position: fixed; inset: 0 0 auto 0; z-index: 30;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 18px var(--pad);
+    background: linear-gradient(var(--canvas) 30%, transparent);
+  }
+  .b-top__home { text-decoration: none; }
+  .b-top__cta { font: 700 12px/1 var(--f-sans); letter-spacing: .9px; text-transform: uppercase; text-decoration: none; color: var(--champ); padding: 13px 16px; border-radius: 999px; border: 1px solid rgba(223,192,124,.4); }
+
+  /* ---------- Story: stage + chapters ---------- */
+  .b-story { position: relative; display: grid; }
+  .b-stage {
+    position: sticky; top: 0; height: 100svh; z-index: 0;
+    grid-area: 1 / 1; display: grid; place-items: start center;
+    padding-top: 74px; pointer-events: none; perspective: 1600px;
+  }
+  .b-stage__glow { position: absolute; inset: 10% 0 auto; height: 70%; background: radial-gradient(40% 50% at 50% 40%, rgba(223,192,124,.10), transparent 70%); }
+  .b-chapters { grid-area: 1 / 1; position: relative; z-index: 1; }
+
+  .b-phone {
+    position: relative;
+    width: 340px; height: 740px;
+    transform: scale(var(--ps));
+    transform-origin: top center;
+    margin-bottom: calc((var(--ps) - 1) * 740px);
+    border-radius: 54px; padding: 11px;
+    background: linear-gradient(145deg, #2c2c33, #141418 40%, #0c0c0f);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.1), 0 50px 100px -30px rgba(0,0,0,.95), 0 0 0 1px #000;
+    transform-style: preserve-3d;
+  }
+  .b-phone__screen {
+    position: relative; height: 100%; border-radius: 44px; overflow: hidden;
+    background: var(--canvas);
+  }
+  .b-phone__cam { position: absolute; top: 12px; left: 50%; width: 11px; height: 11px; margin-left: -5.5px; border-radius: 50%; background: #000; box-shadow: 0 0 0 2px #1a1a1f; z-index: 5; }
+
+  .b-scr {
+    position: absolute; inset: 0; padding: 44px 18px 18px;
+    display: flex; flex-direction: column; gap: 12px;
+    opacity: 0; transform: translateY(14px) scale(.985);
+    transition: opacity 420ms var(--ease-out), transform 520ms var(--ease-expo);
+  }
+  .b-scr.is-on { opacity: 1; transform: none; }
+  :global(html.rm) .b-scr { transition: opacity 1ms; transform: none; }
+
+  .b-app-top { display: flex; align-items: center; gap: 7px; }
+  .b-app-name { font: 700 10px/1 var(--f-mono); letter-spacing: 3px; margin-right: auto; }
+  .b-pill { display: inline-flex; align-items: center; gap: 5px; font: 500 9.5px/1 var(--f-mono); padding: 6px 8px; border-radius: 99px; border: 1px solid var(--hair); background: var(--surface); color: var(--muted); }
+  .dot { width: 5px; height: 5px; border-radius: 50%; display: inline-block; }
+  .dot.sky { background: var(--emerald); } .dot.champ { background: var(--champ); }
+  .b-scr :global(.b-scr__pass) { --w: 100%; }
+  .b-strip { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; padding: 10px 0; border-block: 1px solid var(--hair); }
+  .b-strip div { display: grid; gap: 4px; padding-right: 8px; }
+  .b-strip div + div { border-left: 1px solid var(--hair); padding-left: 10px; }
+  .b-strip b { font: 700 14px/1 var(--f-mono); font-variant-numeric: tabular-nums; }
+  .b-strip small { font-size: 10px; color: var(--muted); }
+  .b-strip span, .b-lbl { font: 700 8.5px/1.3 var(--f-mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--subtle); }
+  .b-scr__neo { width: 100%; }
+  .b-scr__neo .neo__face { width: 100%; min-height: 44px; font-size: 12.5px; }
+  .b-row { display: grid; grid-template-columns: 26px 2px 1fr auto; gap: 9px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--hair); }
+  .b-row__d { display: grid; justify-items: center; font: 700 7.5px/1.3 var(--f-mono); letter-spacing: 1px; color: var(--subtle); }
+  .b-row__d b { font: 700 15px/1 var(--f-display); color: var(--ivory); }
+  .b-row > i { height: 26px; border-radius: 2px; }
+  .b-row__m { display: grid; gap: 3px; font: 700 12.5px/1.2 var(--f-sans); }
+  .b-row__m em { font: 700 8px/1 var(--f-mono); letter-spacing: 1.2px; font-style: normal; color: var(--muted); }
+  .b-row__m small, .b-row__r small { font: 500 9.5px/1 var(--f-mono); color: var(--muted); }
+  .b-row__r { display: grid; justify-items: end; gap: 3px; font: 700 12px/1 var(--f-mono); }
+  .b-row__r small { color: var(--emerald); }
+  .b-scr__title { font: 700 26px/1.1 var(--f-display); margin-top: 6px; }
+  .b-variant { display: grid; grid-template-columns: 3px 1fr auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--hair); }
+  .b-variant > i { height: 30px; border-radius: 2px; }
+  .b-variant span { display: grid; gap: 3px; font-size: 13px; }
+  .b-variant small { font: 500 9.5px/1 var(--f-mono); color: var(--muted); }
+  .b-variant__r { justify-items: end; }
+  .b-variant__r b { font: 700 22px/1 var(--f-display); }
+  .b-verdict-line { font-size: 12.5px; line-height: 1.5; color: var(--muted); padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--hair); }
+  .b-verdict-line b { color: var(--ivory); }
+  .b-chart { width: 100%; height: 110px; }
+  .b-chart__read { font: 500 10px/1 var(--f-mono); color: var(--muted); }
+  .b-chart__read b { color: var(--ivory); }
+  .b-big { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--hair); margin: 6px 0; }
+  .b-big p { display: grid; gap: 4px; }
+  .b-big b { font: 700 18px/1.15 var(--f-display); }
+  .b-big span { font-size: 12px; color: var(--muted); }
+  .b-set { display: flex; justify-content: space-between; padding: 13px 2px; border-bottom: 1px solid var(--hair); font-size: 13px; }
+  .b-set em { font: 500 11px/1.4 var(--f-mono); font-style: normal; color: var(--ivory); }
+  .b-set--danger span { color: var(--crimson); }
+  .b-hero-metric { display: flex; align-items: baseline; gap: 6px; font: 700 46px/1 var(--f-display); letter-spacing: -1px; font-variant-numeric: lining-nums tabular-nums; }
+  .b-hero-metric small { font: 700 13px/1 var(--f-mono); letter-spacing: 1px; color: var(--muted); }
+  .b-split { display: grid; grid-template-columns: 1fr 1fr; border-block: 1px solid var(--hair); padding: 12px 0; }
+  .b-split > div { display: grid; gap: 5px; }
+  .b-split > div + div { padding-left: 12px; border-left: 1px solid var(--hair); }
+  .b-split b { font: 700 15px/1 var(--f-mono); }
+  .b-split span { font: 500 10.5px/1 var(--f-mono); }
+  .b-conflict { display: flex; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(248,113,113,.08); border: 1px solid rgba(248,113,113,.3); margin-top: 6px; }
+  .b-conflict__ic { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--crimson); color: var(--ink); font: 700 12px/1 var(--f-mono); }
+  .b-conflict span { display: grid; gap: 4px; font-size: 12.5px; }
+  .b-conflict small { color: var(--muted); line-height: 1.45; font-size: 11.5px; }
+  .b-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .b-field { display: grid; gap: 8px; }
+  .b-field--wide { grid-column: 1 / -1; }
+  .b-field b { display: flex; justify-content: space-between; align-items: center; height: 56px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--hair-bright); background: var(--surface); font: 700 22px/1 var(--f-mono); }
+  .b-field em { font: 500 10px/1 var(--f-mono); font-style: normal; color: var(--muted); }
+  .b-three { font: 700 26px/1.15 var(--f-display); margin: auto 0 10px; }
+  .b-free { display: grid; justify-items: center; gap: 10px; padding: 34px 0 20px; }
+  .b-free__name { font: 700 10px/1 var(--f-mono); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+  .b-range__val { font-size: 52px; margin-top: 4px; transition: color 400ms; }
+  .b-range__val.champ small { color: var(--champ); }
+  .b-learning { align-self: flex-start; font: 500 10px/1 var(--f-mono); color: var(--sky); padding: 5px 9px; border-radius: 99px; border: 1px solid rgba(125,211,252,.35); }
+  .b-band { position: relative; height: 34px; border-radius: 9px; background: var(--surface); border: 1px solid var(--hair); margin: 4px 0 22px; }
+  .b-band__band { position: absolute; top: 5px; bottom: 5px; left: var(--lo); width: calc(var(--hi) - var(--lo)); border-radius: 6px; background: rgba(223,192,124,.3); border: 1px solid rgba(243,217,153,.7); transition: left 700ms var(--ease-expo), width 700ms var(--ease-expo); }
+  .b-band__t { position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; background: var(--hair); }
+  .b-band__t i { position: absolute; top: calc(100% + 6px); transform: translateX(-50%); font: 500 9px/1 var(--f-mono); font-style: normal; color: var(--subtle); }
+  .b-ledger { display: flex; flex-direction: column; }
+  .b-ledger .b-row { opacity: 0; transform: translateY(-10px); transition: opacity 400ms, transform 500ms var(--ease-expo); max-height: 0; padding: 0; overflow: hidden; border-bottom-color: transparent; }
+  .b-ledger .b-row.is-in { opacity: 1; transform: none; max-height: 60px; padding: 8px 0; border-bottom-color: var(--hair); }
+  .b-scr--sheet { justify-content: center; padding-inline: 14px; }
+  .b-sealed { display: flex; gap: 12px; align-items: center; margin-bottom: 14px; }
+  .b-sealed__check { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--champ); color: var(--ink); }
+  .b-sealed__h { font: 700 26px/1.1 var(--f-display); }
+  .b-sealed__note { font-size: 14px; color: var(--muted); padding-bottom: 14px; border-bottom: 1px solid var(--hair); }
+  .b-sealed__note b { color: var(--ivory); }
+  .b-sealed__save { font: 700 22px/1 var(--f-sans); margin-top: 6px; }
+  .b-sealed__fine { font-size: 12.5px; }
+
+  /* chapters */
+  .b-ch { min-height: 100svh; display: flex; align-items: flex-end; padding: 0 var(--pad) 8svh; }
+  .b-ch--step, .b-ch--range-intro { min-height: 70svh; }
+  .b-ch__panel { width: 100%; padding: 30px 0 0; background: linear-gradient(transparent, var(--canvas) 22%); position: relative; }
+  .b-ch__panel::before { content: ""; position: absolute; inset: -60px calc(-1 * var(--pad)) 0; background: linear-gradient(transparent, var(--canvas) 34%); z-index: -1; }
+  .b-h1 { font-size: clamp(3.1rem, 5.6vw, 5.4rem); letter-spacing: -0.04em; line-height: .95; }
+  .b-sub { margin-top: 20px; max-width: 42ch; font-size: clamp(1rem, 1.3vw, 1.2rem); line-height: 1.6; color: var(--muted); }
+  .b-ch--hero :global(.play-cta) { margin-top: 28px; }
+  .b-letter__p { font-size: 16px; line-height: 1.65; margin-top: 1em; max-width: 34rem; }
+  .b-letter__p--lead { font: 700 clamp(1.4rem, 2.6vw, 2.2rem)/1.2 var(--f-display); letter-spacing: -0.02em; margin-top: 0; }
+  .b-sign { margin-top: 22px; }
+  .b-sign :global(.signature) { width: 170px; }
+  .b-sign p { margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .b-sign strong { color: var(--ivory); }
+  .b-fig { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .b-fig .t-display { font-size: clamp(4rem, 9vw, 7.5rem); line-height: .85; letter-spacing: -0.05em; }
+  .b-fig .t-micro { color: var(--muted); }
+  .b-ch__h { margin-top: 18px; font: 700 clamp(1.6rem, 2.8vw, 2.4rem)/1.1 var(--f-display); letter-spacing: -0.02em; }
+  .b-ch__h--big { font-size: clamp(2.4rem, 5vw, 4.4rem); margin: 0 0 20px; }
+  .b-claims { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 9px; max-width: 46ch; }
+  .b-claims li { padding-left: 20px; position: relative; color: var(--muted); line-height: 1.5; }
+  .b-claims li::before { content: ""; position: absolute; left: 0; top: .7em; width: 9px; height: 1px; background: var(--champ); }
+  .b-step { display: grid; gap: 12px; max-width: 34ch; font: 700 clamp(1.3rem, 2.2vw, 1.9rem)/1.25 var(--f-display); letter-spacing: -0.015em; }
+  .b-step .t-micro { color: var(--champ); letter-spacing: 1.6px; }
+
+  @media (min-width: 900px) {
+    .b-story { grid-template-columns: 1fr 1fr; }
+    .b-stage { grid-area: 1 / 2; place-items: center; padding-top: 0; align-content: center; }
+    .b-chapters { grid-area: 1 / 1; }
+    .b-ch { align-items: center; padding: 0 0 0 var(--pad); }
+    .b-ch--step, .b-ch--range-intro { min-height: 80vh; }
+    .b-ch__panel { background: none; padding: 0; max-width: 560px; }
+    .b-ch__panel::before { display: none; }
+    .b-ch:not(.b-ch--hero) .b-ch__panel { opacity: .28; transition: opacity 500ms; }
+    .b-ch.is-active .b-ch__panel { opacity: 1; }
+    .b-letter__p { font-size: 17px; }
+  }
+
+  /* ---------- Try ---------- */
+  .b-try { display: grid; gap: 40px; padding: clamp(100px, 14vw, 180px) var(--pad); border-top: 1px solid var(--hair); }
+  .b-try__p { margin-top: 18px; max-width: 46ch; color: var(--muted); line-height: 1.6; font-size: 17px; }
+  .b-try__fine { margin-top: 14px; color: var(--subtle); }
+  .b-demo { width: min(100%, 440px); display: grid; gap: 16px; padding: 24px; border-radius: 28px; background: var(--elevated); border: 1px solid var(--hair-bright); box-shadow: 0 30px 80px -30px rgba(0,0,0,.9); }
+  .b-demo .b-hero-metric { font-size: 52px; margin: 6px 0 12px; }
+  .b-demo .b-split span { font-size: 11px; }
+  .b-demo__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .b-in { display: grid; gap: 8px; position: relative; }
+  .b-in--wide { grid-column: 1 / -1; }
+  .b-in input { width: 100%; height: 60px; padding: 0 46px 0 16px; border-radius: 16px; border: 1px solid var(--hair-bright); background: var(--surface); color: var(--ivory); font: 700 24px/1 var(--f-mono); font-variant-numeric: tabular-nums; caret-color: var(--champ); }
+  .b-in input::placeholder { color: var(--subtle); }
+  .b-in input:focus { outline: none; border-color: var(--champ); }
+  .b-in em { position: absolute; right: 16px; bottom: 22px; font: 500 11px/1 var(--f-mono); font-style: normal; color: var(--muted); }
+  .b-toggle { display: flex; align-items: center; gap: 12px; font-size: 14px; min-height: 44px; cursor: pointer; }
+  .b-toggle input { position: absolute; opacity: 0; }
+  .b-toggle__track { width: 40px; height: 24px; border-radius: 99px; background: var(--raised); border: 1px solid var(--hair-bright); position: relative; transition: background 220ms; flex: none; }
+  .b-toggle__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform 220ms var(--ease-out), background 220ms; }
+  .b-toggle input:checked + .b-toggle__track { background: var(--champ-soft); border-color: var(--champ); }
+  .b-toggle input:checked + .b-toggle__track::after { transform: translateX(16px); background: var(--champ); }
+  .b-toggle input:focus-visible + .b-toggle__track { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
+  .b-toggle em { font-style: normal; font-size: 12.5px; }
+  .b-demo__seal { border: 0; background: none; padding: 0 4px 4px 0; cursor: pointer; width: 100%; }
+  .b-demo__seal .neo__face { width: 100%; }
+  .b-demo__verdict { display: flex; gap: 12px; align-items: center; padding: 14px; border-radius: 16px; background: var(--surface); border: 1px solid var(--hair-bright); font-size: 14.5px; line-height: 1.45; }
+  .b-demo__verdict .b-sealed__check { width: 30px; height: 30px; }
+  @media (min-width: 900px) {
+    .b-try { grid-template-columns: 1fr 1fr; align-items: center; }
+    .b-demo { justify-self: center; }
+  }
+
+  /* ---------- Features (tabs) ---------- */
+  .b-features { padding: clamp(100px, 12vw, 160px) var(--pad); border-top: 1px solid var(--hair); }
+  .b-features__p { margin-top: 14px; color: var(--muted); max-width: 46ch; }
+  .b-tabs { display: grid; gap: 28px; margin-top: 48px; }
+  .b-tabs__list { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: calc(-1 * var(--pad)); padding-inline: var(--pad); }
+  .b-tab { all: unset; cursor: pointer; flex: none; display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--hair-bright); font: 600 14px/1.2 var(--f-sans); color: var(--muted); white-space: nowrap; }
+  .b-tab__n { font-size: 11px; color: var(--subtle); }
+  .b-tab[aria-selected="true"] { background: var(--champ-soft); border-color: var(--champ); color: var(--ivory); }
+  .b-tab[aria-selected="true"] .b-tab__n { color: var(--champ); }
+  .b-tab:focus-visible { outline: 2px solid var(--champ-bright); outline-offset: 3px; }
+  .b-feat { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 18px 0; border-bottom: 1px solid var(--hair); }
+  .b-feat__name { font: 700 17px/1.3 var(--f-sans); }
+  .b-feat__detail { color: var(--muted); line-height: 1.5; }
+  .b-feat__ref { grid-column: 2; grid-row: 1 / span 2; font-size: 12px; color: var(--subtle); text-decoration: none; }
+  .b-feat__ref:hover { color: var(--champ); }
+  @media (min-width: 900px) {
+    .b-features__head { display: grid; grid-template-columns: 1fr 1fr; align-items: end; }
+    .b-tabs { grid-template-columns: 320px 1fr; gap: 64px; }
+    .b-tabs__list { flex-direction: column; margin: 0; padding: 0; overflow: visible; }
+    .b-tab { border-radius: 14px; white-space: normal; min-height: 52px; }
+    .b-feat { grid-template-columns: 220px 1fr auto; align-items: baseline; }
+    .b-feat__detail { grid-column: 2; grid-row: 1; }
+    .b-feat__ref { grid-column: 3; grid-row: 1; }
+  }
+
+  /* ---------- Now ---------- */
+  .b-now { display: grid; gap: 48px; padding: clamp(100px, 12vw, 160px) var(--pad); border-top: 1px solid var(--hair); }
+  .b-now__stage { display: grid; justify-items: center; }
+  .b-phone--scan { --ps: .9; }
+  .b-phone__screen--cam { background: radial-gradient(120% 80% at 50% 40%, #1b1a17, #070709); display: grid; align-content: center; padding: 14px; }
+  .b-cam__top { position: absolute; top: 40px; left: 0; right: 0; text-align: center; color: var(--muted); }
+  .b-now :global(.b-now__pump) { transform: scale(.82); }
+  .b-now__tag { color: var(--sky); margin-top: 16px; }
+  .b-now__p { margin-top: 18px; font-size: 17px; line-height: 1.6; max-width: 46ch; }
+  .b-now__more { margin-top: 36px; display: grid; gap: 10px; }
+  .b-now__more ul { list-style: none; margin: 0 0 16px; padding: 0; }
+  .b-now__more li { padding: 10px 0; border-bottom: 1px solid var(--hair); }
+  .b-now__more a { font-weight: 700; color: var(--ivory); }
+  @media (min-width: 900px) { .b-now { grid-template-columns: 1fr 1fr; align-items: center; } }
+
+  /* ---------- Shipped (rail) ---------- */
+  .b-shipped { padding: clamp(100px, 12vw, 160px) 0; border-top: 1px solid var(--hair); }
+  .b-shipped .b-sec-h { padding-inline: var(--pad); }
+  .b-rail { list-style: none; margin: 48px 0 0; padding: 0 var(--pad) 12px; display: grid; grid-auto-flow: column; grid-auto-columns: min(78vw, 340px); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--pad); scrollbar-width: thin; }
+  .b-rail__item { scroll-snap-align: start; display: grid; align-content: start; gap: 10px; padding: 28px 28px 8px 0; margin-right: 28px; border-top: 1px solid var(--champ-shadow); position: relative; }
+  .b-rail__item::before { content: ""; position: absolute; top: -5px; left: 0; width: 9px; height: 9px; border-radius: 50%; background: var(--champ); }
+  .b-rail__ver .t-display { font-size: 2.8rem; }
+  .b-rail__item h3 { font: 700 17px/1.3 var(--f-sans); margin-top: 6px; }
+  .b-rail__item p.muted { line-height: 1.55; font-size: 14.5px; }
+  .b-rail__item a { color: var(--champ); font-size: 12.5px; min-height: 44px; display: inline-flex; align-items: center; }
+  .b-rail:focus-visible { outline-offset: -2px; }
+
+  /* ---------- Close ---------- */
+  .b-close { display: grid; gap: 64px; padding: clamp(100px, 12vw, 180px) var(--pad); border-top: 1px solid var(--hair); background: radial-gradient(50% 60% at 20% 30%, rgba(223,192,124,.06), transparent 70%); }
+  .b-close__h { font-size: clamp(2.8rem, 6vw, 5.4rem); letter-spacing: -0.04em; max-width: 10ch; }
+  .b-proof { list-style: none; margin: 28px 0 32px; padding: 0; display: flex; flex-wrap: wrap; gap: 12px 22px; }
+  .b-proof li { display: inline-flex; gap: 8px; align-items: center; font: 600 15px/1 var(--f-sans); }
+  .b-together__h { font: 700 1.6rem/1.2 var(--f-display); padding-bottom: 12px; border-bottom: 1px solid var(--hair-bright); }
+  .b-together ul { list-style: none; margin: 0; padding: 0; }
+  .b-together a { display: grid; gap: 4px; padding: 14px 0; border-bottom: 1px solid var(--hair); text-decoration: none; }
+  .b-together a b { font-size: 16px; }
+  .b-together a span { font-size: 14px; color: var(--muted); }
+  .b-together a:hover b { color: var(--champ); }
+  @media (min-width: 900px) { .b-close { grid-template-columns: 1.1fr 1fr; gap: 96px; align-items: start; } }
+
+  .b-foot { display: grid; gap: 22px; padding: 48px var(--pad) 96px; border-top: 1px solid var(--hair); }
+  .b-foot nav { display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 14px; color: var(--muted); }
+  .b-foot nav a { text-decoration: none; padding: 8px 0; }
+  .b-foot p { display: flex; flex-wrap: wrap; gap: 8px 26px; justify-content: space-between; color: var(--subtle); }
+</style>

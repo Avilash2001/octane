@@ -1,0 +1,50 @@
+---
+// PROTOTYPE (spec #63): three structurally different landing-page variants,
+// switchable with ?variant=A|B|C and the floating bar (dev builds only).
+// A: editorial long-scroll. B: pinned product stage. C: the page as a ledger.
+// Throwaway: lives on the prototype/landing branch and is never merged to main.
+import "../../prototype/base.css";
+import Intro from "../../prototype/components/Intro.astro";
+import Switcher from "../../prototype/components/Switcher.astro";
+import VariantA from "../../prototype/variants/VariantA.astro";
+import VariantB from "../../prototype/variants/VariantB.astro";
+import VariantC from "../../prototype/variants/VariantC.astro";
+const dev = import.meta.env.DEV;
+---
+<!doctype html>
+<html lang="en-IN" data-variant="A">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#070709" />
+    <title>Octane · Fuel & Mileage Tracker (prototype)</title>
+    <meta name="description" content="A private, bloat-free fuel log that learns what your vehicle really returns. Free, open source, and on your phone, not someone's cloud." />
+    <script is:inline>
+      (function () {
+        var p = new URLSearchParams(location.search);
+        var v = (p.get("variant") || "A").toUpperCase();
+        if (["A", "B", "C"].indexOf(v) < 0) v = "A";
+        var root = document.documentElement;
+        root.dataset.variant = v;
+        if (p.get("motion") === "reduced" || matchMedia("(prefers-reduced-motion: reduce)").matches) root.classList.add("rm");
+        var seen = false;
+        try { seen = sessionStorage.getItem("octane-intro") === "1"; } catch (e) {}
+        root.dataset.intro = seen || p.get("intro") === "0" ? "skipped" : "playing";
+        if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      })();
+    </script>
+  </head>
+  <body>
+    <Intro />
+    <VariantA />
+    <VariantB />
+    <VariantC />
+    {dev && <Switcher />}
+  </body>
+</html>
+<style is:global>
+  html[data-variant="A"] .v-b, html[data-variant="A"] .v-c,
+  html[data-variant="B"] .v-a, html[data-variant="B"] .v-c,
+  html[data-variant="C"] .v-a, html[data-variant="C"] .v-b { display: none !important; }
+</style>

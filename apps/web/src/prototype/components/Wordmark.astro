@@ -1,0 +1,18 @@
+---
+import OctaneMark from "./OctaneMark.astro";
+interface Props { id: string; secondary?: boolean }
+const { id, secondary = true } = Astro.props;
+---
+<span class="wordmark">
+  <OctaneMark size={30} id={id} />
+  <span class="wordmark__text">
+    <span class="wordmark__name">Octane</span>
+    {secondary && <span class="wordmark__sub">Fuel &amp; Mileage Tracker</span>}
+  </span>
+</span>
+<style>
+  .wordmark { display: inline-flex; align-items: center; gap: 12px; }
+  .wordmark__text { display: grid; gap: 3px; }
+  .wordmark__name { font: 700 13px/1 var(--f-mono); letter-spacing: 5px; text-transform: uppercase; color: var(--ivory); }
+  .wordmark__sub { font: 500 10.5px/1 var(--f-sans); letter-spacing: 0.2px; color: var(--muted); }
+</style>

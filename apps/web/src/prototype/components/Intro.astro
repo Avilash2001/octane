@@ -1,0 +1,55 @@
+---
+// The splash handoff (spec #63, stories 1–2): the mark draws in a champagne
+// fade, then hands over to the hero. Skipped for returning visitors.
+import OctaneMark from "./OctaneMark.astro";
+---
+<div class="intro" aria-hidden="true">
+  <div class="intro__glow"></div>
+  <OctaneMark size={72} id="intro" draw />
+</div>
+<script>
+  const root = document.documentElement;
+  const el = document.querySelector<HTMLElement>(".intro");
+  if (root.dataset.intro === "playing" && el) {
+    const quick = root.classList.contains("rm");
+    try { sessionStorage.setItem("octane-intro", "1"); } catch {}
+    el.classList.add("is-playing");
+    window.setTimeout(() => {
+      el.classList.add("is-leaving");
+      root.dataset.intro = "done";
+      window.dispatchEvent(new Event("octane:intro-done"));
+      window.setTimeout(() => el.remove(), 700);
+    }, quick ? 350 : 1350);
+  } else {
+    el?.remove();
+  }
+</script>
+<style>
+  .intro {
+    position: fixed; inset: 0; z-index: 100; display: grid; place-items: center;
+    background: var(--canvas);
+    transition: opacity 650ms var(--ease-expo), clip-path 650ms var(--ease-expo);
+    clip-path: inset(0 0 0 0);
+  }
+  :global(html:not([data-intro="playing"])) .intro { display: none; }
+  .intro__glow {
+    position: absolute; width: 60vmax; height: 60vmax; border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(223,192,124,.20), rgba(223,192,124,.04) 55%, transparent 75%);
+    opacity: 0; transform: scale(.7);
+  }
+  .is-playing .intro__glow { animation: intro-glow 1.3s var(--ease-expo) forwards; }
+  .intro :global(.om-oct), .intro :global(.om-sweep), .intro :global(.om-arc) { stroke-dasharray: 1; stroke-dashoffset: 1; }
+  .intro :global(.om-oct) { fill-opacity: 0; }
+  .intro :global(.om-drop), .intro :global(.om-needle) { opacity: 0; }
+  .is-playing :global(.om-oct) { animation: intro-draw .8s var(--ease-out) forwards, intro-fill .4s .6s forwards; }
+  .is-playing :global(.om-sweep) { animation: intro-draw .7s .25s var(--ease-out) forwards; }
+  .is-playing :global(.om-arc) { animation: intro-draw .5s .55s var(--ease-out) forwards; }
+  .is-playing :global(.om-drop), .is-playing :global(.om-needle) { animation: intro-fade .4s .75s forwards; }
+  .is-leaving { opacity: 0; clip-path: inset(0 0 100% 0); }
+  :global(html.rm) .intro * { animation-duration: 1ms !important; animation-delay: 0s !important; }
+  :global(html.rm) .is-leaving { clip-path: none; }
+  @keyframes intro-draw { to { stroke-dashoffset: 0; } }
+  @keyframes intro-fill { to { fill-opacity: 1; } }
+  @keyframes intro-fade { to { opacity: 1; } }
+  @keyframes intro-glow { 0% { opacity: 0; transform: scale(.7);} 60% { opacity: 1; } 100% { opacity: .6; transform: scale(1);} }
+</style>

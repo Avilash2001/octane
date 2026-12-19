@@ -1,0 +1,57 @@
+---
+// PROTOTYPE switcher (dev builds only). ← / → cycle variants; M toggles reduced motion.
+const variants = [
+  { key: "A", name: "Editorial long-scroll" },
+  { key: "B", name: "Pinned product stage" },
+  { key: "C", name: "The page as a ledger" },
+];
+---
+<nav class="proto-switch" aria-label="Prototype variant switcher">
+  <button type="button" data-step="-1" aria-label="Previous variant">←</button>
+  <span class="proto-switch__label" data-label></span>
+  <button type="button" data-step="1" aria-label="Next variant">→</button>
+  <span class="proto-switch__sep"></span>
+  <button type="button" class="proto-switch__motion" data-motion></button>
+</nav>
+<script define:vars={{ variants }}>
+  const keys = variants.map((v) => v.key);
+  const url = new URL(location.href);
+  const current = document.documentElement.dataset.variant || "A";
+  const i = Math.max(0, keys.indexOf(current));
+  const label = document.querySelector("[data-label]");
+  label.textContent = `${keys[i]} · ${variants[i].name}`;
+  const rmParam = url.searchParams.get("motion") === "reduced";
+  const motionBtn = document.querySelector("[data-motion]");
+  motionBtn.textContent = rmParam ? "Motion: reduced" : "Motion: full";
+  const go = (step) => {
+    const next = keys[(i + step + keys.length) % keys.length];
+    url.searchParams.set("variant", next);
+    location.replace(url.toString());
+  };
+  document.querySelectorAll("[data-step]").forEach((b) => b.addEventListener("click", () => go(Number(b.dataset.step))));
+  motionBtn.addEventListener("click", () => {
+    if (rmParam) url.searchParams.delete("motion"); else url.searchParams.set("motion", "reduced");
+    location.replace(url.toString());
+  });
+  window.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (t && (t.closest("input, textarea, select, [contenteditable]"))) return;
+    if (e.key === "ArrowLeft") go(-1);
+    if (e.key === "ArrowRight") go(1);
+  });
+</script>
+<style>
+  .proto-switch {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 90;
+    display: flex; align-items: center; gap: 4px; padding: 5px;
+    background: #f4f4f5; color: #111; border-radius: 999px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.5); font: 600 12px/1 system-ui, sans-serif;
+  }
+  .proto-switch button { all: unset; cursor: pointer; padding: 8px 11px; border-radius: 999px; white-space: nowrap; }
+  .proto-switch button:hover { background: #e4e4e7; }
+  .proto-switch button:focus-visible { outline: 2px solid #2563eb; }
+  .proto-switch__label { padding: 0 6px; white-space: nowrap; }
+  .proto-switch__sep { width: 1px; height: 18px; background: #d4d4d8; margin: 0 2px; }
+  .proto-switch__motion { color: #52525b; }
+  @media (max-width: 480px) { .proto-switch { font-size: 11px; bottom: 10px; } .proto-switch button { padding: 8px 8px; } }
+</style>

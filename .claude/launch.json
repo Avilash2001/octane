@@ -4,8 +4,27 @@
     {
       "name": "octane-mobile-web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@octane/mobile", "exec", "expo", "start", "--web", "--port", "8081"],
+      "runtimeArgs": [
+        "--filter",
+        "@octane/mobile",
+        "exec",
+        "expo",
+        "start",
+        "--web",
+        "--port",
+        "8081"
+      ],
       "port": 8081
+    },
+    {
+      "name": "octane-web-prototype",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@octane/web",
+        "dev"
+      ],
+      "port": 4321
     }
   ]
 }

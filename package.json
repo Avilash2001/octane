@@ -13,7 +13,8 @@
     "mobile:submit:prod": "pnpm --filter @octane/mobile exec npx --yes eas-cli@latest submit -p android --profile production",
     "test": "pnpm -r test",
     "typecheck": "pnpm -r typecheck",
-    "lint": "pnpm -r lint"
+    "lint": "pnpm -r lint",
+    "web:prototype": "pnpm --filter @octane/web dev"
   },
   "engines": {
     "node": ">=20.0.0",
