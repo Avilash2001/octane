@@ -168,3 +168,39 @@ export function parameterRange(
   if (high >= ceiling) return { low, high: Infinity };
   return { low, high };
 }
+
+/**
+ * The most each x[node] − x[anchor] can be (`direction` "from", walking
+ * limits forwards from the anchor) or the most x[anchor] − x[node] can be
+ * ("to", walking them backwards), for a fixed p at which every limit holds.
+ * Infinity where nothing bounds it. The least x[node] − x[anchor] can be is
+ * minus the "to" bound. Shortest paths by Bellman-Ford, deterministic.
+ */
+export function limitBounds(
+  nodeCount: number,
+  limits: readonly ParametricLimit[],
+  p: number,
+  anchor: number,
+  direction: "from" | "to"
+): Float64Array {
+  const dist = new Float64Array(nodeCount).fill(Infinity);
+  dist[anchor] = 0;
+  const weights = limits.map((l) => l.constant + l.slope * p);
+  const tail = (l: ParametricLimit) => (direction === "from" ? l.from : l.to);
+  const head = (l: ParametricLimit) => (direction === "from" ? l.to : l.from);
+  for (let round = 0; round <= nodeCount; round++) {
+    let changed = false;
+    const relax = (i: number) => {
+      const l = limits[i]!;
+      const candidate = dist[tail(l)]! + weights[i]!;
+      if (candidate < dist[head(l)]! - RELAX_EPSILON) {
+        dist[head(l)] = candidate;
+        changed = true;
+      }
+    };
+    if (round % 2 === 0) for (let i = 0; i < limits.length; i++) relax(i);
+    else for (let i = limits.length - 1; i >= 0; i--) relax(i);
+    if (!changed) break;
+  }
+  return dist;
+}

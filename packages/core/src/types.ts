@@ -192,6 +192,36 @@ export interface FullFillUse {
   used: boolean;
 }
 
+/** A fuel level the history allows anywhere from low to high, in the Vehicle's volume unit. */
+export interface LevelSpan {
+  low: number;
+  high: number;
+}
+
+/**
+ * A Vehicle's Gauge Curve as the history allows it (ADR 0004): learned from
+ * its Gauge Readings in the same solve as the Economy Range, never stored.
+ * Levels are in the Vehicle's volume unit, from empty (0) to the effective
+ * Tank Capacity.
+ */
+export interface GaugeCurve {
+  /** Marks a full gauge shows: its bar count, or 8 eighths on a needle gauge. */
+  markCount: number;
+  /**
+   * For k marks (index k − 1): the level at and above which the gauge shows
+   * at least k marks. Mark 1's start is the bottom of the gauge.
+   */
+  markStartsAt: LevelSpan[];
+  /**
+   * The fuel each mark stands for, mark 1 first: from the middle of its
+   * start to the middle of the next mark's start (the top mark: to the Tank
+   * Capacity). Uneven when the top bars drain faster than the middle ones.
+   */
+  fuelPerMark: number[];
+  /** The level below which the gauge shows Reserve; never above mark 1's start. */
+  reserveBelow: LevelSpan;
+}
+
 /**
  * The fuel-estimate section of a Vehicle's analytics (ADR 0004), re-solved
  * from the whole history on every call.
@@ -208,6 +238,11 @@ export interface FuelEstimate {
   effectiveTankCapacity: number | null;
   /** Every Fill-Up treated as a Full Fill, in tank order. */
   fullFills: FullFillUse[];
+  /**
+   * The Gauge Curve, once the Vehicle has a gauge, a Tank Capacity and Gauge
+   * Readings that fit the history; null otherwise.
+   */
+  gaugeCurve: GaugeCurve | null;
 }
 
 export interface VehicleAnalytics {
