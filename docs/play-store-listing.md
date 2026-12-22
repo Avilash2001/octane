@@ -96,12 +96,15 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 ---
 
 ## 4. Data Safety Form Answers
-- **Does your app collect or share any of the required user data types?** `Yes` (optional email if the user creates a Sync Profile, and optional approximate location for local fuel price lookup).
+- **Does your app collect or share any of the required user data types?** `Yes` (optional approximate location for local fuel prices and, if the user creates a Sync Profile, their email, user ID, fuel purchases and notes).
 - **Is all of the user data collected by your app encrypted in transit?** `Yes` (HTTPS / TLS to Supabase).
 - **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://octane.avilash.org/delete-account`
 - **Data types:**
   1. **Location → Approximate location:** `Collected` (Optional), `Not shared`, Purpose: `App functionality` (city-level fuel price comparison).
-  2. **Personal info → Email address:** `Collected` (Optional — only if the user creates a Sync Profile), `Not shared`, Purpose: `App functionality, Account management`.
+  2. **Personal info → Email address:** `Collected` (Optional — only if the user creates a Sync Profile), `Not shared`, Purpose: `App functionality`.
+  3. **Personal info → User IDs:** `Collected` (Optional, same as above), `Not shared`, Purpose: `App functionality, Account management`.
+  4. **Financial info → Purchase history:** `Collected` (Optional, only with sync on), `Not shared`, Purpose: `App functionality`. This is each Fill-Up's cost, fuel and station.
+  5. **App activity → Other user-generated content:** `Collected` (Optional, only with sync on), `Not shared`, Purpose: `App functionality`. This is the notes on a Fill-Up.
 
 ---
 
