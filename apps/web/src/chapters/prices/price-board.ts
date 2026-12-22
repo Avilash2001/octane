@@ -1,25 +1,19 @@
 /**
  * What the prices section says for a Rate Sheet, in the app's own words. The
  * build renders it into the page and the browser renders it again from the
- * published sheet (refresh-prices.ts), so the two always read alike. Every
- * price is the one the app would use: core works it out.
+ * published sheet (refresh-prices.ts), so the two always read alike.
  */
-import {
-  resolveLocalFuelPriceQuote,
-  type FuelVariantId,
-  type QuoteRateKind,
-  type RateSheet,
-} from "@octane/core";
+import { indiaAverageRate, type QuoteRateKind, type RateSheet, type RateSheetFuel } from "@octane/core";
 
-/** The Fuel Variants a Rate Sheet prices directly, as the table's columns. */
+/** The fuels a Rate Sheet prices, as the table's columns. */
 export const PRICED_FUELS = [
-  { variant: "petrol_normal", label: "Petrol", unit: "per litre", tone: "var(--variant-petrol)" },
-  { variant: "diesel_normal", label: "Diesel", unit: "per litre", tone: "var(--variant-diesel)" },
-  { variant: "cng", label: "CNG", unit: "per kg", tone: "var(--variant-cng)" },
-] as const satisfies readonly { variant: FuelVariantId; label: string; unit: string; tone: string }[];
+  { fuel: "petrol", label: "Petrol", unit: "per litre", tone: "var(--variant-petrol)" },
+  { fuel: "diesel", label: "Diesel", unit: "per litre", tone: "var(--variant-diesel)" },
+  { fuel: "cng", label: "CNG", unit: "per kg", tone: "var(--variant-cng)" },
+] as const satisfies readonly { fuel: RateSheetFuel; label: string; unit: string; tone: string }[];
 
 /** How the app labels each kind of rate (RATE_KIND_LABELS in its insights-view-model.ts). */
-const RATE_KIND_LABELS: Record<QuoteRateKind, string> = {
+export const RATE_KIND_LABELS: Record<QuoteRateKind, string> = {
   published: "PPAC",
   derived: "Estimated",
   estimated: "Estimated",
@@ -30,12 +24,12 @@ const RATE_KIND_LABELS: Record<QuoteRateKind, string> = {
 export const INDIA_AVERAGE = "India (Avg)";
 
 export interface BoardPrice {
-  /** Names the price on the page, e.g. "Delhi petrol_normal". */
+  /** Names the price on the page, e.g. "Delhi petrol". */
   id: string;
   /** "₹102.12" */
   price: string;
-  /** "PPAC", "Estimated" or "Checked by hand". */
-  label: string;
+  /** Where the price came from; RATE_KIND_LABELS has the words for it. */
+  kind: QuoteRateKind;
 }
 
 export interface BoardRow {
@@ -47,20 +41,17 @@ export interface BoardRow {
 export interface PriceBoard {
   /** The Benchmark Cities in the sheet's order, then India (Avg). */
   rows: BoardRow[];
-  /** When the sheet was last checked; stale once that is over a week ago. */
+  /** When the sheet was last checked and its source; stale once that is over a week ago. */
   checked: { tone: "fresh" | "stale"; text: string };
 }
 
-function rowFor(sheet: RateSheet, place: string, regionLabel: string | null): BoardRow {
+/** One row, from the rate a place has for each fuel. */
+function rowFor(place: string, rateOf: (fuel: RateSheetFuel) => { value: number; kind: QuoteRateKind }): BoardRow {
   return {
     place,
-    prices: PRICED_FUELS.map(({ variant }) => {
-      const quote = resolveLocalFuelPriceQuote({ variant, rateSheet: sheet, regionLabel, volumeUnit: "L" });
-      return {
-        id: `${place} ${variant}`,
-        price: `\u20b9${quote.pricePerLiter.toFixed(2)}`,
-        label: RATE_KIND_LABELS[quote.rateKind],
-      };
+    prices: PRICED_FUELS.map(({ fuel }) => {
+      const { value, kind } = rateOf(fuel);
+      return { id: `${place} ${fuel}`, price: `\u20b9${value.toFixed(2)}`, kind };
     }),
   };
 }
@@ -87,14 +78,19 @@ const STALE_AFTER_MS = 7 * 86_400_000;
 
 function checkedLine(sheet: RateSheet, now: Date): PriceBoard["checked"] {
   const day = indianDay(sheet.checkedAt);
+  // "PPAC" from a credit like "PPAC (Petroleum Planning & Analysis Cell, ...)"
+  const source = sheet.source.split(" (")[0];
   return now.getTime() - Date.parse(sheet.checkedAt) > STALE_AFTER_MS
-    ? { tone: "stale", text: `Prices last checked ${day}, may be out of date` }
-    : { tone: "fresh", text: `Prices checked ${day}` };
+    ? { tone: "stale", text: `Prices last checked ${day}, may be out of date \u00b7 Source: ${source}` }
+    : { tone: "fresh", text: `Prices checked ${day} \u00b7 Source: ${source}` };
 }
 
 export function priceBoard(sheet: RateSheet, now: Date): PriceBoard {
   return {
-    rows: [...sheet.cities.map(({ city }) => rowFor(sheet, city, city)), rowFor(sheet, INDIA_AVERAGE, null)],
+    rows: [
+      ...sheet.cities.map((city) => rowFor(city.city, (fuel) => city[fuel])),
+      rowFor(INDIA_AVERAGE, (fuel) => ({ value: indiaAverageRate(sheet, fuel).value, kind: "estimated" })),
+    ],
     checked: checkedLine(sheet, now),
   };
 }

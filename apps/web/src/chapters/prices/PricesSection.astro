@@ -6,16 +6,9 @@
 // and their date are here before any script, and stay if the download fails.
 import { BUNDLED_RATE_SHEET } from "@octane/core";
 import { links } from "../../site/links.ts";
-import { INDIA_AVERAGE, PRICED_FUELS, priceBoard } from "./price-board.ts";
+import { INDIA_AVERAGE, PRICED_FUELS, RATE_KIND_LABELS, priceBoard } from "./price-board.ts";
 
 const board = priceBoard(BUNDLED_RATE_SHEET, new Date());
-
-/** What each label means (GLOSSARY.md: Published, Derived and Manual Rate). */
-const LABELS = [
-  { label: "PPAC", meaning: "Copied from the Ministry of Petroleum\u2019s daily price table." },
-  { label: "Estimated", meaning: "Worked out from other cities\u2019 prices, so approximate." },
-  { label: "Checked by hand", meaning: "Entered after checking an oil or city gas company\u2019s own price." },
-];
 ---
 
 <section class="prices" id="prices" aria-labelledby="prices-title" data-prices>
@@ -25,26 +18,31 @@ const LABELS = [
       Octane compares what you pay at the pump with your city&rsquo;s Local Benchmark Price. These are those prices, from
       the same Rate Sheet the app downloads.
     </p>
+    {/* What each label means (GLOSSARY.md: Published, Derived and Manual Rate) */}
     <dl class="prices__key">
-      {
-        LABELS.map(({ label, meaning }) => (
-          <div>
-            <dt data-rate-label={label}>{label}</dt>
-            <dd>{meaning}</dd>
-          </div>
-        ))
-      }
+      <div>
+        <dt data-rate-kind="published">{RATE_KIND_LABELS.published}</dt>
+        <dd>Copied from the <a href={links.ppac}>Ministry of Petroleum&rsquo;s daily price table</a>.</dd>
+      </div>
+      <div>
+        <dt data-rate-kind="estimated">{RATE_KIND_LABELS.estimated}</dt>
+        <dd>Moved in step with Delhi&rsquo;s price, or averaged across the cities, so approximate.</dd>
+      </div>
+      <div>
+        <dt data-rate-kind="manual">{RATE_KIND_LABELS.manual}</dt>
+        <dd>Entered after checking an oil or city gas company&rsquo;s own price.</dd>
+      </div>
     </dl>
-    <p class="prices__fine t-caption">Your browser gets them from GitHub Pages, with no user data in the request.</p>
+    <p class="prices__fine t-caption">
+      Your browser asks GitHub Pages for the latest sheet, with no user data in the request.
+    </p>
   </div>
 
   <table class="prices__table">
     <caption>
       <span class="prices__caption">
         <span class="t-micro">Local Benchmark Price</span>
-        <span class="t-caption">
-          <span data-prices-checked={board.checked.tone}>{board.checked.text}</span> &middot; Source: <a href={links.ppac}>PPAC</a>
-        </span>
+        <span class="t-caption" data-prices-checked={board.checked.tone}>{board.checked.text}</span>
       </span>
     </caption>
     <thead>
@@ -67,13 +65,13 @@ const LABELS = [
         board.rows.map(({ place, prices }) => (
           <tr class:list={["prices__row", { "prices__row--average": place === INDIA_AVERAGE }]}>
             <th scope="row">{place}</th>
-            {prices.map(({ id, price, label }) => (
+            {prices.map(({ id, price, kind }) => (
               <td data-price={id}>
                 <span class="prices__price" data-price-value>
                   {price}
                 </span>{" "}
-                <span class="prices__label" data-rate-label={label}>
-                  {label}
+                <span class="prices__label" data-rate-kind={kind}>
+                  {RATE_KIND_LABELS[kind]}
                 </span>
               </td>
             ))}
@@ -200,13 +198,14 @@ const LABELS = [
   }
 
   /* Where a price came from, in the prototype's colours for each source */
-  [data-rate-label] {
+  [data-rate-kind] {
     color: var(--muted);
   }
-  [data-rate-label="PPAC"] {
+  [data-rate-kind="published"] {
     color: var(--emerald);
   }
-  [data-rate-label="Estimated"] {
+  [data-rate-kind="derived"],
+  [data-rate-kind="estimated"] {
     color: var(--sky);
   }
 

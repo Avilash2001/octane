@@ -10,8 +10,8 @@ import { mock, test } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import type { HTMLElement } from "node-html-parser";
-import { builtFiles, builtPage, outPath, textOf } from "./built-site.ts";
-import { RATE_SHEET_URL } from "./outside-world.ts";
+import { LAUNCH_STAGES, builtFiles, builtPage, outPath, textOf } from "./built-site.ts";
+import { RATE_SHEET_URL, absoluteUrlsIn, isConsoleNotice, isOwnUrl, isXmlNamespace } from "./outside-world.ts";
 
 const STAGE = "before-production";
 
@@ -23,6 +23,7 @@ interface Rate {
 }
 interface Sheet {
   checkedAt: string;
+  source: string;
   cities: { city: string; petrol: Rate; diesel: Rate; cng: Rate }[];
 }
 
@@ -128,6 +129,7 @@ const answering = (body: unknown) => async () => Response.json(body);
 function publishedLater(): Sheet {
   const sheet = repoSheet();
   sheet.checkedAt = "2031-03-05T19:00:00.000Z";
+  sheet.source = "The Gazette (Government of India)";
   const city = (name: string) => sheet.cities.find((c) => c.city === name)!;
   city("Delhi").petrol = { value: 123.4, kind: "published", setOn: "2031-03-05" };
   city("Pune").diesel = { value: 98.7, kind: "derived", setOn: "2031-03-05" };
@@ -141,10 +143,10 @@ test("the page downloads the published Rate Sheet and shows its prices, labels a
   assert.equal(shown["Delhi"]![0], "₹123.40 PPAC");
   assert.deepEqual(shown["Pune"]!.slice(1), ["₹98.70 Estimated", "₹87.00 Checked by hand"]);
   // 19:00 UTC on 5 March is already the 6th in India.
-  assert.match(textOf(priceTable(doc)), /Prices checked 6 Mar 2031/);
+  assert.match(textOf(priceTable(doc)), /Prices checked 6 Mar 2031 \u00b7 Source: The Gazette/);
 });
 
-test("the Rate Sheet is the only thing the page requests, with no user data in the request", async () => {
+test("the prices are requested once, from the Rate Sheet's address, with no user data in the request", async () => {
   const { requests } = await visit("2031-03-06T06:00:00Z", answering(publishedLater()));
   assert.deepEqual(
     requests.map((r) => r.url),
@@ -155,6 +157,15 @@ test("the Rate Sheet is the only thing the page requests, with no user data in t
   assert.equal(init.referrerPolicy, "no-referrer", "not even the page it came from");
   assert.deepEqual([init.method ?? "GET", init.headers, init.body], ["GET", undefined, undefined]);
 });
+
+for (const stage of LAUNCH_STAGES) {
+  test(`${stage}: no script on the site knows any other outside address, so none can request one`, () => {
+    const outside = builtFiles(stage, ".js", ".mjs").flatMap(({ path, text }) =>
+      absoluteUrlsIn(text).filter((url) => !isOwnUrl(url) && !isXmlNamespace(url) && !isConsoleNotice(path, url)),
+    );
+    assert.deepEqual([...new Set(outside)], [RATE_SHEET_URL]);
+  });
+}
 
 const FAILURES: Record<string, () => Promise<Response>> = {
   "the network is blocked": async () => {
@@ -189,11 +200,18 @@ test("prices checked over a week ago say they may be out of date, as in the app"
   assert.match(await captionOn("2031-03-12T08:01:00Z"), /Prices last checked 5 Mar 2031, may be out of date/);
 });
 
-test("the built prices say so too, when they are all there is and the build is old", async () => {
-  const { checkedAt } = repoSheet();
-  const muchLater = new Date(Date.parse(checkedAt) + 30 * 86_400_000).toISOString();
-  const { doc } = await visit(muchLater, FAILURES["the network is blocked"]!);
-  assert.ok(
-    textOf(priceTable(doc)).includes(`Prices last checked ${indianDay(checkedAt)}, may be out of date`),
-  );
-});
+const WAITING: Record<string, () => Promise<Response>> = {
+  "the network is blocked": FAILURES["the network is blocked"]!,
+  "the network has not answered yet": () => new Promise(() => {}),
+};
+
+for (const [wait, network] of Object.entries(WAITING)) {
+  test(`when ${wait}, an old build's own prices say they may be out of date`, async () => {
+    const { checkedAt } = repoSheet();
+    const muchLater = new Date(Date.parse(checkedAt) + 30 * 86_400_000).toISOString();
+    const { doc } = await visit(muchLater, network);
+    assert.ok(
+      textOf(priceTable(doc)).includes(`Prices last checked ${indianDay(checkedAt)}, may be out of date`),
+    );
+  });
+}

@@ -4,7 +4,7 @@
  * with. If it cannot be had, the built ones stay, with their own date.
  */
 import { BUNDLED_RATE_SHEET, checkRateSheet, chooseRateSheet, type RateSheet } from "@octane/core";
-import { priceBoard, type PriceBoard } from "./price-board.ts";
+import { RATE_KIND_LABELS, priceBoard, type PriceBoard } from "./price-board.ts";
 
 /** The address the app downloads from too (ADR 0003, ADR 0006). */
 const RATE_SHEET_URL = "https://avilash2001.github.io/octane/rate-sheet-v1.json";
@@ -29,22 +29,25 @@ function show(section: Element, board: PriceBoard): void {
     checked.setAttribute("data-prices-checked", board.checked.tone);
   }
 
-  for (const { id, price, label } of board.rows.flatMap((row) => row.prices)) {
+  for (const { id, price, kind } of board.rows.flatMap((row) => row.prices)) {
     // A city newer than this build has no row yet: the commit that adds it rebuilds the site.
     const cell = section.querySelector(`[data-price="${id}"]`);
-    const labelled = cell?.querySelector("[data-rate-label]");
     const value = cell?.querySelector("[data-price-value]");
-    if (!labelled || !value) continue;
+    const label = cell?.querySelector("[data-rate-kind]");
+    if (!value || !label) continue;
     value.textContent = price;
-    labelled.textContent = label;
-    labelled.setAttribute("data-rate-label", label);
+    label.textContent = RATE_KIND_LABELS[kind];
+    label.setAttribute("data-rate-kind", kind);
   }
 }
 
 export async function refreshPrices(section: Element): Promise<void> {
-  const published = await downloadRateSheet().catch((error: unknown) => {
+  // The built prices may have gone out of date since the build, and the download may never answer.
+  show(section, priceBoard(BUNDLED_RATE_SHEET, new Date()));
+  try {
+    const published = await downloadRateSheet();
+    show(section, priceBoard(chooseRateSheet(published, BUNDLED_RATE_SHEET), new Date()));
+  } catch (error) {
     console.warn("The published Rate Sheet could not be used, so the prices are the ones this page was built with.", error);
-    return null;
-  });
-  show(section, priceBoard(chooseRateSheet(published, BUNDLED_RATE_SHEET), new Date()));
+  }
 }
