@@ -28,6 +28,8 @@ export function isAllowedOutsideLink(url: string): boolean {
     url === "https://play.google.com/store/apps/details?id=com.octane.fueltracker" ||
     url.startsWith("https://play.google.com/store/apps/details?id=com.octane.fueltracker&") ||
     url === "https://play.google.com/apps/testing/com.octane.fueltracker" ||
+    // the closed test's Google Group, which testers join first
+    url === "https://groups.google.com/g/octane-india-testers" ||
     // PPAC, the price source
     atOrUnder(url, "https://ppac.gov.in") ||
     atOrUnder(url, "https://www.ppac.gov.in")
