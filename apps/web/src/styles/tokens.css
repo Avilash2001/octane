@@ -16,6 +16,8 @@
   --hair-bright: rgba(255, 255, 255, 0.16);
   --specular: rgba(255, 255, 255, 0.22);
   --ivory: #f5f1e8;
+  /* Long-form reading text (the legal pages): softer than ivory, stronger than muted */
+  --ivory-soft: #cfcabe;
   --muted: #a39e93;
   --subtle: #6e6a61;
   --ink: #0a0a0c;

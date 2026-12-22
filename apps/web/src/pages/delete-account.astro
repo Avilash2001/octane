@@ -1,0 +1,145 @@
+---
+// Account Deletion (spec #63, story 65). Google Play's Data Safety form links
+// here, so it must keep naming the app and its developer as the listing does,
+// and keep both routes: in the app, and by request without it. Its words change
+// together with what the app deletes (docs/RELEASE_HANDOFF.md, section 2).
+import LegalLayout from "../layouts/LegalLayout.astro";
+import NeoButton from "../components/NeoButton.astro";
+import { DELETION_SUBJECT, OWNER_EMAIL, links } from "../site/links.ts";
+
+const sections = {
+  inApp: { id: "delete-in-the-app", title: "1. Delete in the app" },
+  byRequest: { id: "request-deletion", title: "2. Request deletion without the app" },
+  whatGoes: { id: "deleted-and-kept", title: "3. What is deleted and what is kept" },
+};
+---
+
+<LegalLayout
+  title="Account & Data Deletion"
+  description="How to delete your Octane Sync Profile and data, in the app or by request, and what is kept."
+  path={links.deleteAccount}
+  sections={Object.values(sections)}
+>
+  <p class="t-caption listing">Octane — Fuel &amp; Mileage Tracker · Developer: Avilash2001</p>
+  <p>This page explains how to delete your data from <strong>Octane — Fuel &amp; Mileage Tracker</strong>, published on Google Play by <strong>Avilash2001</strong>, and what is kept afterwards.</p>
+  <p>Octane works without an account. Its only account is the optional <strong>Sync Profile</strong> (an email and password) that syncs your Vehicles and Fill-Ups between your phones. If you never signed in, none of your data is on our servers.</p>
+
+  <h2 id={sections.inApp.id}>{sections.inApp.title}</h2>
+  <p>Both actions are in Octane’s Settings: open the <b>Garage</b> tab, tap the <b>gear</b> next to the title, and scroll to <b>Danger Zone</b>. Both take effect immediately and can’t be undone.</p>
+
+  <section class="entry">
+    <h3>Delete Account</h3>
+    <p class="entry__what">Delete your Sync Profile</p>
+    <p>Deletes your Sync Profile and every Vehicle and Fill-Up stored in the cloud. Shown only while you’re signed in.</p>
+    <ol>
+      <li>Go to <b>Settings → Danger Zone → Delete Account</b>.</li>
+      <li>Enter your Sync Profile password.</li>
+      <li>Choose whether to <strong>also erase data on this phone</strong> (ticked by default). Untick it to keep using Octane on this phone without an account.</li>
+      <li>Tap <b>Delete Account</b>. You’re signed out once it’s done.</li>
+    </ol>
+    <p class="note">This needs an internet connection. If the password is wrong or the cloud can’t be reached, nothing is deleted and Octane tells you why.</p>
+  </section>
+
+  <section class="entry">
+    <h3>Erase Data</h3>
+    <p class="entry__what">Delete your data, keep your Sync Profile</p>
+    <p>Removes every Vehicle and Fill-Up from this phone, the Sample Garage included. When you’re signed in, it also removes them from the cloud and from your other phones the next time they sync. Your Sync Profile stays and you stay signed in.</p>
+    <ol>
+      <li>Go to <b>Settings → Danger Zone → Erase Data</b>.</li>
+      <li>Check the counts in the confirmation and tap <b>Erase</b>.</li>
+    </ol>
+    <p class="note">When signed in, the cloud is erased first. If it can’t be reached, nothing is erased, on the phone or in the cloud. Erase Data is offered only while this phone holds data: on a new or empty phone, tap <b>Sync Now</b> in <b>Settings → Sync Profile</b> first, so the phone holds your cloud data and the counts are right.</p>
+  </section>
+
+  <h2 id={sections.byRequest.id}>{sections.byRequest.title}</h2>
+  <p>If you no longer have Octane installed, ask the developer to delete your data:</p>
+  <ol>
+    <li>Email <a href={links.deletionEmail}>{OWNER_EMAIL}</a> from the email address of your Sync Profile, with the subject <code>{DELETION_SUBJECT}</code>.</li>
+    <li>Say what you want deleted: your <strong>whole Sync Profile</strong> (the same as Delete Account), or <strong>only your cloud Vehicles and Fill-Ups</strong> (the same as Erase Data, keeping the Sync Profile).</li>
+    <li>We confirm the request comes from the Sync Profile’s owner, carry it out within <strong>7 days</strong>, and reply when it’s done.</li>
+  </ol>
+  <p class="request"><NeoButton href={links.deletionEmail}>Email a request</NeoButton></p>
+  <p class="note">Can’t email? Open an issue at <a href={links.issues}>github.com/Avilash2001/octane/issues</a>. GitHub issues are public, so don’t post your email address there: we’ll reply with a private way to confirm the request.</p>
+
+  <h2 id={sections.whatGoes.id}>{sections.whatGoes.title}</h2>
+
+  <section class="entry">
+    <h3>Delete Account, or a request for full deletion</h3>
+    <ul>
+      <li><b class="gone">Deleted:</b> your Sync Profile (email address, user ID and password) and every session it has, on every device.</li>
+      <li><b class="gone">Deleted:</b> every Vehicle and Fill-Up of yours in the cloud, with everything in them: amounts, costs, odometer readings, station names, notes, and the city and approximate coordinates attached to a Fill-Up. Vehicles and Fill-Ups you had already deleted one by one go too.</li>
+      <li><b class="gone">Deleted:</b> the record of when you last used Erase Data.</li>
+      <li><strong>Nothing of yours stays in our database.</strong></li>
+      <li><b class="kept">Kept on your phones:</b> the data on this phone, if you untick “Also erase data on this phone”. Your other phones are signed out when they next sync or renew their sign-in, and keep the data stored on them until you erase it there (Settings → Erase Data) or uninstall Octane.</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h3>Erase Data, or a request for cloud data only</h3>
+    <ul>
+      <li><b class="gone">Deleted:</b> every Vehicle and Fill-Up on this phone.</li>
+      <li><b class="gone">Deleted, when signed in:</b> every Vehicle and Fill-Up of yours in the cloud, with everything in them, including ones you had already deleted one by one.</li>
+      <li><b class="gone">Deleted on your other phones:</b> their copies, the next time each one syncs. A phone keeps only what was added or changed on it since its own last sync, which it then syncs as usual; a phone that has never synced keeps everything. Your other phones need Octane 0.3.0 or later for this: update them before erasing, or an older version may sync the data back.</li>
+      <li><b class="kept">Kept:</b> your Sync Profile (email address and user ID), so you stay signed in and can keep syncing.</li>
+      <li><b class="kept">Kept:</b> the time of the erase, so your other phones know to erase too. It holds no Vehicle or Fill-Up data, and it’s deleted with your Sync Profile.</li>
+      <li><b class="kept">Kept on the phone:</b> your Benchmark City and app settings.</li>
+    </ul>
+  </section>
+
+  <section class="entry">
+    <h3>Deleting one Vehicle or Fill-Up</h3>
+    <p>Deleting a single Vehicle or Fill-Up hides it, but Octane keeps the deleted record, with its contents, so your other phones learn about the deletion when they sync. When you sync, that record is stored in the cloud too. Use Erase Data or Delete Account to remove those records.</p>
+  </section>
+
+  <section class="entry">
+    <h3>Without a Sync Profile</h3>
+    <p>Everything stays on your phone. Erase Data removes it all, and uninstalling Octane removes it too.</p>
+  </section>
+
+  <p class="note closing">Your cloud data is stored with Supabase, our hosting provider. Deleted data is never restored. Copies in the provider’s routine backups and service logs, if any, expire on the provider’s own schedule.</p>
+  <p><a href={links.privacy}>Octane Privacy Policy</a></p>
+</LegalLayout>
+
+<style>
+  .listing {
+    color: var(--muted);
+  }
+  .entry {
+    margin-top: 2.2em;
+  }
+  .entry h3 {
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 26px;
+    color: var(--ivory);
+  }
+  /* What the action does, in crimson as in the app's Danger Zone. */
+  .entry__what {
+    margin: 2px 0 0.8em;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 22px;
+    color: var(--crimson);
+  }
+  .entry h3 + ul,
+  .entry h3 + p:not(.entry__what) {
+    margin-top: 0.7em;
+  }
+  .gone {
+    color: var(--crimson);
+  }
+  .kept {
+    color: var(--emerald);
+  }
+  .note {
+    font-size: 0.94rem;
+    line-height: 1.65;
+    color: var(--muted);
+  }
+  .request {
+    margin-block: 1.6em;
+  }
+  .closing {
+    margin-top: 2.6em;
+  }
+</style>

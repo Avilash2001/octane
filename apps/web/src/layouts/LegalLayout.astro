@@ -1,0 +1,146 @@
+---
+// The long-form pages people read for facts: the privacy policy and Account
+// Deletion (spec #63, stories 63 and 65). On desktop the title and the list of
+// sections stay beside the text; on phones they come before it.
+//
+// The slot takes plain HTML or Markdown output; its elements are styled here.
+import BaseLayout from "./BaseLayout.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { site } from "../content/site.ts";
+
+interface Props {
+  title: string;
+  description: string;
+  /** The page's address on the site, e.g. "/privacy". */
+  path: string;
+  /** The page's h2 headings, in order, for the list of sections. */
+  sections: ReadonlyArray<{ id: string; title: string }>;
+}
+
+const { title, description, path, sections } = Astro.props;
+---
+
+<BaseLayout title={`${title} \u00b7 ${site.name}`} description={description} path={path}>
+  <SiteHeader />
+  <main id="main" class="legal">
+    <div class="legal__aside">
+      <h1 class="legal__title">{title}</h1>
+      <nav class="legal__contents" aria-label="On this page">
+        <ul>
+          {
+            sections.map((s) => (
+              <li>
+                <a href={`#${s.id}`}>{s.title}</a>
+              </li>
+            ))
+          }
+        </ul>
+      </nav>
+    </div>
+    <div class="legal__body">
+      <slot />
+    </div>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .legal {
+    padding: calc(var(--header-h) + 34px) var(--gut) 88px;
+  }
+  .legal__title {
+    font: 700 clamp(2.3rem, 4.2vw, 3.25rem) / 1.08 var(--f-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .legal__contents ul {
+    margin: 26px 0 0;
+    padding: 0;
+    list-style: none;
+    border-bottom: 1px solid var(--hair);
+  }
+  .legal__contents a {
+    display: block;
+    padding: 11px 0;
+    border-top: 1px solid var(--hair);
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .legal__contents a:hover {
+    color: var(--ivory);
+  }
+
+  .legal__body {
+    margin-top: 44px;
+    max-width: 68ch;
+    font-size: 1.0625rem;
+    line-height: 1.7;
+    color: var(--ivory-soft);
+    overflow-wrap: break-word;
+  }
+
+  @media (min-width: 900px) {
+    .legal {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(0, 68ch);
+      column-gap: clamp(56px, 8vw, 140px);
+      align-items: start;
+      padding-top: calc(var(--header-h) + 72px);
+      padding-bottom: 160px;
+      /* The text column's ch must be the body's, not the browser default. */
+      font-size: 1.0625rem;
+    }
+    .legal__aside {
+      position: sticky;
+      top: calc(var(--header-h) + 72px);
+      max-width: 400px;
+    }
+    .legal__body {
+      margin-top: 0;
+    }
+  }
+</style>
+
+<!-- What comes in through the slot. Unscoped, so a page's own scoped classes win over it. -->
+<style is:global>
+  .legal__body :is(p, ul, ol) + :is(p, ul, ol) {
+    margin-top: 1.1em;
+  }
+  .legal__body h2 {
+    margin: 2.6em 0 0.8em;
+    padding-top: 1.3em;
+    border-top: 1px solid var(--hair);
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 28px;
+    letter-spacing: -0.4px;
+    color: var(--ivory);
+    scroll-margin-top: var(--header-h);
+  }
+  .legal__body :is(ul, ol) {
+    margin: 0;
+    padding-left: 1.35em;
+  }
+  .legal__body li + li {
+    margin-top: 0.7em;
+  }
+  .legal__body li::marker {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .legal__body :is(strong, b) {
+    font-weight: 700;
+    color: var(--ivory);
+  }
+  .legal__body code {
+    font: 500 0.88em var(--f-mono);
+    color: var(--ivory);
+  }
+  .legal__body :is(p, li) > a {
+    color: var(--ivory);
+    overflow-wrap: anywhere;
+  }
+</style>

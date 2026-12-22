@@ -1,0 +1,70 @@
+---
+// A page with one thing to say and one way on, set in the middle of the screen
+// like the app's "Fill-Up Sealed": email-confirmed and the 404 page. The mark
+// or figure goes in the "figure" slot; small print goes in the default slot,
+// under the button.
+import BaseLayout from "./BaseLayout.astro";
+import NeoButton from "../components/NeoButton.astro";
+import SiteHeader from "../components/SiteHeader.astro";
+import SiteFooter from "../components/SiteFooter.astro";
+import { site } from "../content/site.ts";
+
+interface Props {
+  /** The browser tab's title, before "· Octane"; the heading unless given. */
+  title?: string;
+  heading: string;
+  text: string;
+  action: { label: string; href: string };
+  /** The page's address on the site, e.g. "/email-confirmed". */
+  path: string;
+  noindex?: boolean;
+}
+
+const { heading, title = heading, text, action, path, noindex } = Astro.props;
+---
+
+<BaseLayout title={`${title} \u00b7 ${site.name}`} description={text} path={path} noindex={noindex}>
+  <SiteHeader />
+  <main id="main" class="moment">
+    <slot name="figure" />
+    <h1 class="moment__heading">{heading}</h1>
+    <p class="moment__text">{text}</p>
+    <NeoButton class="moment__action" href={action.href}>{action.label}</NeoButton>
+    <div class="moment__note"><slot /></div>
+  </main>
+  <SiteFooter />
+</BaseLayout>
+
+<style>
+  .moment {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 88svh;
+    padding: calc(var(--header-h) + 24px) var(--gut) 72px;
+    text-align: center;
+  }
+  .moment__heading {
+    max-width: 16ch;
+    font: 700 clamp(2.3rem, 4.2vw, 3.25rem) / 1.08 var(--f-display);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  .moment__text {
+    max-width: 44ch;
+    margin-top: 18px;
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--ivory-soft);
+  }
+  .moment__action {
+    margin-top: 32px;
+  }
+  .moment__note {
+    max-width: 44ch;
+    margin-top: 26px;
+    font-size: 14px;
+    line-height: 22px;
+    color: var(--muted);
+  }
+</style>

@@ -8,17 +8,28 @@
 const REPO = "https://github.com/Avilash2001/octane";
 const PLAY_PACKAGE = "com.octane.fueltracker";
 
+/** Where people write for deletion requests and privacy questions. */
+export const OWNER_EMAIL = "avilashghosh2001@gmail.com";
+export const DELETION_SUBJECT = "Octane Account Deletion Request";
+
 /** The GitHub issue where something was specced or is tracked. */
 export const issue = (n: number): string => `${REPO}/issues/${n}`;
 
 export const links = {
-  // Pages on this site (spec #63, "Pages on the site"; #65 builds them)
+  // Pages on this site (spec #63, "Pages on the site")
   home: "/",
   privacy: "/privacy",
   deleteAccount: "/delete-account",
 
+  // Account Deletion without the app: an email with its address and subject filled in
+  deletionEmail: `mailto:${OWNER_EMAIL}?subject=${encodeURIComponent(DELETION_SUBJECT)}`,
+
+  // The Octane app itself, by its deep-link scheme (`scheme` in apps/mobile/app.json)
+  openApp: "octane://",
+
   // The repo, its issue forms and the good first issue list
   repo: REPO,
+  issues: `${REPO}/issues`,
   featureRequest: `${REPO}/issues/new?template=feature_request.yml`,
   bugReport: `${REPO}/issues/new?template=bug_report.yml`,
   contributing: `${REPO}/blob/main/CONTRIBUTING.md`,

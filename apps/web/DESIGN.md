@@ -10,6 +10,7 @@ colors:
   hairline-bright: "rgba(255, 255, 255, 0.16)"
   specular-top: "rgba(255, 255, 255, 0.22)"
   ivory: "#F5F1E8"
+  ivory-soft: "#CFCABE"
   ivory-muted: "#A39E93"
   ivory-subtle: "#6E6A61"
   ink: "#0A0A0C"
@@ -172,7 +173,7 @@ A restrained palette: tinted obsidian neutrals, one champagne accent, and semant
 - **Obsidian Canvas** (obsidian-canvas): the page itself.
 - **Obsidian Elevated / Surface / Raised** (obsidian-elevated, obsidian-surface, obsidian-raised): three steps of tonal lift for sheets, fields and pressed-out controls.
 - **Hairline / Hairline Bright** (hairline, hairline-bright): every rule, divider and field outline. Specular Top is the bright top edge of a Vehicle Pass.
-- **Ivory** (ivory): primary text and big numerals. **Muted Ivory** (ivory-muted): secondary text. **Subtle Ivory** (ivory-subtle): mono labels and tertiary text, large or uppercase only.
+- **Ivory** (ivory): primary text and big numerals. **Soft Ivory** (ivory-soft): long-form reading text on the legal pages, where full ivory glares. **Muted Ivory** (ivory-muted): secondary text. **Subtle Ivory** (ivory-subtle): mono labels and tertiary text, large or uppercase only.
 - **Ink** (ink): text on champagne.
 
 ### Semantic
