@@ -8,21 +8,6 @@ import { links } from "../site/links.ts";
 /** Facts about Octane that anyone can check, next to the closing call to action. */
 export const proofPoints = ["Open source, MIT", "No ads", "No account needed", "Works offline", "Free"] as const;
 
-/**
- * How to join the closed test (story 56), for the closing before production.
- * The group is named, not linked: groups.google.com is not in the spec's
- * outside links.
- */
-export const howToJoinClosedTest = {
-  title: "How to join the closed test",
-  who: "It runs in India, on Android 8.0 or later.",
-  steps: [
-    "Join the Google Group \u201cOctane India Testers\u201d with the Google account you use on Google Play.",
-    "Open \u201cJoin the closed test\u201d with the same account, and become a tester.",
-    "Install Octane from Google Play.",
-  ],
-} as const;
-
 export interface WayToHelp {
   label: string;
   note: string;

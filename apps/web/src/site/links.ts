@@ -46,4 +46,6 @@ export const links = {
   // Google Play
   playStore: `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}`,
   closedTest: `https://play.google.com/apps/testing/${PLAY_PACKAGE}`,
+  // The closed test's Google Group: the opt-in link works only for its members
+  testersGroup: "https://groups.google.com/g/octane-india-testers",
 } as const;

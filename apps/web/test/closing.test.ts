@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { builtPage, textOf, type LaunchStage } from "./built-site.ts";
 
 const REPO = "https://github.com/Avilash2001/octane";
+const TESTERS_GROUP = "https://groups.google.com/g/octane-india-testers";
 
 /** The section of the landing page under this h2. (The hero says the headline too, but as the h1.) */
 function sectionUnder(stage: LaunchStage, title: string) {
@@ -42,14 +43,18 @@ test("the closing states the facts anyone can check", () => {
 test("the closing's call to action follows the launch setting", () => {
   const linkNames = (stage: LaunchStage) => closing(stage).querySelectorAll("a").map(textOf);
   assert.match(textOf(closing("before-production")), /Coming to Google Play/);
-  assert.deepEqual(linkNames("before-production"), ["Join the closed test"]);
+  assert.deepEqual(linkNames("before-production"), ["Join the closed test", "Octane India Testers"]);
   assert.deepEqual(linkNames("in-production"), ["Get it on Google Play", "Rate it on Google Play"]);
 });
 
 test("before production, the closing gives the steps to join the closed test; in production they are gone", () => {
-  const steps = closing("before-production").querySelectorAll("ol li").map(textOf);
+  const joinSteps = closing("before-production").querySelector("ol")!;
+  const steps = joinSteps.querySelectorAll("li").map(textOf);
   assert.equal(steps.length, 3);
   assert.match(steps[0]!, /Google Group.*Octane India Testers.*Google account/, "membership comes first");
+  assert.deepEqual(joinSteps.querySelectorAll("a").map((a) => [textOf(a), a.getAttribute("href")]), [
+    ["Octane India Testers", TESTERS_GROUP],
+  ]);
   assert.match(steps[1]!, /Join the closed test.*same account/);
   assert.match(steps[2]!, /Install Octane from Google Play/);
   assert.match(textOf(closing("before-production")), /India.*Android 8\.0 or later/, "who can join");
