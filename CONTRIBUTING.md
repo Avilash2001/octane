@@ -58,7 +58,7 @@ pnpm typecheck   # TypeScript, every package
 pnpm lint        # ESLint
 ```
 
-Run all three before you open a pull request. They pass on `main`, and no CI runs them on pull requests yet, so your run is the check.
+Run all three before you open a pull request. They pass on `main`, and GitHub runs them again on every pull request, on Node 24. If this is your first pull request here, those checks wait until the maintainer approves the run.
 
 To test one package, filter it: `pnpm --filter @octane/core test`. The packages are `@octane/core`, `@octane/sync`, `@octane/mobile` and `@octane/web`. To test one file, run it from the repo root: `node --test packages/core/src/__tests__/units.test.ts`.
 
