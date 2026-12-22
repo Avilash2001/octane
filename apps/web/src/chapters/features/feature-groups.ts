@@ -115,7 +115,7 @@ export const featureGroups = [
         issue: 35,
       },
       { name: "Tank Capacity", detail: "With a one-time Capacity Nudge if it is missing.", issue: 35 },
-      { name: "Edit a Vehicle", detail: "Rename, refinish or correct it any time.", issue: 35 },
+      { name: "Edit a Vehicle", detail: "Correct its tank and gauge, name or finish any time.", issue: 35 },
     ],
   },
   {
@@ -165,7 +165,7 @@ export const featureGroups = [
       {
         name: "Erase Data",
         detail: "Removes your Vehicles and Fill-Ups from this phone, the cloud and every synced phone.",
-        issue: 13,
+        issue: 7,
       },
       {
         name: "Account Deletion",

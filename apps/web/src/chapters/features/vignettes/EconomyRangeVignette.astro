@@ -2,19 +2,21 @@
 // The Economy Range engine: the range as a band on the app's 20–60 km/L scale,
 // with Fuel Left and the odometer reading where Reserve should come.
 //
-// The figures are what the engine (packages/core) works out for a simulated
-// scooter with a 5.1 L tank, logging partial fills and Gauge Readings, rounded
-// as the app rounds them.
+// The figures were worked out once with the engine (packages/core), from a
+// simulated scooter with a 5.1 L tank logging partial fills and Gauge Readings,
+// and rounded as the app rounds them.
 import Vignette from "./Vignette.astro";
 
 const range = { middle: 42, spread: 3 };
+const fuelLeft = ["3.1", "4.9"];
+const reserveNear = ["13,630", "13,780"];
 const scale = { from: 20, to: 60, marks: [20, 30, 40, 50, 60] };
 
 const along = (economy: number) => `${((economy - scale.from) / (scale.to - scale.from)) * 100}%`;
 ---
 
 <Vignette
-  description="The Economy Range is 42 km/L give or take 3, a narrow band on a scale from 20 to 60. Fuel Left after the last fill is 3.1 to 4.9 litres, and Reserve should come between 13,630 and 13,780 km on the odometer."
+  description={`The Economy Range is ${range.middle} km/L give or take ${range.spread}, a narrow band on a scale from ${scale.from} to ${scale.to}. Fuel Left after the last fill is ${fuelLeft.join(" to ")} litres, and Reserve should come between ${reserveNear.join(" and ")} km on the odometer.`}
 >
   <div class="engine">
     <div class="engine__range">
@@ -29,8 +31,8 @@ const along = (economy: number) => `${((economy - scale.from) / (scale.to - scal
       {scale.marks.map((mark) => <span class="engine__mark" style={{ left: along(mark) }}>{mark}</span>)}
     </div>
     <div class="engine__tank">
-      <span><span class="app-label">Fuel Left</span> <b>3.1–4.9 L</b></span>
-      <span><span class="app-label">Reserve near</span> <b>13,630–13,780 km</b></span>
+      <span><span class="app-label">Fuel Left</span> <b>{fuelLeft.join("–")} L</b></span>
+      <span><span class="app-label">Reserve near</span> <b>{reserveNear.join("–")} km</b></span>
     </div>
   </div>
 </Vignette>
@@ -62,7 +64,7 @@ const along = (economy: number) => `${((economy - scale.from) / (scale.to - scal
     top: calc(100% + 6px);
     transform: translateX(-50%);
     font: 500 9.5px/1 var(--f-mono);
-    color: var(--subtle);
+    color: var(--muted);
   }
 
   .engine__tank {

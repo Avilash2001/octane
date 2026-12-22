@@ -167,7 +167,7 @@ test("without scripts, every group is on the page to read, and the list leads to
   for (const group of groups()) assert.equal(group.closest("[hidden]"), null, `"${group.id}" is not hidden`);
 });
 
-test("on phones a switcher names the group in view, steps both ways and opens the full list", () => {
+test("the phones' switcher names the group in view, with buttons for the previous, the next and the full list", () => {
   const switcher = section().querySelector("[data-group-switcher]")!;
   const buttons = switcher.querySelectorAll("button");
   const named = (name: RegExp) => buttons.find((b) => name.test(b.getAttribute("aria-label") ?? textOf(b)));

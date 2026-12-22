@@ -20,18 +20,23 @@ export const featureCountRoll: Effect = ({ calm, signal }) => {
   if (calm || !count) return;
   const total = Number(count.textContent);
 
-  const odometer = document.createElement("span");
-  odometer.className = "odometer";
+  const span = (className: string, text = ""): HTMLSpanElement => {
+    const el = document.createElement("span");
+    el.className = className;
+    el.textContent = text;
+    return el;
+  };
+  const odometer = span("odometer");
   odometer.setAttribute("aria-hidden", "true");
-  const drums = Array.from(String(total), (_, i) => {
-    const digits = document.createElement("span");
-    digits.className = "odometer__digits";
+  const drums = [...String(total)].map((finalDigit, i, { length }) => {
+    // Playfair's figures differ in width, so the digit it stops on, unseen, sizes the drum.
+    const drum = span("odometer__drum", finalDigit);
+    const digits = span("odometer__digits");
     // Round the drum once, so 9 rolls on to 0.
-    for (const digit of "01234567890") digits.appendChild(document.createElement("span")).textContent = digit;
-    const drum = odometer.appendChild(document.createElement("span"));
-    drum.className = "odometer__drum";
+    for (const digit of "01234567890") digits.append(span("odometer__digit", digit));
     drum.append(digits);
-    return { digits, unit: 10 ** (String(total).length - 1 - i) };
+    odometer.append(drum);
+    return { digits, unit: 10 ** (length - 1 - i) };
   });
   const turnTo = (value: number): void => {
     // Each digit is 1em tall on its drum (FeaturesChapter.astro).
@@ -60,6 +65,10 @@ export const featureCountRoll: Effect = ({ calm, signal }) => {
 
 /** A group just chosen rises into place, its slice of the app first. Calm: it is simply there. */
 export const featureGroupEntrance: Effect = ({ calm, signal }) => {
+  // GSAP reverts by itself only what an effect makes while it is set up, and entrances come later.
+  const entrances = gsap.context(() => {});
+  signal.addEventListener("abort", () => entrances.revert());
+
   document.querySelector("[data-feature-explorer]")?.addEventListener(
     GROUP_SHOWN,
     (event) => {
@@ -67,11 +76,13 @@ export const featureGroupEntrance: Effect = ({ calm, signal }) => {
       ScrollTrigger.refresh();
       if (calm) return;
       const panel = (event as CustomEvent<HTMLElement>).detail;
-      gsap.fromTo(
-        panel.children,
-        { autoAlpha: 0, y: 10 },
-        { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.03, ease: "expo.out", overwrite: "auto" },
-      );
+      entrances.add(() => {
+        gsap.fromTo(
+          panel.children,
+          { autoAlpha: 0, y: 10 },
+          { autoAlpha: 1, y: 0, duration: 0.5, stagger: 0.03, ease: "expo.out", overwrite: "auto" },
+        );
+      });
     },
     { signal },
   );

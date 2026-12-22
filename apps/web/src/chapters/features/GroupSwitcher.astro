@@ -4,13 +4,13 @@
 // opens the full list of groups. It needs the explorer's script
 // (feature-explorer.ts), so the explorer shows it only while that is running.
 import { featureGroups } from "./feature-groups.ts";
+import { twoDigits } from "./two-digits.ts";
 
 interface Props {
   class?: string;
 }
 
 const { class: className } = Astro.props;
-const twoDigits = (n: number) => String(n).padStart(2, "0");
 ---
 
 <div class:list={["switcher", className]} data-group-switcher>

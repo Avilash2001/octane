@@ -43,6 +43,8 @@ import { featureCount } from "./feature-groups.ts";
     font-size: clamp(6rem, 18vw, 13rem);
     line-height: 0.8;
     letter-spacing: -0.06em;
+    /* The odometer's drums can't kern, so the number doesn't either. */
+    font-kerning: none;
     color: var(--champ);
   }
   .features__what {
@@ -59,10 +61,11 @@ import { featureCount } from "./feature-groups.ts";
     margin-top: clamp(40px, 6vw, 80px);
   }
 
-  /* The odometer that features.motion.ts lays over the count while it rolls.
-     Its first digits sit exactly on the number's own. Each digit has 1em of
-     its drum to itself, and a drum shows a little more than the line's 0.8em,
-     which is shorter than the figures. */
+  /* The odometer that features.motion.ts lays over the count while it rolls. It
+     stops with each digit exactly on the number's own: a drum is as wide as
+     that digit, and the wider ones pass centred over its edges. Each digit has
+     1em of the drum to itself, and the drum shows a little more than the line's
+     0.8em, which the figures overhang. */
   .features__count:global(.is-rolling) {
     color: transparent;
   }
@@ -70,16 +73,19 @@ import { featureCount } from "./feature-groups.ts";
     position: absolute;
     inset: 0;
     display: flex;
-    color: var(--champ);
   }
   .features__count :global(.odometer__drum) {
-    clip-path: inset(0 -0.1em -0.06em);
+    position: relative;
+    clip-path: inset(0 -0.2em -0.06em);
   }
   .features__count :global(.odometer__digits) {
-    display: block;
+    position: absolute;
+    inset: 0 -0.2em auto;
+    text-align: center;
+    color: var(--champ);
     will-change: transform;
   }
-  .features__count :global(.odometer__digits span) {
+  .features__count :global(.odometer__digit) {
     display: block;
     height: 1em;
   }

@@ -6,6 +6,7 @@
  * and works even if the motion layer never loads. It announces each change with
  * a GROUP_SHOWN event, which the motion layer uses to bring the group in.
  */
+import { twoDigits } from "./two-digits.ts";
 
 /** Fired on the explorer when another group comes into view; `detail` is that group's panel. */
 export const GROUP_SHOWN = "octane:group-shown";
@@ -14,8 +15,6 @@ export const GROUP_SHOWN = "octane:group-shown";
 const SWIPE_DISTANCE = 64;
 /** And how much further sideways than up or down. */
 const SWIPE_SLANT = 1.6;
-
-const twoDigits = (n: number) => String(n).padStart(2, "0");
 
 function find<T extends HTMLElement>(root: HTMLElement, selector: string): T {
   const found = root.querySelector<T>(selector);
@@ -30,7 +29,7 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
   const titles = panels.map((panel) => find(panel, "h3"));
 
   const switcher = find(explorer, "[data-group-switcher]");
-  const open = find(switcher, "[data-group-open]");
+  const openButton = find(switcher, "[data-group-open]");
   const place = find(switcher, "[data-group-place]");
   const name = find(switcher, "[data-group-name]");
   const menu = find(switcher, "[data-group-menu]");
@@ -57,7 +56,8 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
     name.textContent = titles[current]!.textContent!.trim();
   };
 
-  const change = (index: number): void => {
+  /** Shows another group and announces it with GROUP_SHOWN. */
+  const switchTo = (index: number): void => {
     show(index);
     explorer.dispatchEvent(new CustomEvent(GROUP_SHOWN, { detail: panels[current] }));
   };
@@ -71,10 +71,12 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
     // A tab leads nowhere, and Lenis would scroll to a link's target.
     tab.removeAttribute("href");
     tab.addEventListener("click", () => {
-      if (i !== current) change(i);
+      if (i !== current) switchTo(i);
     });
   });
   list.addEventListener("keydown", (event) => {
+    // Alt+Left and the like are the browser's.
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     const to = {
       ArrowDown: current + 1,
       ArrowRight: current + 1,
@@ -85,7 +87,7 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
     }[event.key];
     if (to === undefined) return;
     event.preventDefault();
-    change(to);
+    switchTo(to);
     tabs[current]!.focus();
   });
   panels.forEach((panel, i) => {
@@ -98,29 +100,36 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
   /* Phones: the sticky switcher and the swipe. */
   const setMenu = (isOpen: boolean): void => {
     menu.hidden = !isOpen;
-    open.setAttribute("aria-expanded", String(isOpen));
+    openButton.setAttribute("aria-expanded", String(isOpen));
   };
-  const goTo = (index: number): void => {
+  /** Switches group from the switcher or a swipe, which can happen deep in a long group. */
+  const switchOnPhone = (index: number): void => {
     setMenu(false);
-    if (index !== current) change(index);
+    if (index !== current) switchTo(index);
     status.textContent = `Group ${current + 1} of ${panels.length}: ${name.textContent}`;
-    // A reader deep in a long group starts the next one from its top.
-    if (explorer.getBoundingClientRect().top < 0) explorer.scrollIntoView();
+    // The next group is read from its top. With reduced motion the page is simply there.
+    if (explorer.getBoundingClientRect().top < 0) {
+      explorer.scrollIntoView({ behavior: document.documentElement.dataset.motion === "full" ? "smooth" : "auto" });
+    }
   };
-  open.addEventListener("click", () => setMenu(menu.hidden));
+  openButton.addEventListener("click", () => setMenu(menu.hidden));
   for (const step of switcher.querySelectorAll<HTMLButtonElement>("[data-group-step]")) {
-    step.addEventListener("click", () => goTo(current + Number(step.dataset.groupStep)));
+    step.addEventListener("click", () => switchOnPhone(current + Number(step.dataset.groupStep)));
   }
   picks.forEach((pick, i) => {
     pick.addEventListener("click", () => {
-      goTo(i);
-      open.focus({ preventScroll: true });
+      switchOnPhone(i);
+      openButton.focus({ preventScroll: true });
     });
   });
   switcher.addEventListener("keydown", (event) => {
     if (event.key !== "Escape" || menu.hidden) return;
     setMenu(false);
-    open.focus({ preventScroll: true });
+    openButton.focus({ preventScroll: true });
+  });
+  // Tabbing on past the list closes it, or it would cover what has focus next.
+  switcher.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !switcher.contains(event.relatedTarget as Node)) setMenu(false);
   });
   document.addEventListener("click", (event) => {
     if (!switcher.contains(event.target as Node)) setMenu(false);
@@ -141,7 +150,7 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
     const down = event.clientY - swipe.y;
     swipe = null;
     if (Math.abs(across) < SWIPE_DISTANCE || Math.abs(across) < Math.abs(down) * SWIPE_SLANT) return;
-    goTo(current + (across < 0 ? 1 : -1));
+    switchOnPhone(current + (across < 0 ? 1 : -1));
   });
 
   show(0);

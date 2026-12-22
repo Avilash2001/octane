@@ -10,6 +10,7 @@ import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 import { issue } from "../../site/links.ts";
 import { featureGroups, type FeatureGroupId } from "./feature-groups.ts";
 import GroupSwitcher from "./GroupSwitcher.astro";
+import { twoDigits } from "./two-digits.ts";
 import * as vignettes from "./vignettes/index.ts";
 
 interface Props {
@@ -19,7 +20,9 @@ interface Props {
 const { class: className } = Astro.props;
 
 // Partial until #74 adds the other six; a group without one shows its features alone.
-const vignetteOf: Partial<Record<FeatureGroupId, AstroComponentFactory>> = vignettes;
+// An export that is not a group's id fails the typecheck.
+const vignetteOf: Partial<Record<FeatureGroupId, AstroComponentFactory>> =
+  vignettes satisfies Record<Exclude<keyof typeof vignettes, FeatureGroupId>, never>;
 
 const groups = featureGroups.map((group) => ({
   ...group,
@@ -34,7 +37,7 @@ const groups = featureGroups.map((group) => ({
       groups.map((group) => (
         <a class="explorer__entry" href={`#${group.anchor}`}>
           <span>{group.title}</span>{" "}
-          <span class="explorer__size t-mono">{String(group.features.length).padStart(2, "0")}</span>
+          <span class="explorer__size t-mono">{twoDigits(group.features.length)}</span>
         </a>
       ))
     }
@@ -68,9 +71,7 @@ const groups = featureGroups.map((group) => ({
 <script>
   import { startFeatureExplorer } from "./feature-explorer.ts";
 
-  for (const explorer of document.querySelectorAll<HTMLElement>("[data-feature-explorer]")) {
-    startFeatureExplorer(explorer);
-  }
+  startFeatureExplorer(document.querySelector<HTMLElement>("[data-feature-explorer]")!);
 </script>
 
 <style>
@@ -91,7 +92,7 @@ const groups = featureGroups.map((group) => ({
     justify-content: space-between;
     align-items: center;
     gap: 10px;
-    min-height: 64px;
+    min-height: 65px;
     padding: 0 4px 0 18px;
     border-bottom: 1px solid var(--hair);
     font: 700 1.2rem/1.2 var(--f-display);
@@ -177,7 +178,7 @@ const groups = featureGroups.map((group) => ({
   .feature__issue {
     grid-area: 1 / 2 / span 2;
     align-self: start;
-    margin-block: -12px;
+    margin: -12px 0 -12px -10px;
     padding: 14px 0 14px 20px;
     font-size: 12px;
     color: var(--muted);

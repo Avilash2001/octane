@@ -2,22 +2,26 @@
 // Logging at the pump: the Live Readout over the three fields, as Log Fill-Up
 // shows them while the driver types.
 import Vignette from "./Vignette.astro";
+
+const fill = { fuel: 35.8, cost: 3634, odometer: 20415 };
+const pumpUnitPrice = (fill.cost / fill.fuel).toFixed(2);
+const grouped = (n: number) => n.toLocaleString("en-IN");
 ---
 
 <Vignette
-  description="Log Fill-Up. The Live Readout shows a Pump Unit Price of ₹101.51 per litre, 0.9% below the Local Benchmark Price. Under it are the three fields: 35.8 litres of fuel, a cost of 3,634 rupees and an odometer of 20,415 km."
+  description={`Log Fill-Up. The Live Readout shows a Pump Unit Price of ₹${pumpUnitPrice} per litre, 0.9% below the Local Benchmark Price. Under it are the three fields: ${fill.fuel} litres of fuel, a cost of ${grouped(fill.cost)} rupees and an odometer of ${grouped(fill.odometer)} km.`}
 >
   <div class="logging">
     <div class="logging__readout">
       <span class="app-label">Pump Unit Price</span>{" "}
-      <b class="app-metric champ">₹101.51 <small>/L</small></b>{" "}
+      <b class="app-metric champ">₹{pumpUnitPrice} <small>/L</small></b>{" "}
       <span class="logging__benchmark emerald">0.9% below the Local Benchmark Price</span>
     </div>
     <div class="logging__fields">
-      <span class="logging__field"><span class="logging__label">Fuel</span> <b>35.8</b> <small>L</small></span>
-      <span class="logging__field"><span class="logging__label">Cost</span> <b>3634</b> <small>INR</small></span>
+      <span class="logging__field"><span class="logging__label">Fuel</span> <b>{fill.fuel}</b> <small>L</small></span>
+      <span class="logging__field"><span class="logging__label">Cost</span> <b>{fill.cost}</b> <small>INR</small></span>
       <span class="logging__field logging__field--wide">
-        <span class="logging__label">Odometer</span> <b>20415</b> <small>km</small>
+        <span class="logging__label">Odometer</span> <b>{fill.odometer}</b> <small>km</small>
       </span>
     </div>
   </div>

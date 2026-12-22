@@ -7,7 +7,8 @@
 // after "In the app, with sample data:".
 //
 // The slice is drawn with the app's own small type (styles/app-ui.css). Here an
-// .app-metric is as large as the page's figures.
+// .app-metric is as large as the page's figures, and sits in line with its label
+// unless the vignette's own layout says otherwise.
 import "../../../styles/app-ui.css";
 
 interface Props {
@@ -44,6 +45,7 @@ const { description } = Astro.props;
       0 30px 70px -30px rgba(0, 0, 0, 0.9);
   }
   .vignette :global(.app-metric) {
+    display: inline-flex;
     font-size: clamp(2.4rem, 5vw, 3.4rem);
     letter-spacing: -0.03em;
   }
@@ -53,7 +55,7 @@ const { description } = Astro.props;
     bottom: 16px;
     font-size: 9px;
     letter-spacing: 1.4px;
-    color: var(--subtle);
+    color: var(--muted);
   }
 
   @media (min-width: 900px) {
