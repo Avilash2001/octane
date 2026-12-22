@@ -1,67 +1,61 @@
 ---
-// Overview and Insights: a scrubber chart like the app's, which really scrubs
-// (spec #63, story 25). Drag across it with a finger or a mouse, or use the
-// arrow keys, and it reads out any point (scrubber.ts). The app's own two show
-// the Economy Range and Monthly Spend; one of cost per km is the prototype's.
+// Overview and Insights: the app's Monthly Spend, a scrubber chart which really
+// scrubs (spec #63, story 25). Drag across it with a finger or a mouse, or use
+// the arrow keys, and it lights a month and reads it out (scrubber.ts). It opens
+// on the newest month, as the app does.
 //
 // The chart is a drawing. What works is a slider laid over it, see-through, so
 // the keyboard and screen readers get the browser's own. Without scripts the
-// slider and the hint stay hidden and the chart rests on one reading.
-import { smoothLine } from "./smooth-line.ts";
+// slider and the hint stay hidden and the chart rests on the newest month.
 import type { ScrubberReading } from "./scrubber.ts";
 import Vignette from "./Vignette.astro";
 
-/** Cost per km as Octane had it after each Fill-Up. The one on 16 Nov is on the phone's Insights too. */
-const history = [
-  { day: 14, month: "September", costPerKm: 7.03 },
-  { day: 28, month: "September", costPerKm: 6.98 },
-  { day: 12, month: "October", costPerKm: 7.05 },
-  { day: 31, month: "October", costPerKm: 7.31 },
-  { day: 16, month: "November", costPerKm: 7.23 },
-  { day: 28, month: "November", costPerKm: 7.35 },
-  { day: 10, month: "December", costPerKm: 7.46 },
-  { day: 18, month: "December", costPerKm: 7.42 },
+/** Six months of one Vehicle's Fill-Ups, at about Kolkata's price for petrol. */
+const months = [
+  { name: "July", fillUps: 2, litres: 71.4, spent: 8105 },
+  { name: "August", fillUps: 3, litres: 104.8, spent: 11896 },
+  { name: "September", fillUps: 2, litres: 70.2, spent: 7968 },
+  { name: "October", fillUps: 3, litres: 107.6, spent: 12214 },
+  { name: "November", fillUps: 2, litres: 72.9, spent: 8275 },
+  { name: "December", fillUps: 1, litres: 36.4, spent: 4132 },
 ];
-const opensOn = 4;
+const year = 2026;
+const opensOn = months.length - 1;
+const most = Math.max(...months.map(({ spent }) => spent));
 
-/** The SVG's units. The lowest and highest readings keep clear of the plot's floor and top. */
-const plot = { width: 400, height: 90, lowest: 60, highest: 25 };
-const costs = history.map(({ costPerKm }) => costPerKm);
-const [least, most] = [Math.min(...costs), Math.max(...costs)];
-const points = costs.map((cost, i) => ({
-  x: (i / (costs.length - 1)) * plot.width,
-  y: plot.lowest - ((cost - least) / (most - least)) * (plot.lowest - plot.highest),
-}));
-const line = smoothLine(points);
-
-const readings: ScrubberReading[] = history.map(({ day, month, costPerKm }, i) => ({
-  x: points[i]!.x / plot.width,
-  y: points[i]!.y / plot.height,
-  value: `\u20b9${costPerKm.toFixed(2)}`,
-  date: `${day} ${month.slice(0, 3)}`,
-  spoken: `${day} ${month}: \u20b9${costPerKm.toFixed(2)} per km`,
-}));
+const short = (name: string) => name.slice(0, 3);
+const readings: ScrubberReading[] = months.map(({ name, fillUps, litres, spent }, i) => {
+  const value = `\u20b9${spent.toLocaleString("en-IN")}`;
+  const fills = `${fillUps} ${fillUps === 1 ? "Fill-Up" : "Fill-Ups"}`;
+  return {
+    x: (i + 0.5) / months.length,
+    value,
+    date: `${short(name)} ${year} \u00b7 ${fills} \u00b7 ${litres.toFixed(1)} L`,
+    spoken: `${name} ${year}: ${value}, ${fills}, ${litres.toFixed(1)} litres`,
+  };
+});
 const reading = readings[opensOn]!;
 ---
 
-<Vignette
-  description={`Cost per km as a scrubber chart, with a reading after each Fill-Up. ${readings.map(({ spoken }) => spoken).join(", ")}.`}
->
+<Vignette description={`Monthly Spend as a bar chart you can scrub. ${readings.map(({ spoken }) => spoken).join(". ")}.`}>
   <div class="insights">
     <div class="insights__reading">
-      <span class="app-label">Cost per km</span>{" "}
-      <b class="insights__figure app-metric"><span data-scrubber-value>{reading.value}</span> <small>/ km</small></b>{" "}
+      <span class="app-label">Monthly Spend</span>{" "}
+      <b class="insights__figure app-metric" data-scrubber-value>{reading.value}</b>{" "}
       <span class="insights__when">
-        <span data-scrubber-date>{reading.date}</span><span data-scrubber-hint hidden> &middot; drag to read</span>
+        <span data-scrubber-date>{reading.date}</span>{" "}
+        <span class="insights__hint" data-scrubber-hint hidden>drag to read</span>
       </span>
     </div>
-    <div class="insights__plot" style={{ "--x": reading.x, "--y": reading.y }} data-scrubber-plot>
-      <svg viewBox={`0 0 ${plot.width} ${plot.height}`} preserveAspectRatio="none">
-        <path class="insights__area" d={`${line} V ${plot.height} H 0 Z`}></path>
-        <path class="insights__line" d={line}></path>
-      </svg>
-      <span class="insights__rule"></span>
-      <span class="insights__dot"></span>
+    <div class="insights__plot" data-scrubber-plot>
+      {
+        months.map(({ name, spent }, i) => (
+          <span class:list={["insights__month", { "is-read": i === opensOn }]} data-scrubber-mark>
+            <i style={{ height: `${((spent / most) * 100).toFixed(1)}%` }} />
+            <span>{short(name)}</span>
+          </span>
+        ))
+      }
     </div>
   </div>
   <input
@@ -72,7 +66,7 @@ const reading = readings[opensOn]!;
     max={readings.length - 1}
     value={opensOn}
     autocomplete="off"
-    aria-label="Cost per km after each Fill-Up"
+    aria-label="Monthly Spend, month by month"
     aria-valuetext={reading.spoken}
     data-readings={JSON.stringify(readings)}
     data-scrubber-slider
@@ -102,70 +96,69 @@ const reading = readings[opensOn]!;
   .insights__reading .app-label {
     width: 100%;
   }
-  /* Playfair's figures differ in width. Room for the widest reading, ₹6.98 at
-     2.47em, and its unit keeps the date still while the figure changes. */
-  .insights__figure {
-    min-width: calc(2.47em + 42px);
-  }
   .insights__when {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 14px;
     font: 500 12px/1.4 var(--f-mono);
     color: var(--muted);
   }
+  .insights__hint {
+    color: var(--champ);
+  }
+  .insights__hint[hidden] {
+    display: none;
+  }
 
+  /* One column a month: the bar stands on a hairline, its name under it */
   .insights__plot {
-    position: relative;
-    container-type: size;
-    height: 90px;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    height: 100px;
   }
-  .insights__plot svg {
+  .insights__month {
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+    justify-items: center;
+    font: 500 10px/1 var(--f-mono);
+    color: var(--muted);
+  }
+  .insights__month i {
+    align-self: end;
+    width: min(56%, 40px);
+    border: 1px solid var(--hair-bright);
+    border-bottom: 0;
+    border-radius: 4px 4px 0 0;
+    background: var(--surface);
+  }
+  .insights__month > span {
     width: 100%;
-    height: 100%;
-    overflow: visible;
+    padding-top: 9px;
+    border-top: 1px solid var(--hair-bright);
+    text-align: center;
   }
-  .insights__area {
-    fill: rgba(223, 192, 124, 0.14);
+  .insights__month.is-read {
+    color: var(--ivory);
   }
-  .insights__line {
-    fill: none;
-    stroke: var(--champ);
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
+  .insights__month.is-read i {
+    border-color: var(--champ);
+    background: var(--champ);
   }
-
-  /* The reading's place on the line: --x and --y, 0 to 1 across and down the plot */
-  .insights__rule,
-  .insights__dot {
-    position: absolute;
-    top: 0;
-    left: 0;
-  }
-  .insights__rule {
-    width: 1px;
-    height: 100%;
-    background: repeating-linear-gradient(rgba(255, 255, 255, 0.35) 0 3px, transparent 3px 6px);
-    transform: translateX(calc(var(--x) * 100cqi - 50%));
-  }
-  .insights__dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: var(--ivory);
-    transform: translate(calc(var(--x) * 100cqi - 50%), calc(var(--y) * 100cqh - 50%));
-  }
-  /* It glides to the next reading. Calm: it is simply there, as in the app. */
-  :global(:root[data-motion="full"]) :is(.insights__rule, .insights__dot) {
-    transition: transform var(--t-fast) var(--ease-out);
+  /* The light glides from bar to bar. Calm: it is simply there, as in the app. */
+  :global(:root[data-motion="full"]) .insights__month i {
+    transition:
+      background-color var(--t-fast) var(--ease-out),
+      border-color var(--t-fast) var(--ease-out);
   }
 
-  /* The slider lies over the plot, as tall as it. Its thumb is 20px wide and it
-     reaches 10px past the plot at each end, so the thumb's middle travels
-     exactly the plot. */
+  /* The slider lies over the plot, as tall as it, and see-through. */
   .insights__slider {
     position: absolute;
     bottom: 0;
-    left: -10px;
-    width: calc(100% + 20px);
-    height: 90px;
+    left: 0;
+    width: 100%;
+    height: 100px;
     margin: 0;
     appearance: none;
     background: none;

@@ -18,9 +18,11 @@ const CHART = { left: 20, width: 350 };
 const text = (el: Element | null | undefined) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
 
 interface Insights {
-  /** What the slice's figure and its date read now, e.g. "₹7.23 / km" and "16 Nov". */
+  /** What the slice's figure and its month read now, e.g. "₹4,132" and "Dec 2026 · 1 Fill-Up · 36.4 L". */
   figure(): string;
   date(): string;
+  /** The month whose bar is lit. */
+  lit(): string[];
   /** Whether the slice says it can be dragged. */
   invites(): boolean;
   control: HTMLInputElement;
@@ -81,7 +83,7 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
     el.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, clientX, clientY }), pointer));
   };
 
-  const reading = /(₹[\d.]+ ?\/ km) (\d+ \w{3})/;
+  const reading = /(₹[\d,]+) (\w{3} \d{4} · \d+ Fill-Ups? · [\d.]+ L)/;
   const shown = () => {
     const drawing = slice.querySelector('[aria-hidden="true"]')!.cloneNode(true) as Element;
     drawing.querySelectorAll("[hidden]").forEach((el) => el.remove());
@@ -95,6 +97,7 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
   return {
     figure: () => read()[1]!,
     date: () => read()[2]!,
+    lit: () => [...slice.querySelectorAll("[data-scrubber-mark].is-read")].map(text),
     invites: () => /drag to read/.test(shown()),
     control,
     key(key) {
@@ -120,71 +123,74 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
   };
 }
 
-test("the Insights slice reads out one point of its cost per km", async (t) => {
+test("the Insights slice opens on the newest month's spend, as the app does", async (t) => {
   const insights = await open(t);
-  assert.equal(insights.date(), "16 Nov");
-  assert.equal(insights.figure(), "₹7.23 / km");
+  assert.equal(insights.figure(), "₹4,132");
+  assert.equal(insights.date(), "Dec 2026 · 1 Fill-Up · 36.4 L");
+  assert.deepEqual(insights.lit(), ["Dec"]);
   assert.equal(insights.group(), "Overview and Insights");
 });
 
 for (const pointerType of ["mouse", "touch"]) {
-  test(`dragging across the chart by ${pointerType} reads the nearest point`, async (t) => {
+  test(`dragging across the chart by ${pointerType} reads the bar under it`, async (t) => {
     const insights = await open(t);
-    const at = () => `${insights.date()}: ${insights.figure()}`;
+    const at = () => `${insights.lit().join()}: ${insights.figure()}`;
 
     insights.point("pointerdown", 0, pointerType);
-    insights.point("pointermove", 0.46, pointerType);
-    assert.equal(at(), "31 Oct: ₹7.31 / km");
+    insights.point("pointermove", 0.3, pointerType);
+    assert.equal(at(), "Aug: ₹11,896");
+    insights.point("pointermove", 0.35, pointerType);
+    assert.equal(at(), "Sep: ₹7,968", "a new bar starts a third of the way across");
     insights.point("pointermove", 1, pointerType);
-    assert.equal(at(), "18 Dec: ₹7.42 / km");
+    assert.equal(at(), "Dec: ₹4,132");
     insights.point("pointermove", 1.3, pointerType);
-    assert.equal(at(), "18 Dec: ₹7.42 / km", "past the end it holds the last point");
+    assert.equal(at(), "Dec: ₹4,132", "past the end it holds the last bar");
+    insights.point("pointermove", 0.75, pointerType);
 
-    insights.point("pointerup", 1.3, pointerType);
+    insights.point("pointerup", 0.75, pointerType);
     insights.point("pointermove", 0.2, pointerType);
-    assert.equal(at(), "18 Dec: ₹7.42 / km", "once let go, it stays");
-    assert.equal(insights.spoken(), "18 December: ₹7.42 per km", "and a screen reader hears the same");
+    assert.equal(at(), "Nov: ₹8,275", "once let go, it stays");
+    assert.equal(insights.spoken(), "November 2026: ₹8,275, 2 Fill-Ups, 72.9 litres", "and a screen reader hears the same");
   });
 }
 
-test("a press with the mouse reads the point under it, and so does a tap", async (t) => {
+test("a press with the mouse reads the bar under it, and so does a tap", async (t) => {
   const insights = await open(t);
   insights.point("pointerdown", 0, "mouse");
-  assert.equal(insights.date(), "14 Sep", "at once");
+  assert.deepEqual(insights.lit(), ["Jul"], "at once");
   insights.point("pointerup", 0, "mouse");
 
-  insights.point("pointerdown", 0.86, "touch");
-  insights.point("pointerup", 0.86, "touch");
-  assert.equal(insights.date(), "10 Dec");
+  insights.point("pointerdown", 0.6, "touch");
+  insights.point("pointerup", 0.6, "touch");
+  assert.deepEqual(insights.lit(), ["Oct"]);
 });
 
 test("scrolling the page by a finger that lands on the chart leaves its reading alone", async (t) => {
   const insights = await open(t);
-  insights.point("pointerdown", 0.95, "touch", 80);
-  insights.jump(7);
-  insights.point("pointermove", 0.98, "touch", 40);
-  assert.equal(insights.date(), "16 Nov", "while the finger moves up");
+  insights.point("pointerdown", 0.05, "touch", 80);
+  insights.jump(0);
+  insights.point("pointermove", 0.02, "touch", 40);
+  assert.deepEqual(insights.lit(), ["Dec"], "while the finger moves up");
   // The browser takes the touch over once it scrolls.
-  insights.point("pointercancel", 0.98, "touch", 40);
-  assert.equal(insights.spoken(), "16 November: ₹7.23 per km");
+  insights.point("pointercancel", 0.02, "touch", 40);
+  assert.equal(insights.spoken(), "December 2026: ₹4,132, 1 Fill-Up, 36.4 litres");
 
-  insights.key("ArrowRight");
-  assert.equal(insights.date(), "28 Nov", "and the keys go on from the same point");
+  insights.key("ArrowLeft");
+  assert.deepEqual(insights.lit(), ["Nov"], "and the keys go on from the same bar");
 });
 
-test("the arrow keys read point by point, and a screen reader hears each one", async (t) => {
+test("the arrow keys read bar by bar, and a screen reader hears each one", async (t) => {
   const insights = await open(t);
   assert.ok(insights.control.getAttribute("aria-label"), "the slider has a name");
   assert.equal(insights.control.closest('[hidden], [aria-hidden="true"], [tabindex="-1"]'), null, "and takes focus");
-  assert.equal(insights.spoken(), "16 November: ₹7.23 per km");
+  assert.equal(insights.spoken(), "December 2026: ₹4,132, 1 Fill-Up, 36.4 litres");
 
-  insights.key("ArrowRight");
-  assert.deepEqual([insights.date(), insights.figure()], ["28 Nov", "₹7.35 / km"]);
-  assert.equal(insights.spoken(), "28 November: ₹7.35 per km");
-  insights.key("Home");
-  assert.equal(insights.spoken(), "14 September: ₹7.03 per km");
   insights.key("ArrowLeft");
-  assert.equal(insights.date(), "14 Sep", "it stops at the first point");
+  assert.deepEqual([insights.lit(), insights.figure()], [["Nov"], "₹8,275"]);
+  insights.key("Home");
+  assert.equal(insights.spoken(), "July 2026: ₹8,105, 2 Fill-Ups, 71.4 litres");
+  insights.key("ArrowLeft");
+  assert.deepEqual(insights.lit(), ["Jul"], "it stops at the first bar");
 });
 
 test("scrubbing never changes group, while a swipe anywhere else in the group still does", async (t) => {
@@ -192,7 +198,7 @@ test("scrubbing never changes group, while a swipe anywhere else in the group st
   insights.point("pointerdown", 0.9, "touch");
   insights.point("pointermove", 0.1, "touch");
   insights.point("pointerup", 0.1, "touch");
-  assert.equal(insights.date(), "28 Sep");
+  assert.deepEqual(insights.lit(), ["Jul"]);
   assert.equal(insights.group(), "Overview and Insights");
 
   insights.swipeLeftBesideTheChart();
@@ -206,7 +212,7 @@ test("the slice says in words every reading the chart holds", async (t) => {
     assert.ok(insights.description.includes(insights.spoken()!), `${insights.spoken()} in: ${insights.description}`);
     insights.key("ArrowRight");
   }
-  assert.equal(insights.date(), "18 Dec", "that was all of them");
+  assert.deepEqual(insights.lit(), ["Dec"], "that was all of them");
 });
 
 test("the slice says it can be dragged only once it can: without scripts it is a plain drawing", async (t) => {
@@ -215,5 +221,6 @@ test("the slice says it can be dragged only once it can: without scripts it is a
   const still = await open(t, { scripts: false });
   assert.equal(still.invites(), false);
   assert.ok(still.control.hidden, "the slider would do nothing, so it is not there");
-  assert.equal(still.figure(), "₹7.23 / km");
+  assert.equal(still.figure(), "₹4,132");
+  assert.deepEqual(still.lit(), ["Dec"]);
 });

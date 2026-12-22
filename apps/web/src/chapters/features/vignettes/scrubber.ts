@@ -1,5 +1,5 @@
 /**
- * Lets a visitor read a drawn chart point by point (spec #63, story 25): by
+ * Lets a visitor read a drawn chart mark by mark (spec #63, story 25): by
  * dragging a finger or a mouse across it, or from the keyboard. The markup is
  * InsightsVignette.astro's.
  *
@@ -7,16 +7,15 @@
  * and works even if the motion layer never loads.
  */
 
-/** One point of a scrubber chart, as the build wrote it into the page. */
+/** One mark of a scrubber chart, such as a month's bar, as the build wrote it into the page. */
 export interface ScrubberReading {
-  /** Where it sits on the plot: 0 to 1, across and down. */
+  /** Where its middle sits across the plot, 0 to 1. */
   x: number;
-  y: number;
-  /** "₹7.23" */
+  /** "₹4,132" */
   value: string;
-  /** "16 Nov" */
+  /** "Dec 2026 · 1 Fill-Up · 36.4 L" */
   date: string;
-  /** What a screen reader says: "16 November: ₹7.23 per km". */
+  /** What a screen reader says: "December 2026: ₹4,132, 1 Fill-Up, 36.4 litres". */
   spoken: string;
 }
 
@@ -30,6 +29,7 @@ export function startScrubber(slice: HTMLElement): void {
   const value = slice.querySelector<HTMLElement>("[data-scrubber-value]")!;
   const date = slice.querySelector<HTMLElement>("[data-scrubber-date]")!;
   const hint = slice.querySelector<HTMLElement>("[data-scrubber-hint]")!;
+  const marks = [...plot.querySelectorAll<HTMLElement>("[data-scrubber-mark]")];
   const readings: ScrubberReading[] = JSON.parse(slider.dataset.readings!);
 
   let shown = slider.valueAsNumber;
@@ -40,13 +40,13 @@ export function startScrubber(slice: HTMLElement): void {
     slider.setAttribute("aria-valuetext", reading.spoken);
     value.textContent = reading.value;
     date.textContent = reading.date;
-    plot.style.setProperty("--x", String(reading.x));
-    plot.style.setProperty("--y", String(reading.y));
+    marks.forEach((mark, i) => mark.classList.toggle("is-read", i === index));
   };
   const readNearest = (event: PointerEvent): void => {
     const { left, width } = plot.getBoundingClientRect();
-    const across = Math.min(1, Math.max(0, (event.clientX - left) / width));
-    read(Math.round(across * (readings.length - 1)));
+    const across = (event.clientX - left) / width;
+    const away = readings.map(({ x }) => Math.abs(x - across));
+    read(away.indexOf(Math.min(...away)));
   };
 
   // Browsers disagree on touch: some move a slider only by its thumb, which
@@ -75,7 +75,7 @@ export function startScrubber(slice: HTMLElement): void {
   slider.addEventListener("pointercancel", (event) => {
     if (event.pointerId !== press?.id) return;
     press = null;
-    // It was a scroll. The slider goes back to the point the chart still shows.
+    // It was a scroll. The slider goes back to the mark the chart still shows.
     read(shown);
   });
 

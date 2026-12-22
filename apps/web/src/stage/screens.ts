@@ -42,7 +42,7 @@ export const screens = {
   insights: {
     component: InsightsScreen,
     description:
-      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: \u20b97.42 per km, with a chart that marks \u20b97.23 on 16 Nov, and \u20b916,643 across 4 Fill-Ups. What a different fuel costs: XP95 at \u20b9121.69 a litre against Petrol at \u20b9113.51, or \u20b98.18 more.",
+      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: a Monthly Spend chart, with \u20b93,998 from 1 Fill-Up in December and \u20b912,645 from 3 Fill-Ups in November. What a different fuel costs: XP95 at \u20b9121.69 a litre against Petrol at \u20b9113.51.",
   },
   maker: {
     component: MakerScreen,
