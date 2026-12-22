@@ -103,6 +103,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
 - **Publishing a fix** (from `apps/mobile`; `--environment` pulls the `EXPO_PUBLIC_SUPABASE_*` variables from EAS, which are not in the repo):
   - Testers on the Play closed test: `npx eas-cli@latest update --channel production --environment production --platform android --message "<what changed>"`
   - Internal APKs: `npx eas-cli@latest update --channel preview --environment preview --platform android --message "<what changed>"`
+  - Then add the update to the top of the site's shipped log, `apps/web/src/content/shipped.ts`, and to its test. Every release and over-the-air update has an entry there.
   - Roll back a bad update with `npx eas-cli@latest update:republish` (an earlier group) or `npx eas-cli@latest update:roll-back-to-embedded`.
 - **Free plan:** 1,000 update MAUs, plenty for the closed test.
 

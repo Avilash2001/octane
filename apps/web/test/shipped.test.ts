@@ -1,5 +1,6 @@
 // The shipped log (spec #63, stories 45 and 46): every release so far, newest
-// first, each in a line or two and linked to its spec.
+// first, each in a line or two and linked to its spec, or to the change itself
+// when nothing specced it.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { builtPage, textOf } from "./built-site.ts";
@@ -9,6 +10,7 @@ import { builtPage, textOf } from "./built-site.ts";
  * the closed specs. It is written out here, not read from the site's content.
  */
 const RELEASES = [
+  { version: "0.4.0", date: "22 Dec 2026", says: [/over the air/i, /Seal Fill-Up/, /keyboard/, /privacy policy/], change: "2d36da9" },
   { version: "0.4.0", date: "19 Dec 2026", says: [/Scan/, /Android 8\.0 or later/], spec: 47 },
   { version: "0.3.0", date: "19 Dec 2026", says: [/over the air/i, /Settings/, /About/], spec: 47 },
   { version: "0.3.0", date: "19 Dec 2026", says: [/over the air/i, /Economy Range/], spec: 32 },
@@ -27,10 +29,10 @@ const shippedLog = () => {
   return section;
 };
 
-test("the shipped log lists every release from 0.4.0 back to 0.1.0, each linking to its spec", () => {
+test("the shipped log lists every release from 0.4.0 back to 0.1.0, each linking to its spec or its change", () => {
   const entries = shippedLog().querySelectorAll("ol > li");
   assert.equal(entries.length, RELEASES.length);
-  RELEASES.forEach(({ version, date, says, spec }, i) => {
+  RELEASES.forEach(({ version, date, says, spec, change }, i) => {
     const entry = entries[i]!;
     const text = textOf(entry);
     const name = `entry ${i + 1}, ${version} of ${date}`;
@@ -38,6 +40,7 @@ test("the shipped log lists every release from 0.4.0 back to 0.1.0, each linking
     assert.ok(text.includes(date), `${name}: says when it shipped`);
     for (const words of says) assert.match(text, words, name);
     const links = entry.querySelectorAll("a").map((a) => a.getAttribute("href"));
-    assert.deepEqual(links, [`https://github.com/Avilash2001/octane/issues/${spec}`], `${name}: links to its spec`);
+    const source = change ? `commit/${change}` : `issues/${spec}`;
+    assert.deepEqual(links, [`https://github.com/Avilash2001/octane/${source}`], `${name}: links to where it came from`);
   });
 });

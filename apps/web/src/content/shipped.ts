@@ -4,19 +4,38 @@
  * and contents come from docs/RELEASE_HANDOFF.md and the closed specs. Add a
  * new release at the top.
  */
-export interface Release {
+interface ReleaseNotes {
   version: string;
   /** The day it was published, as an ISO date. */
   date: string;
   title: string;
   summary: string;
-  /** The GitHub issue that specced it. */
-  spec: number;
-  /** The link's words, when "Spec #n" would not be true. */
-  specLabel?: string;
 }
 
+/** Each links to where it came from: the issue that specced it, or the change itself. */
+export type Release = ReleaseNotes &
+  (
+    | {
+        /** The GitHub issue that specced it. */
+        spec: number;
+        /** The link's words, when "Spec #n" would not be true. */
+        specLabel?: string;
+      }
+    | {
+        /** The commit that brought it in, when no issue did. */
+        change: string;
+      }
+  );
+
 export const releases: readonly Release[] = [
+  {
+    version: "0.4.0",
+    date: "2026-12-22",
+    title: "Over the air: buttons in reach",
+    summary:
+      "Seal Fill-Up and Save Vehicle show as soon as the form opens, and stay above the keyboard. Settings links the privacy policy.",
+    change: "2d36da9",
+  },
   {
     version: "0.4.0",
     date: "2026-12-19",

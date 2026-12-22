@@ -15,6 +15,9 @@ export const DELETION_SUBJECT = "Octane Account Deletion Request";
 /** The GitHub issue where something was specced or is tracked. */
 export const issue = (n: number): string => `${REPO}/issues/${n}`;
 
+/** A change in the repo, by its commit. */
+export const commit = (sha: string): string => `${REPO}/commit/${sha}`;
+
 export const links = {
   // Pages on this site (spec #63, "Pages on the site")
   home: "/",

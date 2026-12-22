@@ -4,7 +4,7 @@
 // right edge fades while more releases remain. On phones the same list runs
 // down the page. Without scripts the rail still scrolls sideways by itself.
 import { releases } from "../../content/shipped.ts";
-import { issue } from "../../site/links.ts";
+import { commit, issue } from "../../site/links.ts";
 
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 ---
@@ -35,9 +35,15 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
             </p>
             <h3 class="release__title">{release.title}</h3>
             <p class="release__summary muted">{release.summary}</p>
-            <a class="release__spec t-mono" href={issue(release.spec)}>
-              {release.specLabel ?? `Spec #${release.spec}`}
-            </a>
+            {"spec" in release ? (
+              <a class="release__spec t-mono" href={issue(release.spec)}>
+                {release.specLabel ?? `Spec #${release.spec}`}
+              </a>
+            ) : (
+              <a class="release__spec t-mono" href={commit(release.change)}>
+                See the change
+              </a>
+            )}
           </div>
         </li>
       ))
