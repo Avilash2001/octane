@@ -7,8 +7,13 @@ import { builtFiles, builtPage, type BuiltFile } from "./built-site.ts";
 
 const STAGE = "before-production";
 
-/** Names the libraries leave in their built code: GSAP's globals and Lenis's class on <html>. */
-const LIBRARIES = { GSAP: /_gsap|gsapVersions/, ScrollTrigger: /ScrollTrigger/, Lenis: /lenisVersion|lenis-smooth/ };
+/** Names the libraries leave in their built code: globals, option names, and Lenis's class on <html>. */
+const LIBRARIES = {
+  GSAP: /_gsap|gsapVersions/,
+  ScrollTrigger: /ScrollTrigger/,
+  SplitText: /wordDelimiter/,
+  Lenis: /lenisVersion|lenis-smooth/,
+};
 
 /** The modules a module fetches before it runs: its static imports, not its import() calls. */
 const staticImports = (js: string) =>

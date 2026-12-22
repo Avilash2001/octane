@@ -23,22 +23,27 @@ export const SITE_ORIGIN = "https://octane.avilash.org";
 const webRoot = fileURLToPath(new URL("..", import.meta.url));
 const outRoot = path.join(webRoot, ".built-site");
 
-const outDir = (stage: LaunchStage) => path.join(outRoot, stage);
+const outDir = (name: string) => path.join(outRoot, name);
 
-/** Builds the site with the given launch setting into its own folder. */
-export function buildSite(stage: LaunchStage): void {
-  const dir = outDir(stage);
+/**
+ * Builds the site with the given launch setting into its own folder, and
+ * returns that folder. A test that needs one more setting gives the build a
+ * `name` of its own and the setting's environment variable.
+ */
+export function buildSite(stage: LaunchStage, { name = stage as string, env = {} } = {}): string {
+  const dir = outDir(name);
   rmSync(dir, { recursive: true, force: true });
   const astroPkg = createRequire(import.meta.url).resolve("astro/package.json");
   const astroBin = path.join(path.dirname(astroPkg), "bin", "astro.mjs");
   const run = spawnSync(process.execPath, [astroBin, "build", "--outDir", dir], {
     cwd: webRoot,
     encoding: "utf8",
-    env: { ...process.env, OCTANE_LAUNCH_STAGE: stage, ASTRO_TELEMETRY_DISABLED: "1" },
+    env: { ...process.env, OCTANE_LAUNCH_STAGE: stage, ...env, ASTRO_TELEMETRY_DISABLED: "1" },
   });
   if (run.status !== 0) {
-    throw new Error(`The site failed to build (${stage}):\n${run.stdout}\n${run.stderr}`);
+    throw new Error(`The site failed to build (${name}):\n${run.stdout}\n${run.stderr}`);
   }
+  return dir;
 }
 
 export interface BuiltFile {

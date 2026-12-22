@@ -1,0 +1,93 @@
+---
+// Who made Octane, shown beside the rest of the letter: the mark in a champagne
+// glow, the maker's name, and the facts that need no figures.
+import "../../styles/app-ui.css";
+import OctaneMark from "../../components/OctaneMark.astro";
+import { letter } from "../../content/letter.ts";
+import { site } from "../../content/site.ts";
+
+const facts = ["Free", "MIT", "No account", "On your phone"];
+---
+
+<div class="app-screen maker">
+  <div class="octane">
+    <span class="octane__glow"></span>
+    <OctaneMark size={92} class="octane__mark" />
+    <p class="octane__name">{site.name}</p>
+    <p class="octane__line">{site.secondaryLine}</p>
+  </div>
+  <div class="by">
+    <p class="app-label">Made in {letter.city} by</p>
+    <p class="by__name">{letter.name}</p>
+    <p class="by__facts">{facts.map((fact) => <span class="app-pill">{fact}</span>)}</p>
+  </div>
+</div>
+
+<style>
+  .maker {
+    justify-content: space-between;
+    padding-bottom: 28px;
+  }
+
+  .octane {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding-top: 110px;
+  }
+  .octane__glow {
+    position: absolute;
+    top: 40px;
+    left: calc(50% - 150px);
+    width: 300px;
+    height: 300px;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(223, 192, 124, 0.22), transparent 75%);
+  }
+  .octane__mark,
+  .octane__name,
+  .octane__line {
+    position: relative;
+  }
+  .octane__name {
+    margin-top: 14px;
+    /* Evens out the tracking after the last letter, so the name sits centred */
+    padding-left: 7px;
+    font: 700 15px/1 var(--f-mono);
+    letter-spacing: 7px;
+    text-transform: uppercase;
+  }
+  .octane__line {
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .by {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+  }
+  .by__name {
+    font: 700 24px/1.1 var(--f-display);
+  }
+  .by__facts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  /* Phones show the top of the screen, so everything moves up into it. */
+  @media (max-width: 899px) {
+    .maker {
+      justify-content: flex-start;
+      gap: 44px;
+    }
+    .octane {
+      padding-top: 56px;
+    }
+  }
+</style>
