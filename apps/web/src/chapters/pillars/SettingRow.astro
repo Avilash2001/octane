@@ -1,0 +1,28 @@
+---
+// One line of a settings list on a phone screen: what it is, and how it's set.
+interface Props {
+  label: string;
+  /** A row of the app's Danger Zone: Erase Data, Delete Account. */
+  danger?: boolean;
+}
+
+const { label, danger = false } = Astro.props;
+---
+
+<div class="setting-row">
+  <span class:list={{ crimson: danger }}>{label}</span>
+  <span class="setting-row__value"><slot /></span>
+</div>
+
+<style>
+  .setting-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 13px 2px;
+    border-bottom: 1px solid var(--hair);
+    font-size: 13px;
+  }
+  .setting-row__value {
+    font: 500 11px/1.4 var(--f-mono);
+  }
+</style>

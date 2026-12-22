@@ -1,0 +1,86 @@
+---
+// "Numbers you can trust": the Live Readout with the price's source beside it,
+// and a Conflict flagged on an older Fill-Up. The Conflict's reason is the
+// app's own wording for more fuel burned than the tank held
+// (apps/mobile/src/view-models/conflict-hint.ts).
+import "../../styles/app-ui.css";
+---
+
+<div class="app-screen">
+  <p class="app-label">Pump unit price</p>
+  <p class="app-metric champ">₹101.51<small>/L</small></p>
+  <div class="split">
+    <div>
+      <p class="app-label">Local benchmark</p>
+      <b>₹102.44/L</b>
+      <span class="emerald">0.9% below</span>
+    </div>
+    <div>
+      <p class="app-label">Source</p>
+      <b>PPAC</b>
+      <span class="muted">Checked 19 Dec</span>
+    </div>
+  </div>
+  <div class="conflict">
+    <span class="conflict__mark">!</span>
+    <p class="conflict__text">
+      <b>Conflict on 24 Nov</b>
+      <small>A Fill-Up before this looks unlogged, or the odometer looks too high. Your entries are untouched.</small>
+    </p>
+  </div>
+</div>
+
+<style>
+  .split {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 12px 0;
+    border-block: 1px solid var(--hair);
+  }
+  .split > div {
+    display: grid;
+    gap: 5px;
+  }
+  .split > div + div {
+    padding-left: 12px;
+    border-left: 1px solid var(--hair);
+  }
+  .split b {
+    font: 700 15px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .split span {
+    font: 500 10.5px/1 var(--f-mono);
+  }
+
+  .conflict {
+    display: flex;
+    gap: 10px;
+    margin-top: 6px;
+    padding: 12px;
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    border-radius: 14px;
+    background: rgba(248, 113, 113, 0.08);
+  }
+  .conflict__mark {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--crimson);
+    font: 700 12px/1 var(--f-mono);
+    color: var(--ink);
+  }
+  .conflict__text {
+    display: grid;
+    gap: 4px;
+    font-size: 12.5px;
+  }
+  .conflict small {
+    font-size: 11.5px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+</style>

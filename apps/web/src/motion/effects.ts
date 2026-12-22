@@ -10,7 +10,6 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // The letter (#67)
 
-// The four pillars (#68)
 
 // Sharper with every fill, and the Peak-End verdict (#69)
 
@@ -34,7 +33,6 @@ export const effects: readonly Effect[] = [
 
   // The letter (#67)
 
-  // The four pillars (#68)
 
   // Sharper with every fill, and the Peak-End verdict (#69)
 

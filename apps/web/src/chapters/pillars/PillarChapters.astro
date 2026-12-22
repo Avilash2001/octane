@@ -1,0 +1,87 @@
+---
+// The four pillars (spec #63, stories 15 and 16): one chapter each, with its
+// figure, its title and its claims as a ruled list. The phone changes to the
+// pillar's own screen.
+//
+// There is no motion file: a pillar's only effects are the phone's change of
+// screen and the dimming of the chapters around it, and the stage does both,
+// calm versions included (stage/PhoneStage.astro, stage/stage.motion.ts).
+import Chapter from "../../components/Chapter.astro";
+import { pillars } from "../../content/pillars.ts";
+---
+
+{
+  pillars.map(({ screen, title, figure, unit, claims }, i) => (
+    <Chapter screen={screen} class="pillar" aria-labelledby={`pillar-${screen}`}>
+      {/* The claims say this in words, so a screen reader starts at the title.
+          Only the first pillar's figure is gold (the One Gold Thread Rule). */}
+      <p class="pillar__figure" aria-hidden="true">
+        <span class:list={["pillar__value t-display", { champ: i === 0 }]}>{figure}</span>
+        <span class="pillar__unit t-micro">{unit}</span>
+      </p>
+      <h2 id={`pillar-${screen}`} class="pillar__title">
+        {title}
+      </h2>
+      <ul class="pillar__claims">
+        {claims.map((claim) => (
+          <li>{claim}</li>
+        ))}
+      </ul>
+    </Chapter>
+  ))
+}
+
+<style>
+  .pillar__figure {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 14px;
+  }
+  .pillar__value {
+    font-size: clamp(3.8rem, 9vw, 7.5rem);
+    line-height: 0.85;
+    letter-spacing: -0.05em;
+  }
+  .pillar__unit {
+    color: var(--muted);
+  }
+
+  .pillar__title {
+    margin-top: 16px;
+    font: 700 clamp(1.6rem, 2.8vw, 2.5rem) / 1.1 var(--f-display);
+    letter-spacing: -0.02em;
+  }
+
+  .pillar__claims {
+    max-width: 54ch;
+    margin: 22px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--hair);
+    list-style: none;
+  }
+  .pillar__claims li {
+    position: relative;
+    padding: 13px 0 13px 24px;
+    border-bottom: 1px solid var(--hair);
+    font-size: clamp(15px, 1.05vw, 18px);
+    line-height: 1.5;
+    text-wrap: pretty;
+    color: var(--muted);
+  }
+  .pillar__claims li::before {
+    content: "";
+    position: absolute;
+    top: 1.45em;
+    left: 0;
+    width: 10px;
+    height: 1px;
+    background: var(--champ);
+  }
+
+  @media (max-width: 899px) {
+    .pillar__value {
+      font-size: clamp(3.6rem, 17vw, 5rem);
+    }
+  }
+</style>
