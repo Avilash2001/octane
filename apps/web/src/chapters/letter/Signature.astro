@@ -1,32 +1,56 @@
 ---
-// The signature under the letter, as the prototype drew it. It is a stand-in
-// until the owner supplies their own: replace the paths, in the order the pen
-// makes them. The motion layer draws them (letter.motion.ts); without it, and
-// with reduced motion, the page is already signed.
+// The signature under the letter (signature.ts). The motion layer writes it
+// (letter.motion.ts); without it, and with reduced motion, the page is already
+// signed.
 //
-// Each stroke counts as 1 long, so one dash covers any of them.
+// The line is cut into short pieces only because a stroke has one width, and a
+// pen's line does not; end to end they make one unbroken line. Each piece counts
+// as 1 long, so one dash covers any of them. Behind them lies the same line,
+// blurred: a very faint light from the back.
+import { dot, line, signatureSize as size } from "./signature.ts";
+
 interface Props {
   class?: string;
 }
 
 const { class: className } = Astro.props;
+const whole = line.map(([, , path]) => path).join("");
 ---
 
-<svg class:list={["signature", className]} viewBox="0 0 200 84" fill="none" aria-hidden="true" focusable="false" data-signature>
-  <path pathLength="1" d="M8 62 C 20 40 34 14 44 10 C 50 8 46 30 42 48 C 40 58 38 64 40 60 C 46 48 52 40 58 44 C 62 47 58 58 62 58 C 68 58 70 36 74 30 C 76 27 76 40 76 50 C 76 58 80 58 84 50 C 88 42 90 40 94 44 C 98 48 94 58 100 56 C 106 54 108 44 114 44 C 120 44 116 56 122 56 C 128 56 132 20 138 14 C 142 10 140 40 138 56 C 140 46 146 42 150 46 C 154 50 152 58 158 56 C 166 54 170 48 176 46"></path>
-  <path pathLength="1" d="M28 40 C 44 38 60 35 76 34"></path>
-  <path pathLength="1" d="M16 76 C 70 68 130 66 192 58"></path>
+<svg class:list={["signature", className]} viewBox={`0 0 ${size.width} ${size.height}`} aria-hidden="true" focusable="false" data-signature>
+  <filter id="signature-blur" filterUnits="userSpaceOnUse" x="-160" y="-160" width={size.width + 320} height={size.height + 320}>
+    <feGaussianBlur in="SourceGraphic" stdDeviation="11" result="near" />
+    <feGaussianBlur in="SourceGraphic" stdDeviation="38" result="far" />
+    <feMerge>
+      <feMergeNode in="far" />
+      <feMergeNode in="near" />
+    </feMerge>
+  </filter>
+  <g class="light" data-signature-light>
+    <path d={whole} stroke-width="6" filter="url(#signature-blur)" />
+  </g>
+  <g class="line" data-signature-line>
+    {line.map(([width, seconds, path]) => <path pathLength="1" d={path} stroke-width={width} data-seconds={seconds} />)}
+  </g>
+  <g class="line" data-signature-dot>
+    {dot.map(([width, seconds, path]) => <path pathLength="1" d={path} stroke-width={width} data-seconds={seconds} />)}
+  </g>
 </svg>
 
 <style>
   .signature {
     height: auto;
     overflow: visible;
+    fill: none;
     stroke: var(--champ);
-    stroke-width: 1.9;
     stroke-linecap: round;
     stroke-linejoin: round;
-    /* The gap is longer than the stroke, so a hidden stroke's round end never shows as a dot */
+  }
+  .light {
+    opacity: 0.2;
+  }
+  .line path {
+    /* The gap is longer than the piece, so a hidden piece's round end never shows as a dot */
     stroke-dasharray: 1 1.1;
   }
 </style>
