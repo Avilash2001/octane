@@ -18,6 +18,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import * as SystemUI from "expo-system-ui";
 import React, { useEffect } from "react";
+import { Platform } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { LaunchHandoff } from "@/components/launch-handoff";
@@ -46,6 +47,16 @@ const ObsidianDarkTheme = {
     notification: obsidian.champagne,
   },
 };
+
+/**
+ * Detents for a sheet whose main button sits in a footer under its scroll view.
+ * Android lays a sheet out for its tallest detent, so at a lower one the footer
+ * is below the screen: there the sheet opens at full height instead. Sheets that
+ * scroll as a whole don't need this, since scrolling expands them.
+ */
+function footerSheetDetents(firstDetent: number): number[] {
+  return Platform.OS === "android" ? [1] : [firstDetent, 1];
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -90,7 +101,7 @@ export default function RootLayout() {
                   title: "Log Fill-Up",
                   headerShown: false,
                   presentation: "formSheet",
-                  sheetAllowedDetents: [0.88, 1],
+                  sheetAllowedDetents: footerSheetDetents(0.88),
                   sheetGrabberVisible: true,
                 }}
               />
@@ -100,7 +111,7 @@ export default function RootLayout() {
                   title: "Edit Fill-Up",
                   headerShown: false,
                   presentation: "formSheet",
-                  sheetAllowedDetents: [0.88, 1],
+                  sheetAllowedDetents: footerSheetDetents(0.88),
                   sheetGrabberVisible: true,
                 }}
               />
@@ -110,7 +121,7 @@ export default function RootLayout() {
                   title: "Add Vehicle",
                   headerShown: false,
                   presentation: "formSheet",
-                  sheetAllowedDetents: [0.85, 1],
+                  sheetAllowedDetents: footerSheetDetents(0.85),
                   sheetGrabberVisible: true,
                 }}
               />
@@ -120,7 +131,7 @@ export default function RootLayout() {
                   title: "Edit Vehicle",
                   headerShown: false,
                   presentation: "formSheet",
-                  sheetAllowedDetents: [0.85, 1],
+                  sheetAllowedDetents: footerSheetDetents(0.85),
                   sheetGrabberVisible: true,
                 }}
               />

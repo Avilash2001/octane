@@ -14,6 +14,7 @@ import {
   ActivityIndicator,
   Keyboard,
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -573,8 +574,13 @@ function FillUpForm({
 
   return (
     <KeyboardAvoidingView
-      // Android is edge-to-edge (no adjustResize), so it needs avoidance too.
-      behavior={process.env.EXPO_OS === "ios" ? "padding" : "height"}
+      // Android is edge-to-edge (no adjustResize), so it needs avoidance too. Not
+      // "height": that keeps the height of a sheet's first layout, which is too
+      // tall, and settles in two steps that leave the focused field hidden.
+      behavior="padding"
+      // It measures itself within the sheet, which on Android starts below the
+      // status bar; without that offset the keyboard covers half the button.
+      keyboardVerticalOffset={Platform.OS === "android" ? insets.top : 0}
       style={{ flex: 1, backgroundColor: obsidian.canvas }}
     >
       <View
