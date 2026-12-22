@@ -80,6 +80,12 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
       mask-image: var(--fade);
     }
   }
+  /* At its usual size the phone is wider than the narrowest screens. */
+  @media (max-width: 349px) {
+    .scan__phone {
+      --phone-scale: 0.8;
+    }
+  }
 
   .scan__guarantees,
   .scan__now,

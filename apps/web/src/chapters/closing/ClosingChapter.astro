@@ -31,7 +31,7 @@ import { links } from "../../site/links.ts";
     <PlayCta />
     {
       launchStage() === "before-production" && (
-        <div class="closing__join">
+        <div id="join-closed-test" class="closing__join">
           <h3>How to join the closed test</h3>
           <p>It runs in India, on Android 8.0 or later.</p>
           <ol>
@@ -96,6 +96,12 @@ import { links } from "../../site/links.ts";
     padding: 0;
     list-style: none;
   }
+  @media (min-width: 900px) {
+    .closing__facts {
+      /* All five stay on one line, as in the prototype. */
+      column-gap: 14px;
+    }
+  }
   .closing__facts li {
     display: inline-flex;
     align-items: center;
@@ -107,6 +113,8 @@ import { links } from "../../site/links.ts";
   }
 
   .closing__join {
+    /* The second step needs the link above, so arriving here shows it too. */
+    scroll-margin-top: 160px;
     max-width: 52ch;
     margin-top: 32px;
     font-size: 15px;

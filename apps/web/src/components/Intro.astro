@@ -1,12 +1,12 @@
 ---
 // The intro (spec #63, stories 1–2): the app's splash handoff. In a champagne
 // glow the Octane mark draws, then the dark lifts and hands over to the hero.
-// About 1.2s, on a first visit only, and only when the visit starts here: it
+// About a second, on a first visit only, and only when the visit starts here: it
 // would interrupt someone arriving from another page of the site.
 //
 // The script only notes which arrival this is, on <html>:
 //   data-arrival="intro"  a first visit: the intro plays, and the hero enters
-//                         after it (--arrival-delay)
+//                         as it lifts (--arrival-delay)
 //   data-arrival="quick"  any other arrival: the hero enters at once
 //   no data-arrival       scripts are off: the page is simply there
 // Everything that moves is CSS, so the intro always ends and the hero never
@@ -41,7 +41,7 @@ import { REDUCED_MOTION } from "../motion/reduced-motion.ts";
 
 <style is:global>
   :root[data-arrival="intro"] {
-    --arrival-delay: 1.2s;
+    --arrival-delay: 1.05s;
   }
 </style>
 
@@ -93,7 +93,7 @@ import { REDUCED_MOTION } from "../motion/reduced-motion.ts";
       animation: intro-draw 500ms var(--ease-out) 550ms backwards;
     }
     & :global(:is(.octane-mark__drop, .octane-mark__needle)) {
-      animation: intro-appear 400ms var(--ease-out) 750ms backwards;
+      animation: intro-appear 400ms var(--ease-out) 650ms backwards;
     }
   }
 

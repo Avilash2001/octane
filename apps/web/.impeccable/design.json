@@ -48,7 +48,7 @@
     {
       "name": "Fill-Up Ledger Row", "kind": "custom", "refersTo": "ledger-row",
       "description": "Date column, variant bar, litres and grade, ₹ total and emerald economy.",
-      "html": "<div class=\"ds-row\"><b>8<small>DEC</small></b><i></i><span>35.2 L <em>PETROL</em><small>19,930 km · ₹102.56/L</small></span><strong>₹3,610<small>15.6 km/L</small></strong></div>",
+      "html": "<div class=\"ds-row\"><b>8<small>DEC</small></b><i></i><span>35.2 L <em>PETROL</em><small>19,930 km · ₹113.58/L</small></span><strong>₹3,998<small>15.6 km/L</small></strong></div>",
       "css": ".ds-row{display:grid;grid-template-columns:40px 3px 1fr auto;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid rgba(255,255,255,.08);color:#F5F1E8;font-family:'Plus Jakarta Sans'}.ds-row b{font:700 22px 'Playfair Display';text-align:center;display:grid}.ds-row b small,.ds-row em{font:700 10px 'JetBrains Mono';letter-spacing:1.8px;color:#6E6A61;font-style:normal}.ds-row i{height:36px;background:#DFC07C;border-radius:2px}.ds-row span small,.ds-row strong small{display:block;font:500 12px 'JetBrains Mono';color:#A39E93}.ds-row strong{font:700 18px 'JetBrains Mono';text-align:right}.ds-row strong small{color:#34D399}"
     }
   ],

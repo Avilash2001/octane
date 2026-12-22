@@ -16,9 +16,16 @@ test("before production: a 'Coming to Google Play' badge that is not a link, and
   for (const a of home.doc.querySelectorAll("a")) {
     assert.doesNotMatch(textOf(a), /Coming to Google Play/, "the badge is not a link");
   }
-  const join = linksNamed(home, "Join the closed test");
-  assert.ok(join.length > 0, "a 'Join the closed test' link");
-  for (const a of join) assert.equal(a.getAttribute("href"), CLOSED_TEST);
+  // The hero's leads to the steps, because the test turns away anyone who has not
+  // joined the Google Group first. The one beside the steps opens the test. A
+  // screen reader's list of links tells the two apart.
+  const [closing, ...others] = linksNamed(home, "Join the closed test");
+  assert.equal(closing?.getAttribute("href"), CLOSED_TEST);
+  assert.equal(others.length, 0);
+  const [hero] = linksNamed(home, "Join the closed test (steps below)");
+  assert.match(hero?.getAttribute("href") ?? "", /^#./);
+  const steps = home.doc.querySelector(hero!.getAttribute("href")!);
+  assert.match(textOf(steps!), /How to join the closed test.*Google Group.*Octane India Testers/);
 });
 
 test("before production: no page links to the Play store page", () => {

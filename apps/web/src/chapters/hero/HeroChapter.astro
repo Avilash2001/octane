@@ -3,7 +3,7 @@
 // to action. The phone beside it opens on the Overview screen.
 //
 // On arrival the headline's lines rise from behind their own edge, then the
-// subline and the call to action follow, after the intro if there is one
+// subline and the call to action follow. An intro holds them back until it lifts
 // (--arrival-delay, Intro.astro). It is CSS, so it does not wait for the motion
 // layer; with reduced motion, or without scripts, the hero is simply there.
 import Chapter from "../../components/Chapter.astro";
@@ -25,7 +25,7 @@ import { site } from "../../content/site.ts";
     }
   </h1>
   <p class="hero__sub">{site.subline}</p>
-  <PlayCta class="hero__cta" />
+  <PlayCta class="hero__cta" joinSteps="#join-closed-test" />
 </Chapter>
 
 <style>
@@ -64,6 +64,27 @@ import { site } from "../../content/site.ts";
   }
   .hero__cta {
     --after: 0.62s;
+  }
+  /* The lifting dark already reveals the hero, so after the intro it comes with
+     the light instead of making a first visit wait again: all of it can be read
+     within 2.5s of opening the page on a phone (spec #63). */
+  :global(:root[data-arrival="intro"]) {
+    & .hero__line {
+      --after: 0s;
+    }
+    & .hero__line + .hero__line {
+      --after: 0.08s;
+    }
+    & .hero__sub {
+      --after: 0.12s;
+    }
+    & .hero__cta {
+      --after: 0.18s;
+    }
+  }
+  :global(:root[data-motion="full"][data-arrival="intro"]) .hero__sub,
+  :global(:root[data-motion="full"][data-arrival="intro"]) .hero__cta {
+    animation-duration: 0.5s;
   }
   @keyframes hero-line-rise {
     from {

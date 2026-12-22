@@ -10,15 +10,10 @@ import { vehiclePasses } from "../components/vehicle-pass.motion.ts";
 import { phoneLean, phoneTurn } from "../stage/stage.motion.ts";
 
 import { letterOpening, letterParagraphs, letterSignature } from "../chapters/letter/letter.motion.ts";
-
 import { rangeSequence } from "../chapters/range/range.motion.ts";
-
 import { tryCardResize } from "../chapters/try/try.motion.ts";
-
 import { priceRows } from "../chapters/prices/prices.motion.ts";
-
 import { featureCountRoll, featureGroupEntrance } from "../chapters/features/features.motion.ts";
-
 import { shippedEntrance } from "../chapters/shipped/shipped.motion.ts";
 
 import { cursorTilt, magneticButtons } from "../ambient/cursor.motion.ts";
@@ -32,16 +27,11 @@ export const effects: readonly Effect[] = [
   letterOpening,
   letterParagraphs,
   letterSignature,
-
   rangeSequence,
-
   tryCardResize,
-
   priceRows,
-
   featureCountRoll,
   featureGroupEntrance,
-
   shippedEntrance,
 
   gaugeDial,

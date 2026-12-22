@@ -87,7 +87,7 @@ const tank = tankFull(startingNumbers, null);
         />
         <span class="toggle__track"></span>
         <span>
-          <span id="try-full-name">Tank full</span>
+          <span id="try-full-name">Tank full</span>{" "}
           <span class="toggle__note"><span aria-hidden="true">·</span> <span id="try-full-note" data-try-full-note>{tank.note}</span></span>
         </span>
       </label>
@@ -342,6 +342,10 @@ const tank = tankFull(startingNumbers, null);
     background: var(--surface);
     font-size: 14.5px;
     line-height: 1.45;
+  }
+  /* The outcome goes to a line of its own rather than break inside a figure. */
+  [data-sealed-headline] {
+    display: inline-block;
   }
   .verdict__mark {
     flex: none;
