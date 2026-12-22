@@ -4,6 +4,7 @@
 import "../../styles/app-ui.css";
 import OctaneMark from "../../components/OctaneMark.astro";
 import VehiclePass from "../../components/VehiclePass.astro";
+import { cretaFillUp } from "../../content/daily-creta.ts";
 import { samplePasses } from "../../content/vehicle-passes.ts";
 import DrawnButton from "../../stage/ui/DrawnButton.astro";
 import LedgerRow from "../../stage/ui/LedgerRow.astro";
@@ -18,9 +19,9 @@ import LedgerRow from "../../stage/ui/LedgerRow.astro";
   </div>
   <VehiclePass passes={samplePasses} />
   <div class="strip">
-    <div><b>₹15,010</b><span class="app-label">Total spent</span></div>
-    <div><b>₹102.44<small>/L</small></b><span class="app-label">Local benchmark</span></div>
-    <div><b class="champ">₹6.69</b><span class="app-label">Cost / km</span></div>
+    <div><b>₹16,643</b><span class="app-label">Total spent</span></div>
+    <div><b>{cretaFillUp.benchmark.price}<small>/L</small></b><span class="app-label">Local benchmark</span></div>
+    <div><b class="champ">₹7.42</b><span class="app-label">Cost / km</span></div>
   </div>
   <DrawnButton>Log Fill-Up</DrawnButton>
   <p class="app-label">Fill-Up ledger · 4</p>
@@ -30,8 +31,8 @@ import LedgerRow from "../../stage/ui/LedgerRow.astro";
     variant="petrol"
     grade="Petrol"
     litres="35.2"
-    detail="19,930 km · ₹102.56/L"
-    cost="₹3,610"
+    detail="19,930 km · ₹113.58/L"
+    cost="₹3,998"
     economy="15.6 km/L"
   />
 </div>

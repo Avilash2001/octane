@@ -4,21 +4,24 @@
 // app's own wording for more fuel burned than the tank held
 // (apps/mobile/src/view-models/conflict-hint.ts).
 import "../../styles/app-ui.css";
+import { cretaFillUp } from "../../content/daily-creta.ts";
+
+const { pumpUnitPrice, benchmark } = cretaFillUp;
 ---
 
 <div class="app-screen">
   <p class="app-label">Pump unit price</p>
-  <p class="app-metric champ">₹101.51<small>/L</small></p>
+  <p class="app-metric champ">{pumpUnitPrice}<small>/L</small></p>
   <div class="split">
     <div>
       <p class="app-label">Local benchmark</p>
-      <b>₹102.44/L</b>
-      <span class="emerald">0.9% below</span>
+      <b>{benchmark.price}/L</b>
+      <span class="emerald">{benchmark.delta}</span>
     </div>
     <div>
       <p class="app-label">Source</p>
       <b>PPAC</b>
-      <span class="muted">Checked 19 Dec</span>
+      <span class="muted">Checked {benchmark.checked.short}</span>
     </div>
   </div>
   <div class="conflict">

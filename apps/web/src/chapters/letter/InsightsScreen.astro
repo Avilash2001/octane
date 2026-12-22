@@ -17,8 +17,8 @@ import { uniqueId } from "../../site/ids.ts";
 const creta = samplePasses[0]!;
 
 const variants = [
-  { tone: "petrol", label: "Petrol", detail: "3 Fill-Ups · 109.1 L", price: "₹102.44" },
-  { tone: "xp95", label: "XP95 / Speed", detail: "1 Fill-Up · 35.0 L", price: "₹109.61" },
+  { tone: "petrol", label: "Petrol", detail: "3 Fill-Ups · 109.1 L", price: "₹113.51" },
+  { tone: "xp95", label: "XP95 / Speed", detail: "1 Fill-Up · 35.0 L", price: "₹121.69" },
 ];
 
 const line = "M0 48 C 30 40 50 56 80 44 S 130 24 160 34 S 220 18 280 24";
@@ -38,7 +38,7 @@ const fade = uniqueId("insights-fade");
   <div class="answer" data-answer={"spend" satisfies Question}>
     <div class="answer__head">
       <p class="app-label">Cost per km</p>
-      <b class="answer__figure">₹6.69</b>
+      <b class="answer__figure">₹7.42</b>
     </div>
     <svg class="chart" viewBox="0 0 280 74" preserveAspectRatio="none">
       <defs>
@@ -52,7 +52,7 @@ const fade = uniqueId("insights-fade");
       <line x1="160" y1="0" x2="160" y2="74" stroke="rgba(255, 255, 255, 0.3)" stroke-dasharray="3 3"></line>
       <circle cx="160" cy="34" r="4" fill="var(--ivory)"></circle>
     </svg>
-    <p class="chart__read">₹15,010 across 4 Fill-Ups · 16 Nov <b>₹6.52 / km</b></p>
+    <p class="chart__read">₹16,643 across 4 Fill-Ups · 16 Nov <b>₹7.23 / km</b></p>
   </div>
 
   <div class="answer" data-answer={"fuel" satisfies Question}>
@@ -71,7 +71,7 @@ const fade = uniqueId("insights-fade");
         </div>
       ))
     }
-    <p class="extra">XP95 has cost <b>₹7.17/L</b> more than Petrol.</p>
+    <p class="extra">XP95 has cost <b>₹8.18/L</b> more than Petrol.</p>
   </div>
 </div>
 

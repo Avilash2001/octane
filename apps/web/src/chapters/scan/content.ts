@@ -2,6 +2,7 @@
  * The Scan spotlight, what is being built now and what comes later (spec #63,
  * stories 39–44). Plain language, domain terms as in GLOSSARY.md.
  */
+import { cretaFillUp } from "../../content/daily-creta.ts";
 import type { LaunchStage } from "../../site/launch.ts";
 
 export const scan = {
@@ -21,8 +22,12 @@ export const scan = {
 
 /** The sample Fill-Up in the spotlight's picture: what the pump shows, and what Scan reads off it. */
 export const sample = {
-  pump: { amount: "3634.00", volume: "35.80", rate: "101.51" },
-  read: { fuel: "35.8", cost: "\u20b93,634" },
+  pump: {
+    amount: Number(cretaFillUp.cost).toFixed(2),
+    volume: Number(cretaFillUp.fuel).toFixed(2),
+    rate: cretaFillUp.pumpUnitPrice.replace("\u20b9", ""),
+  },
+  read: { fuel: cretaFillUp.fuel, cost: cretaFillUp.costLabel },
 } as const;
 
 /** A part of a sentence. With an issue, it links to where that work is tracked. */

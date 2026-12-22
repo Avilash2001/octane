@@ -2,7 +2,10 @@
 // "Nothing extra": Log Fill-Up with its three numbers in and nothing else to
 // fill. It is the Fill-Up the Live Readout screen prices.
 import "../../styles/app-ui.css";
+import { cretaFillUp } from "../../content/daily-creta.ts";
 import DrawnButton from "../../stage/ui/DrawnButton.astro";
+
+const { fuel, cost, odometer } = cretaFillUp;
 ---
 
 <div class="app-screen">
@@ -10,15 +13,15 @@ import DrawnButton from "../../stage/ui/DrawnButton.astro";
   <div class="fields">
     <div class="field">
       <span class="app-label">Fuel</span>
-      <b>35.8<small>L</small></b>
+      <b>{fuel}<small>L</small></b>
     </div>
     <div class="field">
       <span class="app-label">Cost</span>
-      <b>3634<small>INR</small></b>
+      <b>{cost}<small>INR</small></b>
     </div>
     <div class="field field--wide">
       <span class="app-label">Odometer</span>
-      <b>20415<small>km</small></b>
+      <b>{odometer}<small>km</small></b>
     </div>
   </div>
   <p class="three">Three numbers.<br /> That is a Fill-Up.</p>

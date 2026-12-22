@@ -71,7 +71,7 @@ test("no pillar, screen or description makes a claim the optional Sync Profile b
   }
 });
 
-/** The first number after some words in a text: 3634 for ("Cost 3634 INR", "Cost"). */
+/** The first number after some words in a text: 4027 for ("Cost 4027 INR", "Cost"). */
 function figureAfter(words: string, text: string): number {
   const found = text.match(new RegExp(`${words}\\s*\u20b9?([\\d,.]*\\d)`, "i"));
   assert.ok(found, `a figure after "${words}" in: ${text}`);
@@ -88,7 +88,7 @@ test("numbers you can trust: a range, sourced prices with the date they were che
 
 test("the Live Readout screen names its price source and shows a Conflict in the app's words", () => {
   const screen = screenText("Numbers you can trust");
-  assert.match(screen, /Pump unit price \u20b9101\.51 \/L/i);
+  assert.match(screen, /Pump unit price \u20b9112\.49 \/L/i);
   assert.match(screen, /Source PPAC Checked 19 Dec/);
   assert.match(screen, /Conflict on 24 Nov/);
   // The app's hint for more fuel burned than the tank held (conflict-hint.ts)
@@ -104,6 +104,23 @@ test("the Live Readout's saving is the one its two prices give", () => {
   assert.equal(below, Number((((benchmark - paid) / benchmark) * 100).toFixed(1)));
 });
 
+test("the sample Fill-Up and Kolkata's benchmark are the same wherever the page shows them", () => {
+  const doc = home();
+  // Kolkata's petrol price from PPAC when the Rate Sheet was checked on 19 Dec 2026 (docs/rate-sheet-v1.json).
+  const benchmark = "\u20b9113.51";
+  assert.ok(textOf(doc.querySelector('[data-phone-screen="overview"]')!).includes(benchmark), "the Overview");
+  assert.ok(screenText("Numbers you can trust").includes(benchmark), "the Live Readout");
+
+  const elsewhere = {
+    "the feature explorer": doc.querySelectorAll("[data-vignette]").find((v) => /Pump Unit Price/.test(textOf(v)))!,
+    "the Scan spotlight": doc.querySelector('[aria-labelledby="scan-title"]')!,
+  };
+  for (const [name, section] of Object.entries(elsewhere)) {
+    assert.match(textOf(section), /112\.49/, `${name}'s Pump Unit Price`);
+    assert.match(textOf(section), /\u20b94,027/, `${name}'s cost`);
+  }
+});
+
 test("nothing extra: three numbers make a Fill-Up, and the phone shows just those three", () => {
   const claims = textOf(pillar("Nothing extra"));
   assert.match(claims, /Fuel, cost, odometer\. That is a Fill-Up\./);
@@ -111,16 +128,16 @@ test("nothing extra: three numbers make a Fill-Up, and the phone shows just thos
   assert.match(claims, /Premium through restraint\./);
 
   const screen = screenText("Nothing extra");
-  assert.match(screen, /^Log Fill-Up Fuel 35\.8 L Cost 3634 INR Odometer 20415 km Three numbers\. That is a Fill-Up\. Seal Fill-Up$/);
+  assert.match(screen, /^Log Fill-Up Fuel 35\.8 L Cost 4027 INR Odometer 20415 km Three numbers\. That is a Fill-Up\. Seal Fill-Up$/);
 });
 
 test("a screen reader hears the figures the screens show", () => {
   const heard = (title: string) => textOf(pillar(title)).split("On the phone: ")[1]!;
-  for (const figure of ["\u20b9101.51", "\u20b9102.44", "0.9% below", "PPAC", "19 Dec", "24 Nov"]) {
+  for (const figure of ["\u20b9112.49", "\u20b9113.51", "0.9% below", "PPAC", "19 Dec", "24 Nov"]) {
     assert.ok(screenText("Numbers you can trust").includes(figure), `the Live Readout shows ${figure}`);
   }
-  assert.match(heard("Numbers you can trust"), /\u20b9101\.51 .*0\.9% below .*\u20b9102\.44.* PPAC.* 19 December.* 24 November/);
-  assert.match(heard("Nothing extra"), /35\.8 litres.* \u20b93,634.* 20,415 km/);
+  assert.match(heard("Numbers you can trust"), /\u20b9112\.49 .*0\.9% below .*\u20b9113\.51.* PPAC.* 19 December.* 24 November/);
+  assert.match(heard("Nothing extra"), /35\.8 litres.* \u20b94,027.* 20,415 km/);
 });
 
 test("the Fill-Up being logged is the one the Live Readout prices", () => {
