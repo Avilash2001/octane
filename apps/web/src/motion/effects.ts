@@ -8,7 +8,7 @@ import type { Effect } from "./effect.ts";
 import { vehiclePasses } from "../components/vehicle-pass.motion.ts";
 import { phoneLean } from "../stage/stage.motion.ts";
 
-// The letter (#67)
+import { letterOpening, letterParagraphs, letterSignature } from "../chapters/letter/letter.motion.ts";
 
 
 // Sharper with every fill, and the Peak-End verdict (#69)
@@ -28,7 +28,9 @@ export const effects: readonly Effect[] = [
   phoneLean,
   vehiclePasses,
 
-  // The letter (#67)
+  letterOpening,
+  letterParagraphs,
+  letterSignature,
 
 
   // Sharper with every fill, and the Peak-End verdict (#69)
