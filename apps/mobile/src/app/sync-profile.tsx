@@ -10,6 +10,8 @@ import {
 } from "lucide-react-native";
 import React, { useState } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -17,6 +19,7 @@ import {
   View,
   type TextInputProps,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { fieldBorder, NO_FOCUS_OUTLINE, useFieldFocus } from "@/components/field-focus";
 import { HairlineDivider, HairlineSurface } from "@/components/hairline";
 import { NeoPopButton } from "@/components/neo-pop-button";
@@ -26,6 +29,7 @@ import { useOctaneStore } from "@/state/octane-store";
 import { fonts, obsidian, radius, spacing, typography } from "@/theme";
 
 export default function SyncProfileScreen() {
+  const insets = useSafeAreaInsets();
   const {
     vehicles,
     fillUps,
@@ -77,8 +81,16 @@ export default function SyncProfileScreen() {
   const fillUpCountLabel = `${fillUps.length} ${fillUps.length === 1 ? "Fill-Up" : "Fill-Ups"}`;
 
   return (
-    <View style={{ flex: 1, backgroundColor: obsidian.canvas }}>
+    <KeyboardAvoidingView
+      // On Android the keyboard would cover both fields and the button, with
+      // nothing to scroll. The offset is the status bar above the sheet.
+      enabled={Platform.OS === "android"}
+      behavior="padding"
+      keyboardVerticalOffset={insets.top}
+      style={{ flex: 1, backgroundColor: obsidian.canvas }}
+    >
       <ScrollView
+        testID="sync-profile-scroll"
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -352,7 +364,7 @@ export default function SyncProfileScreen() {
           </View>
         )}
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

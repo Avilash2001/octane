@@ -12,6 +12,7 @@ import { router } from "expo-router";
 import React from "react";
 import { StyleSheet } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import SyncProfileScreen from "../app/sync-profile";
 import {
   FloatingTabDock,
@@ -114,6 +115,11 @@ function createMockTabProps(activeIndex = 0) {
   };
   return { props, navigateToTab, emit };
 }
+
+const SAFE_AREA_METRICS = {
+  frame: { x: 0, y: 0, width: 390, height: 844 },
+  insets: { top: 47, left: 0, right: 0, bottom: 34 },
+};
 
 describe("Obsidian Foundation UI & Navigation", () => {
   beforeEach(() => {
@@ -254,7 +260,9 @@ describe("Obsidian Foundation UI & Navigation", () => {
             location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
           })}
         >
-          <SyncProfileScreen />
+          <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+            <SyncProfileScreen />
+          </SafeAreaProvider>
         </OctaneStoreProvider>
       );
 
@@ -314,7 +322,9 @@ describe("Obsidian Foundation UI & Navigation", () => {
             location: { countryCode: "IN", regionLabel: "Bengaluru, IN" },
           })}
         >
-          <SyncProfileScreen />
+          <SafeAreaProvider initialMetrics={SAFE_AREA_METRICS}>
+            <SyncProfileScreen />
+          </SafeAreaProvider>
         </OctaneStoreProvider>
       );
 

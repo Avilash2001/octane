@@ -6,6 +6,7 @@ import { DeviceEventEmitter, Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import AddFillUpScreen from "../app/add-fillup";
 import AddVehicleScreen from "../app/add-vehicle";
+import SyncProfileScreen from "../app/sync-profile";
 import { createFixedLocationPort } from "../services/location-port";
 import { createMemoryStorageAdapter } from "../services/storage-shared";
 import { OctaneStoreProvider } from "../state/octane-store";
@@ -28,7 +29,7 @@ const STATUS_BAR = 47;
 const KEYBOARD_TOP = 500;
 
 /** The sheet, laid out as on Android: under the status bar, down to the screen's bottom. */
-async function openSheet(ui: React.ReactElement, footerTestID: string) {
+async function openSheet(ui: React.ReactElement, childTestID: string) {
   await render(
     <SafeAreaProvider
       initialMetrics={{
@@ -46,7 +47,7 @@ async function openSheet(ui: React.ReactElement, footerTestID: string) {
       </OctaneStoreProvider>
     </SafeAreaProvider>
   );
-  const content = (await screen.findByTestId(footerTestID)).parent!;
+  const content = (await screen.findByTestId(childTestID)).parent!;
   // Android lays a sheet out at the whole screen's height first, then at its own.
   // `y` is within the sheet, so it leaves out the status bar above it.
   for (const height of [SCREEN_HEIGHT, SCREEN_HEIGHT - STATUS_BAR]) {
@@ -58,7 +59,7 @@ async function openSheet(ui: React.ReactElement, footerTestID: string) {
   return content;
 }
 
-describe("A sheet's footer on Android", () => {
+describe("A sheet with fields on Android", () => {
   beforeEach(() => {
     jest.replaceProperty(Platform, "OS", "android");
   });
@@ -69,8 +70,9 @@ describe("A sheet's footer on Android", () => {
   it.each([
     ["Log Fill-Up", <AddFillUpScreen key="fill-up" />, "fill-up-footer"],
     ["Add Vehicle", <AddVehicleScreen key="vehicle" />, "add-vehicle-footer"],
-  ])("ends where the keyboard starts in %s", async (_name, ui, footerTestID) => {
-    const content = await openSheet(ui, footerTestID);
+    ["Sync Profile", <SyncProfileScreen key="sync" />, "sync-profile-scroll"],
+  ])("ends where the keyboard starts: %s", async (_name, ui, childTestID) => {
+    const content = await openSheet(ui, childTestID);
 
     await act(async () => {
       DeviceEventEmitter.emit("keyboardDidShow", {
