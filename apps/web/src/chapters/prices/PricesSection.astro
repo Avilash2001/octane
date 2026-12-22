@@ -1,0 +1,252 @@
+---
+// Today's prices (spec #63, stories 26-28): the Local Benchmark Prices the app
+// uses, for every Benchmark City, each labelled as the app labels it.
+//
+// The page is built with the copy of the Rate Sheet in the repo, so the prices
+// and their date are here before any script, and stay if the download fails.
+import { BUNDLED_RATE_SHEET } from "@octane/core";
+import { links } from "../../site/links.ts";
+import { INDIA_AVERAGE, PRICED_FUELS, priceBoard } from "./price-board.ts";
+
+const board = priceBoard(BUNDLED_RATE_SHEET, new Date());
+
+/** What each label means (GLOSSARY.md: Published, Derived and Manual Rate). */
+const LABELS = [
+  { label: "PPAC", meaning: "Copied from the Ministry of Petroleum\u2019s daily price table." },
+  { label: "Estimated", meaning: "Worked out from other cities\u2019 prices, so approximate." },
+  { label: "Checked by hand", meaning: "Entered after checking an oil or city gas company\u2019s own price." },
+];
+---
+
+<section class="prices" id="prices" aria-labelledby="prices-title" data-prices>
+  <div class="prices__text">
+    <h2 id="prices-title" class="prices__title t-display">What your city&nbsp;pays.</h2>
+    <p class="prices__intro">
+      Octane compares what you pay at the pump with your city&rsquo;s Local Benchmark Price. These are those prices, from
+      the same Rate Sheet the app downloads.
+    </p>
+    <dl class="prices__key">
+      {
+        LABELS.map(({ label, meaning }) => (
+          <div>
+            <dt data-rate-label={label}>{label}</dt>
+            <dd>{meaning}</dd>
+          </div>
+        ))
+      }
+    </dl>
+    <p class="prices__fine t-caption">Your browser gets them from GitHub Pages, with no user data in the request.</p>
+  </div>
+
+  <table class="prices__table">
+    <caption>
+      <span class="prices__caption">
+        <span class="t-micro">Local Benchmark Price</span>
+        <span class="t-caption">
+          <span data-prices-checked={board.checked.tone}>{board.checked.text}</span> &middot; Source: <a href={links.ppac}>PPAC</a>
+        </span>
+      </span>
+    </caption>
+    <thead>
+      <tr>
+        <th scope="col" class="t-micro">City</th>
+        {
+          PRICED_FUELS.map(({ label, unit, tone }) => (
+            <th scope="col">
+              <span class="prices__fuel" style={`--tone: ${tone}`}>
+                {label}
+              </span>{" "}
+              <span class="prices__unit">{unit}</span>
+            </th>
+          ))
+        }
+      </tr>
+    </thead>
+    <tbody>
+      {
+        board.rows.map(({ place, prices }) => (
+          <tr class:list={["prices__row", { "prices__row--average": place === INDIA_AVERAGE }]}>
+            <th scope="row">{place}</th>
+            {prices.map(({ id, price, label }) => (
+              <td data-price={id}>
+                <span class="prices__price" data-price-value>
+                  {price}
+                </span>{" "}
+                <span class="prices__label" data-rate-label={label}>
+                  {label}
+                </span>
+              </td>
+            ))}
+          </tr>
+        ))
+      }
+    </tbody>
+  </table>
+</section>
+
+<style>
+  .prices {
+    display: grid;
+    gap: 44px;
+    padding: clamp(100px, 12vw, 160px) var(--gut);
+    border-top: 1px solid var(--hair);
+  }
+  .prices__title {
+    font-size: clamp(2.3rem, 5vw, 4.4rem);
+    letter-spacing: -0.035em;
+  }
+  .prices__intro {
+    margin-top: 18px;
+    max-width: 46ch;
+    font-size: 17px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .prices__fine {
+    margin-top: 22px;
+    max-width: 52ch;
+    color: var(--muted);
+  }
+
+  /* The key: what each label means */
+  .prices__key {
+    display: grid;
+    gap: 14px;
+    margin: 32px 0 0;
+    max-width: 46ch;
+  }
+  .prices__key dt {
+    font: 700 11px/16px var(--f-mono);
+    letter-spacing: 0.4px;
+  }
+  .prices__key dd {
+    margin: 2px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+  }
+
+  /* The table: hairlines, as in the Fill-Up ledger */
+  .prices__table {
+    width: 100%;
+    border-spacing: 0;
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .prices__table caption {
+    padding-bottom: 14px;
+    text-align: left;
+    color: var(--muted);
+  }
+  .prices__caption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 20px;
+  }
+  [data-prices-checked="stale"] {
+    color: var(--champ);
+  }
+  .prices__table th,
+  .prices__table td {
+    padding: 11px 0;
+    border-top: 1px solid var(--hair);
+    text-align: right;
+    vertical-align: baseline;
+  }
+  .prices__table th:first-child {
+    text-align: left;
+  }
+  .prices__table thead th {
+    color: var(--muted);
+    vertical-align: bottom;
+  }
+  .prices__fuel,
+  .prices__unit,
+  .prices__price,
+  .prices__label {
+    display: block;
+  }
+  .prices__fuel {
+    font: 700 14px/18px var(--f-sans);
+    color: var(--ivory);
+  }
+  .prices__fuel::before {
+    content: "";
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    margin-right: 7px;
+    border-radius: 50%;
+    background: var(--tone);
+    vertical-align: 2px;
+  }
+  .prices__unit {
+    font: 500 10.5px/16px var(--f-mono);
+  }
+  .prices__row th {
+    font: 600 15px/20px var(--f-sans);
+  }
+  .prices__row--average :is(th, td) {
+    border-top-color: var(--hair-bright);
+  }
+  .prices__price {
+    font: 700 16px/20px var(--f-mono);
+    white-space: nowrap;
+  }
+  .prices__label {
+    margin-top: 2px;
+    font: 500 10.5px/14px var(--f-mono);
+  }
+
+  /* Where a price came from, in the prototype's colours for each source */
+  [data-rate-label] {
+    color: var(--muted);
+  }
+  [data-rate-label="PPAC"] {
+    color: var(--emerald);
+  }
+  [data-rate-label="Estimated"] {
+    color: var(--sky);
+  }
+
+  @media (min-width: 900px) {
+    .prices {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      column-gap: clamp(48px, 6vw, 120px);
+      align-items: start;
+    }
+    /* The words stay beside the table while its rows go by. */
+    .prices__text {
+      position: sticky;
+      top: calc(var(--header-h) + 32px);
+    }
+  }
+
+  @media (max-width: 899px) {
+    .prices__intro {
+      margin-top: 14px;
+      font-size: 15.5px;
+    }
+    .prices__row th {
+      padding-right: 8px;
+      font-size: 14px;
+    }
+    .prices__price {
+      font-size: 14px;
+    }
+    /* "Checked by hand" takes two lines, so four columns fit a phone. */
+    .prices__table td {
+      width: 23%;
+      padding-left: 10px;
+    }
+  }
+</style>
+
+<script>
+  // Not part of the motion layer, so prices refresh even if that never loads.
+  import { refreshPrices } from "./refresh-prices.ts";
+
+  const section = document.querySelector("[data-prices]");
+  if (section) void refreshPrices(section);
+</script>

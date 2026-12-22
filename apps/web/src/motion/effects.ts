@@ -16,7 +16,7 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // Your turn at the pump (#70)
 
-// Today's prices (#71)
+import { priceRows } from "../chapters/prices/prices.motion.ts";
 
 // New in 0.4.0: Scan (#72)
 
@@ -40,7 +40,7 @@ export const effects: readonly Effect[] = [
 
   // Your turn at the pump (#70)
 
-  // Today's prices (#71)
+  priceRows,
 
   // New in 0.4.0: Scan (#72)
 

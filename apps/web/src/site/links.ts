@@ -40,6 +40,9 @@ export const links = {
   ownerSite: "https://avilash.org",
   coffee: "https://buymeacoffee.com/avilashghop",
 
+  // The Ministry of Petroleum's price office, where the Rate Sheet's Published Rates come from
+  ppac: "https://ppac.gov.in",
+
   // Google Play
   playStore: `https://play.google.com/store/apps/details?id=${PLAY_PACKAGE}`,
   closedTest: `https://play.google.com/apps/testing/${PLAY_PACKAGE}`,
