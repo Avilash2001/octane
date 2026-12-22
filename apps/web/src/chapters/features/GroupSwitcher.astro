@@ -1,0 +1,164 @@
+---
+// The feature explorer's sticky switcher on phones (spec #63, story 30):
+// "03 / 08, The Economy Range engine", with previous and next. Tapping the name
+// opens the full list of groups. It needs the explorer's script
+// (feature-explorer.ts), so the explorer shows it only while that is running.
+import { featureGroups } from "./feature-groups.ts";
+import { twoDigits } from "./two-digits.ts";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={["switcher", className]} data-group-switcher>
+  <div class="switcher__bar">
+    <button type="button" class="switcher__current" aria-expanded="false" aria-controls="feature-group-menu" data-group-open>
+      <span class="switcher__place t-mono" data-group-place>01 / {twoDigits(featureGroups.length)}</span>{" "}
+      <span class="switcher__name" data-group-name>{featureGroups[0].title}</span>
+      <svg class="switcher__chevron" width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+        <path d="m3 5 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </button>
+    <button type="button" class="switcher__step" aria-label="Previous group" data-group-step="-1">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="M10 3 5 8l5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </button>
+    <button type="button" class="switcher__step" aria-label="Next group" data-group-step="1">
+      <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+        <path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </button>
+  </div>
+  <ul id="feature-group-menu" class="switcher__menu" data-group-menu hidden>
+    {
+      featureGroups.map((group) => (
+        <li>
+          <button type="button" class="switcher__pick" data-group-pick>
+            <span>{group.title}</span> <span class="switcher__size t-mono">{twoDigits(group.features.length)}</span>
+          </button>
+        </li>
+      ))
+    }
+  </ul>
+  {/* Says the new group to a screen reader after a step, a pick or a swipe */}
+  <p class="sr-only" aria-live="polite" data-group-status></p>
+</div>
+
+<style>
+  .switcher {
+    position: sticky;
+    /* Tucked just under the fixed header's fade */
+    top: calc(var(--header-h) - 4px);
+    z-index: 20;
+    margin-inline: calc(-1 * var(--gut));
+    padding: 10px var(--gut);
+    background: var(--canvas);
+    border-bottom: 1px solid var(--hair);
+  }
+  .switcher button {
+    appearance: none;
+    margin: 0;
+    background: none;
+    color: var(--ivory);
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .switcher button:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .switcher__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+    align-items: center;
+  }
+  .switcher .switcher__current {
+    display: grid;
+    grid-template: "place chevron" "name chevron" / minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 10px;
+    min-height: 56px;
+    padding: 8px 14px;
+    border: 1px solid rgba(223, 192, 124, 0.45);
+    border-radius: var(--r-lg);
+    background: var(--champ-soft);
+  }
+  .switcher__place {
+    grid-area: place;
+    font-size: 10px;
+    letter-spacing: 1px;
+    color: var(--champ);
+  }
+  .switcher__name {
+    grid-area: name;
+    font: 700 1.04rem/1.15 var(--f-display);
+  }
+  .switcher__chevron {
+    grid-area: chevron;
+    color: var(--champ);
+  }
+  .switcher__current[aria-expanded="true"] .switcher__chevron {
+    transform: rotate(180deg);
+  }
+  :global(:root[data-motion="full"]) .switcher__chevron {
+    transition: transform var(--t-slow) var(--ease-expo);
+  }
+  .switcher .switcher__step {
+    display: grid;
+    place-items: center;
+    width: 46px;
+    min-height: 56px;
+    height: 100%;
+    padding: 0;
+    border: 1px solid var(--hair-bright);
+    border-radius: var(--r-lg);
+  }
+  .switcher .switcher__step:active {
+    background: var(--raised);
+  }
+
+  /* The list lies over the group, so opening it moves nothing on the page. */
+  .switcher__menu {
+    position: absolute;
+    inset: 100% var(--gut) auto;
+    max-height: calc(100svh - var(--header-h) - 96px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: 6px;
+    border: 1px solid var(--hair-bright);
+    border-radius: 18px;
+    background: var(--elevated);
+    box-shadow: 0 24px 50px rgba(0, 0, 0, 0.7);
+    list-style: none;
+  }
+  .switcher .switcher__pick {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 48px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: var(--r-md);
+    font: 700 1.05rem/1.2 var(--f-display);
+    color: var(--muted);
+  }
+  .switcher__size {
+    font-size: 11px;
+  }
+  .switcher .switcher__pick[aria-current="true"] {
+    background: var(--champ-soft);
+    color: var(--ivory);
+  }
+  .switcher__pick[aria-current="true"] .switcher__size {
+    color: var(--champ);
+  }
+</style>

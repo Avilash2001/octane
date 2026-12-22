@@ -18,7 +18,7 @@ import { rangeSequence } from "../chapters/range/range.motion.ts";
 import { priceRows } from "../chapters/prices/prices.motion.ts";
 
 
-// N things Octane does (#73, #74)
+import { featureCountRoll, featureGroupEntrance } from "../chapters/features/features.motion.ts";
 
 import { shippedEntrance } from "../chapters/shipped/shipped.motion.ts";
 
@@ -40,7 +40,8 @@ export const effects: readonly Effect[] = [
   priceRows,
 
 
-  // N things Octane does (#73, #74)
+  featureCountRoll,
+  featureGroupEntrance,
 
   shippedEntrance,
 
