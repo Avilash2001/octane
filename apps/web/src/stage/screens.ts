@@ -40,12 +40,12 @@ export const screens = {
   "your-data": {
     component: YourDataScreen,
     description:
-      "Your data. It stays on this phone unless you choose to sync, with no account needed. The Sync Profile is optional, the location is approximate, and the Benchmark City is Kolkata. Erase Data covers every phone you sync, and Delete Account is in the app.",
+      "Your data, which stays on this phone unless you choose to sync, with no account needed. The Sync Profile is optional, the location is approximate, Erase Data clears this phone and the cloud, and Delete Account is in the app.",
   },
   "live-readout": {
     component: LiveReadoutScreen,
     description:
-      "The Live Readout. The Pump Unit Price is \u20b9101.51 per litre, 0.9% below the Local Benchmark Price of \u20b9102.44, which comes from PPAC and was checked on 19 December. Beneath it, a Conflict is flagged on the Fill-Up of 24 November: one before it looks unlogged, or its odometer looks too high. The entries are untouched.",
+      "The Live Readout, with a Pump Unit Price of \u20b9101.51 per litre, 0.9% below the Local Benchmark Price of \u20b9102.44, from PPAC and checked on 19 December. Beneath it, a Conflict is flagged on 24 November: a Fill-Up before it looks unlogged, or the odometer looks too high, and your entries are untouched.",
   },
   "log-fill-up": {
     component: LogFillUpScreen,

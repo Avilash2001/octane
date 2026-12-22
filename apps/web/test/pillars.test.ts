@@ -42,7 +42,8 @@ test("the privacy claims are exact: what stays, what sync changes, and when phot
   const claims = textOf(pillar("Yours, on your phone"));
   assert.match(claims, /Your Vehicles and Fill-Ups stay on your phone unless you choose to sync\./);
   assert.match(claims, /No account needed\. Approximate location only\./);
-  assert.match(claims, /Erase Data [^.]*synced phones[^.]* when they next sync\./, "other phones are erased at their next sync");
+  // ADR 0002: another phone keeps what was changed on it since its own last sync.
+  assert.match(claims, /Erase Data [^.]*your other phones drop their synced copies when they next sync\./);
   assert.match(claims, /photos [^.]*deleted once the Fill-Up is sealed or discarded\./);
 });
 
@@ -54,7 +55,7 @@ test("the Your data screen shows each promise, and that sync is a choice", () =>
     /Sync Profile Optional/,
     /Location Approximate/,
     /Benchmark City Kolkata/,
-    /Erase Data Every phone you sync/,
+    /Erase Data This phone and the cloud/,
     /Delete Account In the app/,
   ]) {
     assert.match(screen, row);
@@ -111,6 +112,15 @@ test("nothing extra: three numbers make a Fill-Up, and the phone shows just thos
 
   const screen = screenText("Nothing extra");
   assert.match(screen, /^Log Fill-Up Fuel 35\.8 L Cost 3634 INR Odometer 20415 km Three numbers\. That is a Fill-Up\. Seal Fill-Up$/);
+});
+
+test("a screen reader hears the figures the screens show", () => {
+  const heard = (title: string) => textOf(pillar(title)).split("On the phone: ")[1]!;
+  for (const figure of ["\u20b9101.51", "\u20b9102.44", "0.9% below", "PPAC", "19 Dec", "24 Nov"]) {
+    assert.ok(screenText("Numbers you can trust").includes(figure), `the Live Readout shows ${figure}`);
+  }
+  assert.match(heard("Numbers you can trust"), /\u20b9101\.51 .*0\.9% below .*\u20b9102\.44.* PPAC.* 19 December.* 24 November/);
+  assert.match(heard("Nothing extra"), /35\.8 litres.* \u20b93,634.* 20,415 km/);
 });
 
 test("the Fill-Up being logged is the one the Live Readout prices", () => {

@@ -25,7 +25,7 @@ export const pillars: readonly Pillar[] = [
     claims: [
       "Your Vehicles and Fill-Ups stay on your phone unless you choose to sync.",
       "No account needed. Approximate location only.",
-      "Erase Data really erases, and your synced phones follow when they next sync.",
+      "Erase Data really erases, and your other phones drop their synced copies when they next sync.",
       "Scan photos are never uploaded, and are deleted once the Fill-Up is sealed or discarded.",
     ],
   },

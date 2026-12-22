@@ -1,7 +1,7 @@
 ---
 // "Yours, on your phone": what Octane keeps, where, and how to remove it, drawn
 // from the app's Settings. The Sync Profile reads "Optional", so the rows about
-// synced phones hold whether or not there is one.
+// the cloud hold whether or not there is one.
 import "../../styles/app-ui.css";
 import OctaneMark from "../../components/OctaneMark.astro";
 import SettingRow from "./SettingRow.astro";
@@ -19,7 +19,7 @@ import SettingRow from "./SettingRow.astro";
   <SettingRow label="Sync Profile"><span class="muted">Optional</span></SettingRow>
   <SettingRow label="Location"><span class="muted">Approximate</span></SettingRow>
   <SettingRow label="Benchmark City">Kolkata</SettingRow>
-  <SettingRow label="Erase Data" danger>Every phone you sync</SettingRow>
+  <SettingRow label="Erase Data" danger>This phone and the cloud</SettingRow>
   <SettingRow label="Delete Account" danger>In the app</SettingRow>
 </div>
 
@@ -34,7 +34,7 @@ import SettingRow from "./SettingRow.astro";
     margin: 6px 0;
     padding: 16px;
     border: 1px solid var(--hair);
-    border-radius: 16px;
+    border-radius: var(--r-lg);
     background: var(--surface);
   }
   .promise__text {

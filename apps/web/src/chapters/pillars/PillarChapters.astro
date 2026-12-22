@@ -12,7 +12,7 @@ import { pillars } from "../../content/pillars.ts";
 
 {
   pillars.map(({ screen, title, figure, unit, claims }, i) => (
-    <Chapter screen={screen} class="pillar" aria-labelledby={`pillar-${screen}`}>
+    <Chapter screen={screen} aria-labelledby={`pillar-${screen}`}>
       {/* The claims say this in words, so a screen reader starts at the title.
           Only the first pillar's figure is gold (the One Gold Thread Rule). */}
       <p class="pillar__figure" aria-hidden="true">
