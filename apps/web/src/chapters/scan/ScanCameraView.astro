@@ -1,0 +1,213 @@
+---
+// Scan's camera over a fuel pump's display (spec #63, story 40): a viewfinder
+// sweeps down it, then the Fuel and the Cost it read light up beneath. It loops
+// in CSS alone. With reduced motion, or without scripts, it is a still of the
+// finished read: the line rests halfway and both readings are lit.
+//
+// It fills its parent: the glass of a <Phone>, or any box of its own height.
+// Size it with two custom properties on its class or any parent:
+//   --scan-view-pad    the space around it (default 40px 14px)
+//   --scan-view-scale  how large the pump is drawn in it (default 1)
+//
+// Screen readers skip the drawing and hear what it shows in words instead.
+import { sample } from "./content.ts";
+import PumpDisplay from "./PumpDisplay.astro";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+const { fuel, cost } = sample.read;
+---
+
+<p class="sr-only">
+  In the picture: Scan’s camera on a fuel pump’s display. It has read two values off it, Fuel, {fuel} L, and Cost, {cost}.
+</p>
+<div class:list={["scan-view", className]} aria-hidden="true">
+  <p class="scan-view__title t-micro">Pump Photo</p>
+  <div class="scan-view__scene">
+    <PumpDisplay>
+      <div class="scan-view__finder">
+        <i></i><i></i><i></i><i></i>
+        <span class="scan-view__sweep"></span>
+      </div>
+    </PumpDisplay>
+    <div class="scan-view__readings">
+      <p class="scan-view__reading">
+        <span class="t-micro">Fuel</span>{" "}
+        <b>{fuel} <small>L</small></b>
+      </p>
+      <p class="scan-view__reading">
+        <span class="t-micro">Cost</span>{" "}
+        <b>{cost}</b>
+      </p>
+    </div>
+  </div>
+</div>
+
+<style>
+  .scan-view {
+    height: 100%;
+    display: grid;
+    /* The scene stays in the middle, whatever the title above it takes. */
+    grid-template-rows: 1fr auto 1fr;
+    justify-items: center;
+    padding: var(--scan-view-pad, 40px 14px);
+    background: radial-gradient(120% 80% at 50% 40%, #1b1a17, var(--canvas));
+  }
+  .scan-view__title {
+    color: var(--muted);
+  }
+  .scan-view__scene {
+    width: min(100%, 420px);
+    transform: scale(var(--scan-view-scale, 1));
+  }
+
+  /* The viewfinder: four champagne corners around the pump's LCD */
+  .scan-view__finder {
+    position: absolute;
+    inset: 0 -12px -12px;
+  }
+  .scan-view__finder i {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    border: 0 solid var(--champ);
+  }
+  .scan-view__finder i:nth-of-type(1) {
+    top: 0;
+    left: 0;
+    border-width: 2px 0 0 2px;
+    border-top-left-radius: var(--r-sm);
+  }
+  .scan-view__finder i:nth-of-type(2) {
+    top: 0;
+    right: 0;
+    border-width: 2px 2px 0 0;
+    border-top-right-radius: var(--r-sm);
+  }
+  .scan-view__finder i:nth-of-type(3) {
+    bottom: 0;
+    left: 0;
+    border-width: 0 0 2px 2px;
+    border-bottom-left-radius: var(--r-sm);
+  }
+  .scan-view__finder i:nth-of-type(4) {
+    right: 0;
+    bottom: 0;
+    border-width: 0 2px 2px 0;
+    border-bottom-right-radius: var(--r-sm);
+  }
+
+  /* The sweep is as tall as the viewfinder, with its line on the top edge, so
+     moving it by its own height carries the line from top to bottom. */
+  .scan-view__sweep {
+    position: absolute;
+    inset: 0 6px;
+    opacity: 0.55;
+    transform: translateY(50%);
+  }
+  .scan-view__sweep::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--champ-bright), transparent);
+    box-shadow: 0 0 18px 4px rgba(243, 217, 153, 0.35);
+  }
+
+  .scan-view__readings {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .scan-view__reading {
+    position: relative;
+    flex: 1;
+    display: grid;
+    gap: 6px;
+    padding: 12px 14px;
+    border: 1px solid var(--hair);
+    border-radius: var(--r-md);
+    background: var(--surface);
+    color: var(--muted);
+  }
+  /* Lit: a champagne edge laid over the hairline */
+  .scan-view__reading::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border: 1px solid rgba(223, 192, 124, 0.55);
+    border-radius: inherit;
+  }
+  .scan-view__reading b {
+    font: 700 20px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ivory);
+  }
+  .scan-view__reading small {
+    font-size: 13px;
+    color: var(--champ);
+  }
+
+  /* With motion on, the sweep and the readings share one loop. Only transform
+     and opacity move, so it costs the page's scrolling nothing. */
+  :global(:root[data-motion="full"]) .scan-view__sweep {
+    animation: scan-sweep 3.6s var(--ease-out) infinite;
+  }
+  :global(:root[data-motion="full"]) .scan-view__reading {
+    animation: scan-reading 3.6s var(--ease-out) var(--after, 0s) infinite backwards;
+  }
+  :global(:root[data-motion="full"]) .scan-view__reading::after {
+    animation: scan-reading-lit 3.6s var(--ease-out) var(--after, 0s) infinite backwards;
+  }
+  .scan-view__reading + .scan-view__reading {
+    --after: 0.25s;
+  }
+  @keyframes scan-sweep {
+    0% {
+      opacity: 0;
+      transform: none;
+    }
+    8% {
+      opacity: 1;
+    }
+    55% {
+      opacity: 1;
+      transform: translateY(92%);
+    }
+    65%,
+    100% {
+      opacity: 0;
+      transform: translateY(92%);
+    }
+  }
+  @keyframes scan-reading {
+    0%,
+    45% {
+      opacity: 0.25;
+      transform: translateY(6px);
+    }
+    60%,
+    92% {
+      opacity: 1;
+      transform: none;
+    }
+    100% {
+      opacity: 0.25;
+      transform: translateY(6px);
+    }
+  }
+  @keyframes scan-reading-lit {
+    0%,
+    45%,
+    100% {
+      opacity: 0;
+    }
+    60%,
+    92% {
+      opacity: 1;
+    }
+  }
+</style>

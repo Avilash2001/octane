@@ -17,7 +17,6 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 import { priceRows } from "../chapters/prices/prices.motion.ts";
 
-// New in 0.4.0: Scan (#72)
 
 // N things Octane does (#73, #74)
 
@@ -40,7 +39,6 @@ export const effects: readonly Effect[] = [
 
   priceRows,
 
-  // New in 0.4.0: Scan (#72)
 
   // N things Octane does (#73, #74)
 
