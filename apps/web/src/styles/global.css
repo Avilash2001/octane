@@ -8,6 +8,8 @@
 }
 
 html {
+  /* An anchor lands clear of the fixed header */
+  scroll-padding-top: var(--header-h);
   background: var(--canvas);
   color: var(--ivory);
   font-family: var(--f-sans);

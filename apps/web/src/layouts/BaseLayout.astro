@@ -5,6 +5,7 @@
 import "../styles/global.css";
 import "../styles/transitions.css";
 import Fonts from "../components/Fonts.astro";
+import MotionSwitch from "../motion/MotionSwitch.astro";
 import { site } from "../content/site.ts";
 
 interface Props {
@@ -45,6 +46,7 @@ const preview = {
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <Fonts />
+    <MotionSwitch />
 
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content={site.name} />

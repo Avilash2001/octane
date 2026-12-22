@@ -41,6 +41,9 @@ export const isOwnUrl = (url: string) => atOrUnder(url, SITE_ORIGIN);
 export const isXmlNamespace = (url: string) =>
   /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|1999\/xhtml|XML\/1998\/namespace|2000\/xmlns\/?)$/.test(url);
 
+/** An address GSAP prints in a console warning ("GSAP target … not found. https://gsap.com"): never fetched, never a link. */
+export const isConsoleNotice = (file: string, url: string) => file.endsWith(".js") && url === "https://gsap.com";
+
 /** Every absolute http(s) address written anywhere in a text, with HTML's &amp; decoded. */
 export function absoluteUrlsIn(text: string): string[] {
   return [...text.matchAll(/https?:\/\/[^\s"'`<>()\\]+/g)].map((m) =>

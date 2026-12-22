@@ -1,0 +1,209 @@
+---
+// The Vehicle Pass in CSS metal, rebuilt from the app's own
+// (apps/mobile/src/components/vehicle-pass.tsx): a finish's diagonal gradient,
+// its accent glow, a brushed grain and a bright top edge.
+//
+// Give it one pass for a still card, or several and it shows the first and
+// cycles through them. The light, the turn and the cycle are the motion layer's
+// (vehicle-pass.motion.ts); without it the first pass holds still.
+//
+// It is as wide as its parent, and its type scales with it.
+import type { VehiclePass } from "../content/vehicle-passes.ts";
+
+interface Props {
+  passes: readonly VehiclePass[];
+  class?: string;
+}
+
+const { passes, class: className } = Astro.props;
+---
+
+<div class:list={["pass", className]} data-vehicle-pass>
+  <div class="pass__card">
+    {
+      passes.map(({ finish, ...vehicle }, i) => (
+        <div
+          class:list={["pass__face", { "is-on": i === 0 }]}
+          style={{
+            "--metal-1": finish.gradient[0],
+            "--metal-2": finish.gradient[1],
+            "--metal-3": finish.gradient[2],
+            "--accent": finish.accent,
+            "--glow": finish.glow,
+          }}
+          data-pass-face
+        >
+          <div class="pass__row">
+            <div class="pass__names">
+              <span class="pass__finish">{finish.label}</span>{" "}
+              <span class="pass__nickname">{vehicle.nickname}</span>{" "}
+              <span class="pass__model">{vehicle.model}</span>
+            </div>{" "}
+            <span class="pass__elapsed">{vehicle.elapsed}</span>
+          </div>{" "}
+          <div class="pass__row pass__row--figure">
+            <span class="pass__economy">
+              <span class="pass__figure">{vehicle.economy}</span> <span class="pass__unit">km/L</span>{" "}
+              <span class="pass__spread">{vehicle.spread}</span>
+            </span>{" "}
+            <span class="pass__variant">{vehicle.fuelVariant}</span>
+          </div>{" "}
+          <div class="pass__row pass__row--foot">
+            <span>
+              <span class="pass__label">Odometer</span> {vehicle.odometer}
+            </span>{" "}
+            <b>{vehicle.fillUps} Fill-Ups</b>
+          </div>
+        </div>
+      ))
+    }
+    <div class="pass__light"></div>
+    <div class="pass__streak"></div>
+  </div>
+</div>
+
+<style>
+  /* The motion layer sets --light-x and --light-y (0 to 1 across the pass) from
+     the pointer or the phone's tilt. Until then the pass lies flat, lit from
+     just above its middle. */
+  .pass {
+    perspective: 1100px;
+  }
+  .pass__card {
+    position: relative;
+    aspect-ratio: 1.6;
+    container-type: inline-size;
+    overflow: hidden;
+    border: 1px solid var(--hair-bright);
+    border-radius: var(--r-xl);
+    background: #0b0b0d;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.65),
+      0 40px 90px -30px rgba(0, 0, 0, 0.9);
+    transform: rotateX(calc((0.5 - var(--light-y, 0.5)) * 10deg)) rotateY(calc((var(--light-x, 0.5) - 0.5) * 14deg));
+    transition: transform 600ms var(--ease-out);
+  }
+
+  .pass__face {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 6.2cqi;
+    opacity: 0;
+    transition: opacity 900ms var(--ease-out);
+    background:
+      repeating-linear-gradient(
+        100deg,
+        rgba(255, 255, 255, 0.012) 0 1px,
+        transparent 2px,
+        rgba(0, 0, 0, 0.03) 3px,
+        transparent 5px
+      ),
+      radial-gradient(70% 90% at 88% 14%, var(--glow), transparent 70%),
+      linear-gradient(135deg, var(--metal-1), var(--metal-2) 52%, var(--metal-3));
+  }
+  .pass__face.is-on {
+    opacity: 1;
+  }
+
+  /* The light is three passes wide and only ever moves, so following the
+     pointer repaints nothing. */
+  .pass__light {
+    position: absolute;
+    inset: -100%;
+    background: radial-gradient(12.7% 20% at 50% 50%, rgba(255, 245, 220, 0.16), transparent 70%);
+    mix-blend-mode: screen;
+    transform: translate(
+      calc((var(--light-x, 0.5) - 0.5) * 33.333%),
+      calc((var(--light-y, 0.3) - 0.5) * 33.333%)
+    );
+    will-change: transform;
+  }
+  .pass__streak {
+    position: absolute;
+    inset: 0;
+    background:
+      linear-gradient(90deg, transparent 10%, var(--specular) 50%, transparent 90%) top / 100% 1px no-repeat,
+      linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.05) 45%, transparent 60%);
+  }
+
+  .pass__row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .pass__names {
+    display: grid;
+    gap: 0.9cqi;
+  }
+  .pass__finish {
+    font: 700 max(9px, 2.9cqi) / 1.3 var(--f-mono);
+    letter-spacing: 0.5cqi;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .pass__nickname {
+    font: 700 max(14px, 5.6cqi) / 1.15 var(--f-sans);
+    letter-spacing: -0.03em;
+  }
+  .pass__model {
+    font: 500 max(10px, 3.8cqi) / 1.3 var(--f-sans);
+    color: var(--muted);
+  }
+  .pass__elapsed {
+    padding: 1.6cqi 2.6cqi;
+    border: 1px solid var(--hair);
+    border-radius: 99px;
+    background: rgba(0, 0, 0, 0.35);
+    font: 500 max(9px, 3cqi) / 1 var(--f-mono);
+    white-space: nowrap;
+  }
+
+  .pass__row--figure {
+    align-items: flex-end;
+  }
+  .pass__economy {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2.2cqi;
+  }
+  .pass__figure {
+    font: 700 max(30px, 14.2cqi) / 1 var(--f-display);
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.03em;
+  }
+  .pass__unit,
+  .pass__spread {
+    font: 700 max(10px, 3.8cqi) / 1 var(--f-mono);
+    letter-spacing: 0.3cqi;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  .pass__spread {
+    color: var(--muted);
+  }
+  .pass__variant {
+    padding: 1.8cqi 3cqi;
+    border: 1px solid var(--accent);
+    border-radius: 99px;
+    font: 500 max(9px, 3.3cqi) / 1 var(--f-mono);
+    white-space: nowrap;
+    color: var(--accent);
+  }
+
+  .pass__row--foot {
+    padding-top: 3cqi;
+    border-top: 1px solid var(--hair);
+    font: 500 max(9px, 3.3cqi) / 1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .pass__label {
+    margin-right: 1cqi;
+    letter-spacing: 0.5cqi;
+    text-transform: uppercase;
+    color: var(--subtle);
+  }
+</style>

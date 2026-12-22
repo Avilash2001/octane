@@ -1,6 +1,11 @@
 ---
 // The hero (spec #63, stories 3 and 9): one headline, its subline and the call
 // to action. The phone beside it opens on the Overview screen.
+//
+// On arrival the headline's lines rise from behind their own edge, then the
+// subline and the call to action follow, after the intro if there is one
+// (--arrival-delay, Intro.astro). It is CSS, so it does not wait for the motion
+// layer; with reduced motion, or without scripts, the hero is simply there.
 import Chapter from "../../components/Chapter.astro";
 import PlayCta from "../../components/PlayCta.astro";
 import { site } from "../../content/site.ts";
@@ -12,7 +17,9 @@ import { site } from "../../content/site.ts";
       site.headline.map((line, i) => (
         <>
           {i > 0 && " "}
-          <span class="hero__line">{line}</span>
+          <span class="hero__line">
+            <span class="hero__line-text">{line}</span>
+          </span>
         </>
       ))
     }
@@ -22,12 +29,52 @@ import { site } from "../../content/site.ts";
 </Chapter>
 
 <style>
+  .hero {
+    --chapter-away: 1;
+  }
   .hero__title {
     letter-spacing: -0.04em;
     line-height: 0.95;
   }
-  .hero__line {
+  .hero__line,
+  .hero__line-text {
     display: block;
+  }
+
+  /* The entrance, timed as in the prototype. Each part adds its own --after to
+     the arrival's delay. */
+  :global(:root[data-motion="full"][data-arrival]) .hero__line {
+    clip-path: inset(-0.12em -0.1em -0.2em);
+  }
+  :global(:root[data-motion="full"][data-arrival]) .hero__line-text {
+    animation: hero-line-rise 1.3s var(--ease-expo) calc(var(--arrival-delay, 0s) + var(--after)) backwards;
+  }
+  :global(:root[data-motion="full"][data-arrival]) .hero__sub,
+  :global(:root[data-motion="full"][data-arrival]) .hero__cta {
+    animation: hero-follow 1s var(--ease-expo) calc(var(--arrival-delay, 0s) + var(--after)) backwards;
+  }
+  .hero__line {
+    --after: 0.15s;
+  }
+  .hero__line + .hero__line {
+    --after: 0.27s;
+  }
+  .hero__sub {
+    --after: 0.5s;
+  }
+  .hero__cta {
+    --after: 0.62s;
+  }
+  @keyframes hero-line-rise {
+    from {
+      transform: translateY(130%);
+    }
+  }
+  @keyframes hero-follow {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
   }
   .hero__sub {
     margin-top: 20px;

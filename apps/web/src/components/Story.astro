@@ -2,30 +2,42 @@
 // The pinned story (spec #63, "Layout" and "One pinned phone, many screens").
 // On desktop it is a two-column grid: the chapters in a wider text column
 // (1.15fr) beside the phone stage (1fr, at least 400px), which stays pinned
-// while the chapters scroll past. On phones it is one column.
+// while the chapters scroll past. On phones the stage is pinned at the top and
+// the chapters start below it, then slip under its fade as they scroll.
 //
 // Chapters go in the default slot, in story order, each a <Chapter> naming
 // the phone screen it shows. The phone stage goes in the "stage" slot.
 //
-// Hooks for the stage on phones: set --story-top on .story to the height the
-// pinned phone covers, and the chapters start below it.
+// The story sizes the stage, in CSS alone so the phone is right on the first
+// paint, before any script:
+//   --stage-scale   how large the phone is drawn, as a share of its full size
+//   --stage-height  phones: the height the pinned stage covers
 ---
 
-<div class="story">
-  {
-    Astro.slots.has("stage") && (
-      <div class="story__stage">
-        <slot name="stage" />
-      </div>
-    )
-  }
+<div class="story" data-story>
+  <div class="story__stage">
+    <slot name="stage" />
+  </div>
   <div class="story__chapters">
     <slot />
   </div>
 </div>
 
+<style is:global>
+  /* The room the phone has: its height on desktop, its width on phones. As a
+     registered length it resolves to px, which lets atan2 turn "room / phone"
+     into a plain number (CSS cannot yet divide a length by a length). */
+  @property --stage-room {
+    syntax: "<length>";
+    inherits: true;
+    initial-value: 740px;
+  }
+</style>
+
 <style>
   .story {
+    --stage-room: calc(100svh - 96px);
+    --stage-scale: min(1, tan(atan2(var(--stage-room), var(--phone-h))));
     position: relative;
     display: grid;
   }
@@ -33,10 +45,13 @@
   .story__chapters {
     grid-area: 1 / 1;
   }
+  .story__stage {
+    position: sticky;
+    top: 0;
+  }
   .story__chapters {
     position: relative;
     z-index: 1;
-    padding-top: var(--story-top, var(--header-h));
   }
 
   @media (min-width: 900px) {
@@ -47,13 +62,28 @@
     }
     .story__stage {
       grid-area: 1 / 2;
-      position: sticky;
-      top: 0;
       height: 100svh;
     }
+  }
+
+  @media (max-width: 899px) {
+    .story {
+      --stage-room: calc(100vw - 96px);
+      --stage-scale: min(0.76, tan(atan2(var(--stage-room), var(--phone-w))));
+      /* 78% of the phone below the header, and never much over half the screen */
+      --stage-height: min(52svh, var(--header-h) + var(--phone-h) * 0.78 * var(--stage-scale));
+    }
+    .story__stage {
+      z-index: 2;
+      align-self: start;
+      height: var(--stage-height);
+    }
     .story__chapters {
-      grid-area: 1 / 1;
-      padding-top: 0;
+      padding: calc(var(--stage-height) + 8px) 0 26svh;
+    }
+    /* A link reached by keyboard scrolls clear of the pinned phone. */
+    .story__chapters :global(:is(a, button, input)) {
+      scroll-margin-top: calc(var(--stage-height) + 52px);
     }
   }
 </style>

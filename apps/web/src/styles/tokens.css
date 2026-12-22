@@ -63,6 +63,12 @@
   --r-lg: 16px;
   --r-xl: 22px;
 
+  /* The phone: the size its frame is drawn at, before scaling, and its metal */
+  --phone-w: 340px;
+  --phone-h: 740px;
+  --phone-metal: linear-gradient(145deg, #2c2c33, #141418 40%, #0c0c0f);
+  --phone-lens: #1a1a1f;
+
   /* Layout: every section sits in one centred 1280px column */
   --maxw: 1280px;
   --pad: clamp(20px, 5vw, 72px);

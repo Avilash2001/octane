@@ -1,0 +1,87 @@
+---
+// The app's Overview, the screen the phone opens on: the Vehicle Pass, the
+// overview strip, "Log Fill-Up" and the top of the Fill-Up ledger.
+import "../../styles/app-ui.css";
+import OctaneMark from "../../components/OctaneMark.astro";
+import VehiclePass from "../../components/VehiclePass.astro";
+import { samplePasses } from "../../content/vehicle-passes.ts";
+import DrawnButton from "../../stage/ui/DrawnButton.astro";
+import LedgerRow from "../../stage/ui/LedgerRow.astro";
+---
+
+<div class="app-screen">
+  <div class="top">
+    <OctaneMark size={22} />
+    <span class="top__name">Octane</span>
+    <span class="app-pill"><i class="dot dot--located"></i>Kolkata</span>
+    <span class="app-pill"><i class="dot dot--local"></i>Local</span>
+  </div>
+  <VehiclePass passes={samplePasses} />
+  <div class="strip">
+    <div><b>₹15,010</b><span class="app-label">Total spent</span></div>
+    <div><b>₹102.44<small>/L</small></b><span class="app-label">Local benchmark</span></div>
+    <div><b class="champ">₹6.69</b><span class="app-label">Cost / km</span></div>
+  </div>
+  <DrawnButton>Log Fill-Up</DrawnButton>
+  <p class="app-label">Fill-Up ledger · 4</p>
+  <LedgerRow
+    day="8"
+    month="Dec"
+    variant="petrol"
+    grade="Petrol"
+    litres="35.2"
+    detail="19,930 km · ₹102.56/L"
+    cost="₹3,610"
+    economy="15.6 km/L"
+  />
+</div>
+
+<style>
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .top__name {
+    margin-right: auto;
+    font: 700 10px/1 var(--f-mono);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+  }
+  .dot--located {
+    background: var(--emerald);
+  }
+  .dot--local {
+    background: var(--champ);
+  }
+
+  .strip {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+    justify-content: space-between;
+    padding: 10px 0;
+    border-block: 1px solid var(--hair);
+  }
+  .strip div {
+    display: grid;
+    gap: 4px;
+    padding-right: 8px;
+  }
+  .strip div + div {
+    padding-left: 10px;
+    border-left: 1px solid var(--hair);
+  }
+  .strip b {
+    font: 700 14px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .strip small {
+    font-size: 10px;
+    color: var(--muted);
+  }
+</style>

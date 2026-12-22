@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LAUNCH_STAGES, builtFiles, builtPages } from "./built-site.ts";
-import { RATE_SHEET_URL, absoluteUrlsIn, isAllowedOutsideLink, isOwnUrl, isXmlNamespace } from "./outside-world.ts";
+import {
+  RATE_SHEET_URL,
+  absoluteUrlsIn,
+  isAllowedOutsideLink,
+  isConsoleNotice,
+  isOwnUrl,
+  isXmlNamespace,
+} from "./outside-world.ts";
 
 const TEXT_FILES = [".html", ".css", ".js", ".mjs", ".svg", ".json", ".xml", ".txt", ".webmanifest"];
 
@@ -68,6 +75,7 @@ for (const stage of LAUNCH_STAGES) {
     for (const file of builtFiles(stage, ...TEXT_FILES)) {
       for (const url of absoluteUrlsIn(file.text)) {
         if (isOwnUrl(url) || isXmlNamespace(url) || url === RATE_SHEET_URL || isAllowedOutsideLink(url)) continue;
+        if (isConsoleNotice(file.path, url)) continue;
         offenders.push(`${file.path}: ${url}`);
       }
     }

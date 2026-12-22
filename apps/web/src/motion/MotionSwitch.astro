@@ -1,0 +1,22 @@
+---
+// The one reduced-motion switch (spec #63, "Reduced motion is a designed
+// state"). It sets data-motion on <html> before the first paint, and keeps it
+// true to the visitor's setting while the page is open:
+//   data-motion="full"  the page may move
+//   data-motion="calm"  "reduce motion" is on
+//   no data-motion      scripts are off, so nothing moves either
+//
+// So a style that moves something opts in under
+// `:global(:root[data-motion="full"])`, and what is left without it is the calm
+// version. Scripts get the same answer as `calm` (motion/effect.ts).
+import { REDUCED_MOTION } from "./reduced-motion.ts";
+---
+
+<script is:inline define:vars={{ REDUCED_MOTION }}>
+  const reduced = matchMedia(REDUCED_MOTION);
+  const follow = () => {
+    document.documentElement.dataset.motion = reduced.matches ? "calm" : "full";
+  };
+  reduced.addEventListener("change", follow);
+  follow();
+</script>

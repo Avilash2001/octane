@@ -1,0 +1,59 @@
+---
+// The phone frame, drawn at 340 × 740 (styles/tokens.css) and scaled as a whole, so whatever is on
+// its screen is laid out at the phone's own size at every width of the page.
+// The screen's content goes in the default slot and fills the glass.
+//
+// Set --phone-scale on the phone or any parent to size it (default 1).
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+---
+
+<div class:list={["phone", className]}>
+  <div class="phone__body">
+    <div class="phone__glass">
+      <slot />
+      <span class="phone__camera"></span>
+    </div>
+  </div>
+</div>
+
+<style>
+  .phone {
+    --scale: var(--phone-scale, 1);
+    width: calc(var(--phone-w) * var(--scale));
+    height: calc(var(--phone-h) * var(--scale));
+  }
+  .phone__body {
+    width: var(--phone-w);
+    height: var(--phone-h);
+    padding: 11px;
+    border-radius: 54px;
+    transform: scale(var(--scale));
+    transform-origin: 0 0;
+    background: var(--phone-metal);
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+      0 50px 100px -30px rgba(0, 0, 0, 0.95),
+      0 0 0 1px #000;
+  }
+  .phone__glass {
+    position: relative;
+    height: 100%;
+    border-radius: 44px;
+    overflow: hidden;
+    background: var(--canvas);
+  }
+  .phone__camera {
+    position: absolute;
+    top: 12px;
+    left: calc(50% - 5.5px);
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: #000;
+    box-shadow: 0 0 0 2px var(--phone-lens);
+  }
+</style>

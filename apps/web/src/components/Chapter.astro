@@ -2,26 +2,42 @@
 // One chapter of the pinned story. It names the phone screen to show while it
 // is in view (data-screen), and holds its text in a panel: on desktop a
 // full-height chapter with its text centred in the text column, on phones a
-// block that takes only the room its text needs (stories 76c–76d).
+// block that takes only the room its text needs (stories 76c–76d). It ends
+// with the screen's description, for readers who cannot see the phone.
 //
 // A chapter tunes its spacing by setting custom properties on its own class,
 // never by overriding these rules (equal specificity would leave the winner
 // to stylesheet order):
 //   --chapter-min-height  desktop height (default 100vh)
 //   --chapter-pad-top, --chapter-pad-bottom  phone spacing (default 30px)
+//   --chapter-away        how faint its text is while the reader is in another
+//                         chapter (default 0.22 on desktop, 0.3 on phones)
+//
+// A chapter whose panel is position: sticky also passes data-track="chapter",
+// so the stage follows the chapter itself instead of its unmoving text.
+//
+// The stage decides which chapter the reader is in (stage/stage.motion.ts) and
+// marks the others is-away. Without it, or with reduced motion, none is.
 import type { HTMLAttributes } from "astro/types";
+import { screens, type ScreenName } from "../stage/screens.ts";
 
 interface Props extends HTMLAttributes<"section"> {
-  /** The phone screen this chapter shows, e.g. "overview". */
-  screen: string;
+  /** The phone screen this chapter shows, from stage/screens.ts. */
+  screen: ScreenName;
+  /**
+   * What the phone shows here, when it is more than the screen's own
+   * description, e.g. one step of a sequence on the same screen.
+   */
+  screenDescription?: string;
 }
 
-const { screen, class: className, ...attributes } = Astro.props;
+const { screen, screenDescription = screens[screen].description, class: className, ...attributes } = Astro.props;
 ---
 
 <section class:list={["chapter", className]} data-screen={screen} {...attributes}>
-  <div class="chapter__panel">
+  <div class="chapter__panel" data-chapter-panel>
     <slot />
+    <p class="sr-only">On the phone: {screenDescription}</p>
   </div>
 </section>
 
@@ -29,6 +45,13 @@ const { screen, class: className, ...attributes } = Astro.props;
   .chapter {
     position: relative;
     padding: var(--chapter-pad-top, 30px) var(--gut) var(--chapter-pad-bottom, 30px);
+  }
+
+  .chapter__panel {
+    transition: opacity 500ms var(--ease-out);
+  }
+  .chapter.is-away .chapter__panel {
+    opacity: var(--chapter-away, 0.3);
   }
 
   @media (min-width: 900px) {
@@ -41,6 +64,10 @@ const { screen, class: className, ...attributes } = Astro.props;
     .chapter__panel {
       width: 100%;
       max-width: 640px;
+      transition-duration: 600ms;
+    }
+    .chapter.is-away .chapter__panel {
+      opacity: var(--chapter-away, 0.22);
     }
   }
 </style>
