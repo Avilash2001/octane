@@ -1,0 +1,138 @@
+---
+// The intro (spec #63, stories 1–2): the app's splash handoff. In a champagne
+// glow the Octane mark draws, then the dark lifts and hands over to the hero.
+// About 1.2s, on a first visit only.
+//
+// The script only notes which arrival this is, on <html>:
+//   data-arrival="intro"  a first visit: the intro plays, and the hero enters
+//                         after it (--arrival-delay)
+//   data-arrival="quick"  a repeat visit: the hero enters at once
+//   no data-arrival       scripts are off: the page is simply there
+// Everything that moves is CSS, so the intro always ends and the hero never
+// waits for a script.
+//
+// Reduced motion: the finished mark rests for a moment, then fades.
+import OctaneMark from "./OctaneMark.astro";
+import { REDUCED_MOTION } from "../motion/reduced-motion.ts";
+---
+
+<script is:inline define:vars={{ REDUCED_MOTION }}>
+  const root = document.documentElement;
+  const SEEN = "octane-intro-seen";
+  let seen = false;
+  try {
+    seen = localStorage.getItem(SEEN) === "yes";
+    localStorage.setItem(SEEN, "yes");
+  } catch {
+    // Storage is blocked: every visit counts as the first.
+  }
+  root.dataset.arrival = seen ? "quick" : "intro";
+  // Turning motion back on later must not replay the arrival.
+  matchMedia(REDUCED_MOTION).addEventListener("change", () => {
+    delete root.dataset.arrival;
+  });
+</script>
+<div class="intro" aria-hidden="true" data-intro>
+  <div class="intro__glow"></div>
+  <OctaneMark size={72} class="intro__mark" />
+</div>
+
+<style is:global>
+  :root[data-arrival="intro"] {
+    --arrival-delay: 1.2s;
+  }
+</style>
+
+<style>
+  .intro {
+    display: none;
+  }
+  :global(:root[data-arrival="intro"]) .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    background: var(--canvas);
+    animation: intro-fade 300ms linear 350ms forwards;
+  }
+  .intro__glow {
+    position: absolute;
+    width: 60vmax;
+    height: 60vmax;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(223, 192, 124, 0.2), rgba(223, 192, 124, 0.04) 55%, transparent 75%);
+    opacity: 0.6;
+  }
+  .intro__mark {
+    position: relative;
+  }
+
+  /* With motion on, the mark draws and the dark lifts like a shutter. */
+  :global(:root[data-motion="full"][data-arrival="intro"]) .intro {
+    animation: intro-lift 650ms var(--ease-expo) var(--arrival-delay) forwards;
+  }
+  :global(:root[data-motion="full"]) .intro__glow {
+    animation: intro-glow 1.3s var(--ease-expo) backwards;
+  }
+  :global(:root[data-motion="full"]) .intro__mark {
+    & :global(.octane-mark__octagon) {
+      stroke-dasharray: 1;
+      animation:
+        intro-draw 800ms var(--ease-out) backwards,
+        intro-fill 400ms 600ms backwards;
+    }
+    & :global(.octane-mark__sweep) {
+      stroke-dasharray: 1;
+      animation: intro-draw 700ms var(--ease-out) 250ms backwards;
+    }
+    & :global(.octane-mark__arc) {
+      stroke-dasharray: 1;
+      animation: intro-draw 500ms var(--ease-out) 550ms backwards;
+    }
+    & :global(:is(.octane-mark__drop, .octane-mark__needle)) {
+      animation: intro-appear 400ms 750ms backwards;
+    }
+  }
+
+  @keyframes intro-fade {
+    to {
+      opacity: 0;
+      visibility: hidden;
+    }
+  }
+  @keyframes intro-lift {
+    from {
+      clip-path: inset(0);
+    }
+    to {
+      opacity: 0;
+      clip-path: inset(0 0 100% 0);
+      visibility: hidden;
+    }
+  }
+  @keyframes intro-glow {
+    from {
+      opacity: 0;
+      transform: scale(0.7);
+    }
+    60% {
+      opacity: 1;
+    }
+  }
+  @keyframes intro-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+  @keyframes intro-fill {
+    from {
+      fill-opacity: 0;
+    }
+  }
+  @keyframes intro-appear {
+    from {
+      opacity: 0;
+    }
+  }
+</style>

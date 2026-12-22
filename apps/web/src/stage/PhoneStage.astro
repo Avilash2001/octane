@@ -1,0 +1,128 @@
+---
+// The stage: one phone, holding every screen in screens.ts with one of them on.
+// The motion layer swaps them as the story scrolls (stage.motion.ts); without
+// scripts the phone stays on the screen it opened with.
+//
+// Screen readers skip the whole stage: each chapter describes its screen in
+// words instead, beside the text the screen goes with (Chapter.astro).
+import Phone from "../components/Phone.astro";
+import { screens, type PhoneScreen, type ScreenName } from "./screens.ts";
+
+interface Props {
+  /** The screen the phone opens on. */
+  opens: ScreenName;
+}
+
+const { opens } = Astro.props;
+const entries: [string, PhoneScreen][] = Object.entries(screens);
+---
+
+<div class="stage" aria-hidden="true">
+  <div class="stage__glow"></div>
+  <div class="stage__lean" data-stage-lean>
+    <div class="stage__phone">
+      <Phone>
+        {
+          entries.map(([name, { component: Screen }]) => (
+            <div class:list={["stage__screen", { "is-on": name === opens }]} data-phone-screen={name}>
+              <Screen />
+            </div>
+          ))
+        }
+      </Phone>
+    </div>
+  </div>
+</div>
+
+<style>
+  .stage {
+    --phone-scale: var(--stage-scale);
+    position: relative;
+    height: 100%;
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    padding-top: 40px;
+    perspective: 1600px;
+  }
+  .stage__glow {
+    position: absolute;
+    inset: 6% 0 auto;
+    height: 70%;
+    background: radial-gradient(42% 46% at 50% 40%, rgba(223, 192, 124, 0.1), transparent 70%);
+  }
+  .stage__lean {
+    transform-origin: 50% 0;
+  }
+
+  /* On arrival the phone rises and stands up, as the hero's text enters. */
+  :global(:root[data-motion="full"][data-arrival]) .stage__phone {
+    animation: stage-phone-rise 1.8s var(--ease-expo) var(--arrival-delay, 0s) backwards;
+  }
+  @keyframes stage-phone-rise {
+    from {
+      opacity: 0;
+      transform: perspective(1400px) translateY(18%) rotateX(18deg);
+    }
+  }
+
+  .stage__screen {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 200ms linear,
+      visibility 0s 200ms;
+  }
+  .stage__screen.is-on {
+    opacity: 1;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+
+  /* With motion on, a screen also settles into place as it arrives. */
+  :global(:root[data-motion="full"]) .stage__screen {
+    transform: translateY(14px) scale(0.985);
+    transition:
+      opacity 420ms var(--ease-out),
+      transform 520ms var(--ease-expo),
+      visibility 0s 520ms;
+  }
+  :global(:root[data-motion="full"]) .stage__screen.is-on {
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  /* Phones: the phone hangs from the header and dissolves into the dark where
+     the stage ends; the story scrolls up beneath it and under the fade. */
+  @media (max-width: 899px) {
+    .stage {
+      align-content: start;
+      padding-top: var(--header-h);
+      background: var(--canvas);
+    }
+    .stage::after {
+      content: "";
+      position: absolute;
+      inset: calc(100% - 1px) 0 auto;
+      height: 52px;
+      background: linear-gradient(var(--canvas), rgba(7, 7, 9, 0));
+      pointer-events: none;
+    }
+    .stage__glow {
+      inset: 0;
+      height: auto;
+    }
+    /* The phone reaches past the stage, faded out: let taps through to the text. */
+    .stage__lean {
+      pointer-events: none;
+    }
+    .stage__phone {
+      --cut: calc(var(--stage-height) - var(--header-h));
+      --fade: linear-gradient(#000 calc(var(--cut) - 190px * var(--stage-scale)), transparent var(--cut));
+      -webkit-mask-image: var(--fade);
+      mask-image: var(--fade);
+    }
+  }
+</style>

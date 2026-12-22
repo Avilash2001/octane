@@ -1,0 +1,55 @@
+/*
+ * The app's own small type and chips, for the phone's screens and any other
+ * slice of the app rebuilt on the page. They are drawn at the phone's size
+ * (a 340px-wide phone), smaller than the page's type roles in global.css.
+ *
+ * Every rule sits in :where(), so a component's own class always wins.
+ */
+/* A phone screen's column: clear of the camera, 12px between its parts */
+:where(.app-screen) {
+  height: 100%;
+  padding: 44px 18px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* "FILL-UP LEDGER · 4", "ODOMETER" */
+:where(.app-label) {
+  font: 700 8.5px/1.3 var(--f-mono);
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--subtle);
+}
+
+/* A screen's title: "Insights", "Log Fill-Up" */
+:where(.app-title) {
+  font: 700 26px/1.1 var(--f-display);
+}
+
+/* The screen's key figure in Playfair, its unit in mono inside <small> */
+:where(.app-metric) {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font: 700 46px/1 var(--f-display);
+  letter-spacing: -1px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+:where(.app-metric small) {
+  font: 700 13px/1 var(--f-mono);
+  letter-spacing: 1px;
+  color: var(--muted);
+}
+
+:where(.app-pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 8px;
+  border: 1px solid var(--hair);
+  border-radius: 99px;
+  background: var(--surface);
+  font: 500 9.5px/1 var(--f-mono);
+  color: var(--muted);
+}

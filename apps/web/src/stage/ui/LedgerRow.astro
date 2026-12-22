@@ -1,0 +1,91 @@
+---
+// One Fill-Up in the app's ledger (DESIGN.md, "Fill-Up ledger row"): its date,
+// a bar in the Fuel Variant's tone, the litres and grade, and on the right what
+// it cost and what it told Octane about the economy.
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"div"> {
+  day: string;
+  /** Three letters, e.g. "DEC". */
+  month: string;
+  /** Names the tone, --variant-<name> in styles/tokens.css. */
+  variant: "petrol" | "xp95" | "xp100" | "diesel" | "diesel-premium" | "cng" | "e20";
+  /** The grade as the app labels it, e.g. "Petrol". */
+  grade: string;
+  litres: string;
+  /** The small line, e.g. "19,930 km · ₹102.56/L". */
+  detail: string;
+  cost: string;
+  economy: string;
+}
+
+const { day, month, variant, grade, litres, detail, cost, economy, class: className, ...attributes } = Astro.props;
+---
+
+<div class:list={["ledger-row", className]} {...attributes}>
+  <span class="ledger-row__date"><b>{day}</b> {month}</span>
+  <span class="ledger-row__tone" style={{ background: `var(--variant-${variant})` }}></span>
+  <span class="ledger-row__fill">
+    <span>{litres} L <span class="ledger-row__grade">{grade}</span></span>
+    <small>{detail}</small>
+  </span>
+  <span class="ledger-row__cost">
+    {cost}
+    <small>{economy}</small>
+  </span>
+</div>
+
+<style>
+  .ledger-row {
+    display: grid;
+    grid-template-columns: 26px 2px 1fr auto;
+    gap: 9px;
+    align-items: center;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .ledger-row__date {
+    display: grid;
+    justify-items: center;
+    font: 700 7.5px/1.3 var(--f-mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--subtle);
+  }
+  .ledger-row__date b {
+    font: 700 15px/1 var(--f-display);
+    font-variant-numeric: lining-nums tabular-nums;
+    color: var(--ivory);
+  }
+  .ledger-row__tone {
+    height: 26px;
+    border-radius: 2px;
+  }
+  .ledger-row__fill,
+  .ledger-row__cost {
+    display: grid;
+    gap: 3px;
+  }
+  .ledger-row__fill {
+    font: 700 12.5px/1.2 var(--f-sans);
+  }
+  .ledger-row__cost {
+    justify-items: end;
+    font: 700 12px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .ledger-row__grade {
+    margin-left: 2px;
+    font: 700 8px/1 var(--f-mono);
+    letter-spacing: 1.2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .ledger-row small {
+    font: 500 9.5px/1 var(--f-mono);
+    color: var(--muted);
+  }
+  .ledger-row__cost small {
+    color: var(--emerald);
+  }
+</style>

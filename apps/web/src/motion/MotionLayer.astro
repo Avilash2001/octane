@@ -1,0 +1,20 @@
+---
+// Fetches the motion layer once the hero is on screen (spec #63, story 73), so
+// GSAP and Lenis never hold back the first paint. If it cannot load, the page
+// stays still and readable.
+---
+
+<script>
+  /** The intro has handed over; at once when there is none. */
+  const introOver = () => {
+    const intro = document.querySelector("[data-intro]");
+    return Promise.allSettled((intro?.getAnimations() ?? []).map((animation) => animation.finished));
+  };
+  const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
+
+  introOver()
+    .then(nextPaint)
+    .then(() => import("./motion.ts"))
+    .then(({ startMotion }) => startMotion())
+    .catch((error: unknown) => console.error("The motion layer did not start.", error));
+</script>

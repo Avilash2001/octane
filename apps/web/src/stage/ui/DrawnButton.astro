@@ -1,0 +1,35 @@
+---
+// The app's NeoPOP button as it looks on a phone screen: a picture of a button,
+// not one. The page's real buttons press, take focus and lead somewhere.
+---
+
+<span class="drawn-button"><span class="drawn-button__face"><slot /></span></span>
+
+<style>
+  .drawn-button {
+    position: relative;
+    display: block;
+    padding: 0 4px 4px 0;
+  }
+  .drawn-button::before {
+    content: "";
+    position: absolute;
+    inset: 4px 0 0 4px;
+    border-radius: var(--r-button);
+    background: var(--champ-shadow);
+  }
+  .drawn-button__face {
+    position: relative;
+    display: grid;
+    place-items: center;
+    height: 44px;
+    border: 1px solid var(--champ-bright);
+    border-radius: var(--r-button);
+    background: var(--champ);
+    box-shadow: 0 6px 20px rgba(223, 192, 124, 0.16);
+    font: 700 12.5px/1 var(--f-sans);
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: var(--ink);
+  }
+</style>
