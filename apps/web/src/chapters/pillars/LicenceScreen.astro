@@ -1,0 +1,35 @@
+---
+// "Free, and open": what Octane costs, its licence and where its code is. The
+// version is the app's own, so a release never leaves it behind.
+import "../../styles/app-ui.css";
+import { expo } from "../../../../mobile/app.json";
+import OctaneMark from "../../components/OctaneMark.astro";
+import { links } from "../../site/links.ts";
+import SettingRow from "./SettingRow.astro";
+---
+
+<div class="app-screen">
+  <div class="price">
+    <OctaneMark size={64} />
+    <p class="price__name">Octane {expo.version}</p>
+    <p class="app-metric">₹0<small>forever</small></p>
+  </div>
+  <SettingRow label="Licence">MIT</SettingRow>
+  <SettingRow label="Ads">None</SettingRow>
+  <SettingRow label="Source"><span class="champ">{links.repo.replace("https://", "")}</span></SettingRow>
+</div>
+
+<style>
+  .price {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: 34px 0 20px;
+  }
+  .price__name {
+    font: 700 10px/1 var(--f-mono);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+</style>

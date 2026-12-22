@@ -1,0 +1,51 @@
+---
+// "Yours, on your phone": what Octane keeps, where, and how to remove it, drawn
+// from the app's Settings. The Sync Profile reads "Optional", so the rows about
+// the cloud hold whether or not there is one.
+import "../../styles/app-ui.css";
+import OctaneMark from "../../components/OctaneMark.astro";
+import SettingRow from "./SettingRow.astro";
+---
+
+<div class="app-screen">
+  <p class="title app-title">Your data</p>
+  <div class="promise">
+    <OctaneMark size={40} />
+    <p class="promise__text">
+      <b>Stays on this phone.</b>
+      <span>Unless you choose to sync.<br /> No account needed.</span>
+    </p>
+  </div>
+  <SettingRow label="Sync Profile"><span class="muted">Optional</span></SettingRow>
+  <SettingRow label="Location"><span class="muted">Approximate</span></SettingRow>
+  <SettingRow label="Benchmark City">Kolkata</SettingRow>
+  <SettingRow label="Erase Data" danger>This phone and the cloud</SettingRow>
+  <SettingRow label="Delete Account" danger>In the app</SettingRow>
+</div>
+
+<style>
+  .title {
+    margin-top: 6px;
+  }
+  .promise {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 6px 0;
+    padding: 16px;
+    border: 1px solid var(--hair);
+    border-radius: var(--r-lg);
+    background: var(--surface);
+  }
+  .promise__text {
+    display: grid;
+    gap: 4px;
+  }
+  .promise b {
+    font: 700 18px/1.15 var(--f-display);
+  }
+  .promise span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+</style>

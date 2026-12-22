@@ -1,0 +1,70 @@
+---
+// "Nothing extra": Log Fill-Up with its three numbers in and nothing else to
+// fill. It is the Fill-Up the Live Readout screen prices.
+import "../../styles/app-ui.css";
+import DrawnButton from "../../stage/ui/DrawnButton.astro";
+---
+
+<div class="app-screen">
+  <p class="title app-title">Log Fill-Up</p>
+  <div class="fields">
+    <div class="field">
+      <span class="app-label">Fuel</span>
+      <b>35.8<small>L</small></b>
+    </div>
+    <div class="field">
+      <span class="app-label">Cost</span>
+      <b>3634<small>INR</small></b>
+    </div>
+    <div class="field field--wide">
+      <span class="app-label">Odometer</span>
+      <b>20415<small>km</small></b>
+    </div>
+  </div>
+  <p class="three">Three numbers.<br /> That is a Fill-Up.</p>
+  <DrawnButton>Seal Fill-Up</DrawnButton>
+</div>
+
+<style>
+  .title {
+    margin-top: 6px;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .field {
+    display: grid;
+    gap: 8px;
+  }
+  .field--wide {
+    grid-column: 1 / -1;
+  }
+  .field b {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    padding: 0 14px;
+    border: 1px solid var(--hair-bright);
+    border-radius: 14px;
+    background: var(--surface);
+    font: 700 22px/1 var(--f-mono);
+  }
+  .field small {
+    font: 500 10px/1 var(--f-mono);
+    color: var(--muted);
+  }
+  .three {
+    margin: auto 0 10px;
+    font: 700 26px/1.15 var(--f-display);
+  }
+
+  /* On phones the foot of the phone fades out, so the line stays by the fields. */
+  @media (max-width: 899px) {
+    .three {
+      margin: 22px 0 12px;
+    }
+  }
+</style>
