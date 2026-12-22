@@ -1,7 +1,8 @@
 /**
  * Every effect in the motion layer. To add one: write it in a
  * `<name>.motion.ts` beside the component or chapter it moves, then list it
- * below, in the page's order.
+ * below. They start in this order: the chapters as the page has them, then the
+ * ambient layer over them.
  */
 import type { Effect } from "./effect.ts";
 

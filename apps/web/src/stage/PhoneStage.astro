@@ -118,6 +118,7 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
       inset: 0;
       display: block;
       overflow: hidden;
+      pointer-events: none;
       background: linear-gradient(118deg, transparent 38%, rgba(255, 255, 255, 0.035) 48%, transparent 58%);
     }
     /* 84% as wide as the glass and 60% as tall, and centred on its top left corner to begin with */
@@ -155,7 +156,7 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
       height: auto;
     }
     /* The phone reaches past the stage, faded out: let taps through to the text. */
-    .stage__lean {
+    .stage__turn {
       pointer-events: none;
     }
     .stage__phone {

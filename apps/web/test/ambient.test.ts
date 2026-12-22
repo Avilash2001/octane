@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { JSDOM } from "jsdom";
-import { SITE_ORIGIN, builtFiles, builtPage, outPath, textOf } from "./built-site.ts";
+import { SITE_ORIGIN, builtFiles, builtPage, outPath, textOf, type BuiltFile } from "./built-site.ts";
 
 const STAGE = "before-production";
 
@@ -104,7 +104,7 @@ async function visit(t: TestContext, { desktop = true, mouse = true, reduceMotio
   });
   Object.assign(document, { fonts: { ready: Promise.resolve(), status: "loaded", addEventListener() {}, removeEventListener() {} } });
 
-  const browser = ["window", "document", "AbortController", "AbortSignal", "Window", "ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "getComputedStyle", "MutationObserver", "Element", "HTMLElement", "Node"];
+  const browser = ["window", "document", "AbortController", "AbortSignal", "CustomEvent", "Window", "ResizeObserver", "requestAnimationFrame", "cancelAnimationFrame", "getComputedStyle", "MutationObserver", "Element", "HTMLElement", "Node"];
   const node = browser.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)] as const);
   for (const name of browser) {
     const value = name === "window" ? window : Reflect.get(window, name);
@@ -122,8 +122,12 @@ async function visit(t: TestContext, { desktop = true, mouse = true, reduceMotio
   assert.ok(motion, "the page has a motion layer");
   const failures = t.mock.method(console, "error", () => {});
   // A new query each time, so the module runs afresh.
-  const layer = await import(`${pathToFileURL(outPath(STAGE, motion.path)).href}?visit=${++visits}`);
-  layer.startMotion();
+  const run = (file: BuiltFile) => import(`${pathToFileURL(outPath(STAGE, file.path)).href}?visit=${++visits}`);
+  // The feature explorer is the one section whose own script the motion layer waits on.
+  const explorer = builtFiles(STAGE, ".js").find((file) => /\/FeatureExplorer[^/]+\.js$/.test(file.path));
+  assert.ok(explorer, "the feature explorer has a script");
+  await run(explorer);
+  (await run(motion)).startMotion();
   await document.fonts.ready;
   pass(100);
   assert.deepEqual(failures.mock.calls.map((call) => call.arguments), [], "every effect runs");
@@ -137,16 +141,20 @@ async function visit(t: TestContext, { desktop = true, mouse = true, reduceMotio
       document.dispatchEvent(new window.Event("scroll"));
       window.dispatchEvent(new window.Event("scroll"));
       pass(3000);
-      return chapters[chapter]!;
     },
     chapters,
     document,
-    /** Moves the pointer over an element, `across` and `down` it from 0 to 1, and gives the page time to follow. */
-    point(el: Element, across: number, down: number, { pressed = false, pointerType = "mouse" } = {}) {
+    /** Moves the pointer over an element, `across` and `down` it from 0 to 1, and gives the page `ms` to follow. */
+    point(el: Element, across: number, down: number, { pressed = false, pointerType = "mouse", ms = 3000 } = {}) {
       const { left, top, width, height } = el.getBoundingClientRect();
       const at = { clientX: left + across * width, clientY: top + down * height, buttons: pressed ? 1 : 0 };
       // jsdom has no PointerEvent: a mouse event with the pointer's own field added.
       el.dispatchEvent(Object.assign(new window.MouseEvent("pointermove", { bubbles: true, ...at }), { pointerType }));
+      pass(ms);
+    },
+    /** Presses the mouse on an element, and keeps it down. */
+    hold(el: Element) {
+      el.dispatchEvent(new window.MouseEvent("pointerdown", { bubbles: true, buttons: 1 }));
       pass(3000);
     },
     /** Turns on "reduce motion", as the visitor can while the page is open. */
@@ -174,20 +182,23 @@ async function visit(t: TestContext, { desktop = true, mouse = true, reduceMotio
 
 const home = () => builtPage(STAGE, "/").doc;
 
+/** The part of the scale the dial's arc lights, to the nearest km/L. */
+function arcOf(document: Document): string {
+  const arc = document.querySelector<HTMLElement>("[data-dial-arc]")!;
+  if (arc.dataset.lit === undefined) return "unlit";
+  return ["--low", "--high"].map((end) => Math.round(Number(arc.style.getPropertyValue(end)))).join("–");
+}
+
 test("a gauge dial on the app's 20–60 km/L scale lies behind the page, for the eyes alone", () => {
   const dial = home().querySelector("[data-gauge-dial]");
   assert.ok(dial, "the page has the dial");
-  assert.equal(textOf(dial), "20 25 30 35 40 45 50 55 60 km / L");
+  assert.deepEqual(dial.querySelectorAll("text").map(textOf), ["20", "25", "30", "35", "40", "45", "50", "55", "60", "km / L"]);
   assert.ok(dial.closest('[aria-hidden="true"]'), "a screen reader never meets it");
 });
 
 test("the dial's arc follows the Economy Range as each Fill-Up narrows it, and back", async (t) => {
   const page = await visit(t);
-  const arc = page.document.querySelector<HTMLElement>("[data-dial-arc]")!;
-  const lit = () => {
-    if (!arc.classList.contains("is-lit")) return "unlit";
-    return ["--low", "--high"].map((end) => Math.round(Number(arc.style.getPropertyValue(end)))).join("–");
-  };
+  const lit = () => arcOf(page.document);
   const first = page.chapters.findIndex((chapter) => chapter.dataset.step === "0");
 
   page.readTo(0);
@@ -221,12 +232,10 @@ test("the dial turns slowly with the page, and moves against the cursor", async 
 test("with reduced motion the dial holds still, while its arc still shows each range", async (t) => {
   const page = await visit(t, { reduceMotion: true });
   const dial = page.document.querySelector<HTMLElement>("[data-gauge-dial]")!;
-  const arc = page.document.querySelector<HTMLElement>("[data-dial-arc]")!;
   page.readTo(page.chapters.findIndex((chapter) => chapter.dataset.step === "1"));
   page.point(page.document.body, 2, 2);
   assert.equal(dial.style.transform, "");
-  assert.ok(arc.classList.contains("is-lit"));
-  assert.equal(Math.round(Number(arc.style.getPropertyValue("--low"))), 30);
+  assert.equal(arcOf(page.document), "30–50");
 });
 
 /** What tilts under the cursor, by what a visitor would call it. */
@@ -280,7 +289,7 @@ for (const [who, visitor] of Object.entries({
       page.point(el, 0.9, 0.1);
       assert.deepEqual(turnOf(el), FLAT);
     }
-    assert.equal(page.document.querySelectorAll(".sheen").length, 0);
+    assert.equal(page.document.querySelectorAll("[data-sheen]").length, 0);
   });
 }
 
@@ -290,7 +299,18 @@ test("turning on reduced motion lays everything flat, there and then", async (t)
   for (const el of turned) page.point(el, 0.9, 0.1);
   page.reduceMotion();
   for (const el of turned) assert.deepEqual(turnOf(el), FLAT, el.style.transform);
-  assert.equal(page.document.querySelectorAll(".sheen").length, 0);
+  assert.equal(page.document.querySelectorAll("[data-sheen]").length, 0);
+});
+
+test("a preview left turned while its group was opened again goes flat too", async (t) => {
+  const page = await visit(t);
+  const [first, second] = page.document.querySelectorAll<HTMLElement>('[data-feature-explorer] [role="tab"]');
+  const preview = page.document.querySelector<HTMLElement>("[data-feature-group] [data-vignette]")!;
+  page.point(preview, 0.9, 0.1);
+  second!.click();
+  first!.click();
+  page.reduceMotion();
+  assert.deepEqual(turnOf(preview), FLAT, preview.style.transform);
 });
 
 test("a finger on a screen that also has a mouse tilts nothing", async (t) => {
@@ -323,11 +343,15 @@ test("nothing moves under a press or a drag", async (t) => {
   const page = await visit(t);
   const chart = page.document.querySelector("[data-scrubber-slider]")!;
   const preview = chart.closest<HTMLElement>("[data-vignette]")!;
-  page.point(chart, 0.9, 0.1);
+  page.point(chart, 0.9, 0.1, { ms: 100 });
   const held = turnOf(preview);
   assert.notDeepEqual(held, FLAT);
+  page.hold(chart);
+  assert.deepEqual(turnOf(preview), held, "it stops, though it was still turning");
   page.point(chart, 0.1, 0.9, { pressed: true });
   assert.deepEqual(turnOf(preview), held, "it stays as it was when the drag began");
+  page.point(chart, 0.1, 0.9);
+  assert.notDeepEqual(turnOf(preview), held, "and follows the cursor again after it");
 });
 
 test("primary buttons pull a little toward the pointer, and go back when it leaves", async (t) => {

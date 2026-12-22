@@ -1,5 +1,6 @@
-import type { Effect, MotionSetup } from "../motion/effect.ts";
+import type { Effect } from "../motion/effect.ts";
 import { gsap } from "../motion/gsap.ts";
+import { followsCursor, onMouseMove } from "../motion/mouse.ts";
 
 interface Tilt {
   selector: string;
@@ -14,9 +15,6 @@ const TILTS: readonly Tilt[] = [
   { selector: "[data-try-card]", degrees: 4, flatWhileFocused: true },
   { selector: "[data-release]", degrees: 5 },
 ];
-
-/** Only a mouse on the desktop composition: phones have no cursor to follow, and calm holds everything still. */
-const followsCursor = ({ calm, desktop, finePointer }: MotionSetup) => !calm && desktop && finePointer;
 
 /**
  * The feature previews, the try-it card and the shipped releases turn gently
@@ -33,8 +31,14 @@ export const cursorTilt: Effect = (setup) => {
 function startTilt(el: HTMLElement, { degrees, flatWhileFocused = false }: Tilt, signal: AbortSignal): void {
   const sheen = document.createElement("span");
   sheen.className = "sheen"; // sheen.css
+  sheen.dataset.sheen = "";
   el.append(sheen);
-  signal.addEventListener("abort", () => sheen.remove());
+  signal.addEventListener("abort", () => {
+    sheen.remove();
+    // GSAP undoes the tilt by itself, but a group's entrance (features.motion.ts)
+    // ends by putting its previews back as they were when it began: maybe tilted.
+    gsap.set(el, { clearProps: "transform" });
+  });
 
   gsap.set(el, { transformPerspective: 1100 });
   const gently = { duration: 0.7, ease: "power3.out" };
@@ -48,7 +52,7 @@ function startTilt(el: HTMLElement, { degrees, flatWhileFocused = false }: Tilt,
     sheen.classList.remove("is-lit");
   };
   const follow = (event: PointerEvent) => {
-    if (event.pointerType !== "mouse" || event.buttons !== 0) return;
+    if (event.buttons !== 0) return;
     if (isInUse()) return layFlat();
     const box = el.getBoundingClientRect();
     const across = (event.clientX - box.left) / box.width;
@@ -59,7 +63,12 @@ function startTilt(el: HTMLElement, { degrees, flatWhileFocused = false }: Tilt,
     sheen.style.setProperty("--down", down.toFixed(3));
     sheen.classList.add("is-lit");
   };
-  el.addEventListener("pointermove", follow, { passive: true, signal });
+  const holdStill = () => {
+    leanBack.tween.pause();
+    faceRight.tween.pause();
+  };
+  onMouseMove(el, follow, signal);
+  el.addEventListener("pointerdown", holdStill, { signal });
   el.addEventListener("pointerleave", layFlat, { signal });
   // The mouse may rest on it when the typing starts.
   el.addEventListener("keydown", () => isInUse() && layFlat(), { signal });
@@ -73,17 +82,13 @@ export const magneticButtons: Effect = (setup) => {
     const quickly = { duration: 0.5, ease: "power3.out" };
     const toX = gsap.quickTo(button, "x", quickly);
     const toY = gsap.quickTo(button, "y", quickly);
-    button.addEventListener(
-      "pointermove",
-      (event) => {
-        if (event.pointerType !== "mouse") return;
-        // Measured where it is now: the closer it gets, the weaker the pull, so it settles.
-        const box = button.getBoundingClientRect();
-        toX((event.clientX - (box.left + box.width / 2)) * 0.18);
-        toY((event.clientY - (box.top + box.height / 2)) * 0.28);
-      },
-      { passive: true, signal },
-    );
+    const pull = (event: PointerEvent) => {
+      // Measured where it is now: the closer it gets, the weaker the pull, so it settles.
+      const box = button.getBoundingClientRect();
+      toX((event.clientX - (box.left + box.width / 2)) * 0.18);
+      toY((event.clientY - (box.top + box.height / 2)) * 0.28);
+    };
+    onMouseMove(button, pull, signal);
     button.addEventListener(
       "pointerleave",
       () => {

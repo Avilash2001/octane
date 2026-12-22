@@ -10,14 +10,15 @@
 // The dial's face and its arc are two pictures, one over the other, each on a
 // layer of its own. Turning the dial redraws neither, and moving the arc leaves
 // the face alone.
+import { steps } from "../chapters/range/steps.ts";
 import { economyScale } from "../content/commute-pulsar.ts";
 
 const { min, max } = economyScale;
 const RADIUS = 440;
 /** The scale runs clockwise from the lower left to the lower right, over 270°. */
-const at = (kmPerLitre: number, radius: number): string => {
+const at = (kmPerLitre: number, radius: number): [x: string, y: string] => {
   const angle = ((-225 + ((kmPerLitre - min) / (max - min)) * 270) * Math.PI) / 180;
-  return `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+  return [(Math.cos(angle) * radius).toFixed(1), (Math.sin(angle) * radius).toFixed(1)];
 };
 
 /** A tick every half km/L, longer at each whole one and longest at every fifth, which has its figure. */
@@ -29,6 +30,8 @@ const majors = values.filter(isMajor);
 
 /** The whole scale, which the arc shows a part of. */
 const scale = `M${at(min, RADIUS)}A${RADIUS} ${RADIUS} 0 1 1 ${at(max, RADIUS)}`;
+/** Where the arc waits, barely lit: at the first Economy Range the story comes to. */
+const first = steps.find(({ range }) => range.band)!.range.band!;
 /** The arc and the glow around it: strokes, since a blurred shadow would be worked out again at every frame it moves. */
 const strokes = [
   { width: 32, opacity: 0.03 },
@@ -40,7 +43,7 @@ const strokes = [
 
 <div class="backdrop" aria-hidden="true">
   <div class="backdrop__column">
-    <div class="dial" data-gauge-dial>
+    <div class="dial" style={{ "--min": min, "--low": first.low, "--high": first.high }} data-gauge-dial>
       <svg class="dial__face" viewBox="-500 -500 1000 1000">
         <circle class="dial__ring" r="470"></circle>
         <circle class="dial__ring dial__ring--inner" r="300"></circle>
@@ -48,19 +51,17 @@ const strokes = [
         <path class="dial__ticks dial__ticks--major" d={ticks(majors)}></path>
         {
           majors.map((value) => {
-            const [x, y] = at(value, RADIUS - 64).split(" ");
+            const [x, y] = at(value, RADIUS - 64);
             return (
-              <Fragment>
-                <text class="dial__figure" x={x} y={y}>
-                  {value}
-                </text>{" "}
-              </Fragment>
+              <text class="dial__figure" x={x} y={y}>
+                {value}
+              </text>
             );
           })
         }
         <text class="dial__unit" y="150">km / L</text>
       </svg>
-      <svg class="dial__arc" viewBox="-500 -500 1000 1000" style={{ "--min": min, "--max": max }} data-dial-arc>
+      <svg class="dial__arc" viewBox="-500 -500 1000 1000" data-dial-arc>
         {/* pathLength: along the scale, 1 is 1 km/L */}
         {strokes.map(({ width, opacity }) => (
           <path d={scale} pathLength={max - min} stroke-width={width} stroke-opacity={opacity} />
@@ -134,15 +135,11 @@ const strokes = [
     text-transform: uppercase;
   }
 
-  /* The arc shows the scale from --low to --high, in km/L. With no range to
-     show it is the whole scale, barely lit, so the first range closes in from
-     everything it could have been, as the phone's band does. */
+  /* The arc shows the scale from --low to --high, in km/L. */
   .dial__arc {
-    --low: var(--min);
-    --high: var(--max);
     opacity: 0.07;
   }
-  .dial__arc.is-lit {
+  .dial__arc[data-lit] {
     opacity: 0.34;
   }
   .dial__arc path {
@@ -179,14 +176,15 @@ const strokes = [
       grid-column: 2;
     }
   }
-  /* Phones: 62% of the way down the room the pinned phone leaves, which starts
-     52svh down the screen (Story.astro). */
+  /* Phones: 62% of the way down the room under the pinned phone, which takes at
+     most 52svh (Story.astro). The dial is centred in the column, so the column
+     is twice as tall as that. */
   @media (max-width: 899px) {
     .backdrop__column {
       --dial-size: 150vw;
-      height: 163.5svh;
+      height: calc(2 * (52svh + 0.62 * 48svh));
     }
-    .dial__arc.is-lit {
+    .dial__arc[data-lit] {
       opacity: 0.28;
     }
   }

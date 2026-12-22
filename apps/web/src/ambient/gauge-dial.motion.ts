@@ -1,5 +1,6 @@
 import type { Effect } from "../motion/effect.ts";
 import { gsap } from "../motion/gsap.ts";
+import { onMouseMove } from "../motion/mouse.ts";
 
 /** How far the dial turns from the top of the page to its end, in degrees. */
 const TURN = 48;
@@ -17,11 +18,17 @@ export const gaugeDial: Effect = ({ calm, finePointer, stage, signal }) => {
   const dial = document.querySelector<HTMLElement>("[data-gauge-dial]")!;
   const arc = dial.querySelector<SVGElement>("[data-dial-arc]")!;
 
-  stage.onChapter(({ dataset: { rangeLow = "", rangeHigh = "" } }) => {
-    arc.classList.toggle("is-lit", rangeLow !== "");
-    // An empty value takes the property away, and the arc is the whole scale again.
+  stage.onChapter(({ dataset: { rangeLow, rangeHigh } }) => {
+    arc.toggleAttribute("data-lit", rangeLow !== undefined);
+    // With no range to show, it goes out where it is.
+    if (rangeLow === undefined || rangeHigh === undefined) return;
     arc.style.setProperty("--low", rangeLow);
     arc.style.setProperty("--high", rangeHigh);
+  });
+  signal.addEventListener("abort", () => {
+    arc.removeAttribute("data-lit");
+    arc.style.removeProperty("--low");
+    arc.style.removeProperty("--high");
   });
 
   if (calm) return;
@@ -36,13 +43,9 @@ export const gaugeDial: Effect = ({ calm, finePointer, stage, signal }) => {
   const slowly = { duration: 1.6, ease: "power3.out" };
   const toX = gsap.quickTo(dial, "x", slowly);
   const toY = gsap.quickTo(dial, "y", slowly);
-  window.addEventListener(
-    "pointermove",
-    (event) => {
-      if (event.pointerType !== "mouse") return;
-      toX((0.5 - event.clientX / window.innerWidth) * 2 * AWAY.x);
-      toY((0.5 - event.clientY / window.innerHeight) * 2 * AWAY.y);
-    },
-    { passive: true, signal },
-  );
+  const moveAway = (event: PointerEvent) => {
+    toX((0.5 - event.clientX / window.innerWidth) * 2 * AWAY.x);
+    toY((0.5 - event.clientY / window.innerHeight) * 2 * AWAY.y);
+  };
+  onMouseMove(window, moveAway, signal);
 };
