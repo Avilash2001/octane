@@ -26,6 +26,7 @@ export const INDIA_AVERAGE = "India (Avg)";
 export interface BoardPrice {
   /** Names the price on the page, e.g. "Delhi petrol". */
   id: string;
+  fuel: RateSheetFuel;
   /** "₹102.12" */
   price: string;
   /** Where the price came from; RATE_KIND_LABELS has the words for it. */
@@ -51,7 +52,7 @@ function rowFor(place: string, rateOf: (fuel: RateSheetFuel) => { value: number;
     place,
     prices: PRICED_FUELS.map(({ fuel }) => {
       const { value, kind } = rateOf(fuel);
-      return { id: `${place} ${fuel}`, price: `\u20b9${value.toFixed(2)}`, kind };
+      return { id: `${place} ${fuel}`, fuel, price: `\u20b9${value.toFixed(2)}`, kind };
     }),
   };
 }

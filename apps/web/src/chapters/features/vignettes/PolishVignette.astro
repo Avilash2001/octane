@@ -1,0 +1,50 @@
+---
+// Polish and updates: the pill that offers a downloaded update, and the
+// NeoPOP button.
+import DrawnButton from "../../../stage/ui/DrawnButton.astro";
+import Vignette from "./Vignette.astro";
+---
+
+<Vignette
+  description="A pill reads \u201cUpdate ready \u00b7 Restart\u201d. Under it is the app\u2019s raised champagne button, \u201cSeal Fill-Up\u201d, and a line: Reduce Motion respected everywhere."
+>
+  <div class="polish">
+    <span class="polish__update"><i></i>Update ready &middot; Restart</span>{" "}
+    <DrawnButton>Seal Fill-Up</DrawnButton>{" "}
+    <span class="polish__note">Reduce Motion respected everywhere</span>
+  </div>
+</Vignette>
+
+<style>
+  .polish {
+    display: grid;
+    justify-items: start;
+    gap: 18px;
+  }
+  .polish__update {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 1px solid rgba(223, 192, 124, 0.45);
+    border-radius: 99px;
+    background: var(--raised);
+    font: 600 13px/1 var(--f-sans);
+  }
+  .polish__update i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--champ);
+  }
+  /* The prototype's size here, a little larger than on the phone's screens */
+  .polish :global(.drawn-button__face) {
+    height: 46px;
+    padding: 0 22px;
+    font-size: 14px;
+  }
+  .polish__note {
+    font: 500 12px/1.4 var(--f-mono);
+    color: var(--muted);
+  }
+</style>

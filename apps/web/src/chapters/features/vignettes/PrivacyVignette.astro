@@ -1,0 +1,59 @@
+---
+// Privacy, your data and optional sync: how Octane starts out, and the one
+// button that removes everything. Your other phones drop their synced copies when
+// they next sync, not at once, and keep what they changed since (ADR 0002). The
+// wording is the pillars' (content/pillars.ts).
+import Vignette from "./Vignette.astro";
+---
+
+<Vignette
+  description="Three status pills: Local, Sync off and Approximate location. Under them, Erase Data removes your Vehicles and Fill-Ups from this phone. If you sync, it removes them from the cloud too, and your other phones drop their synced copies when they next sync."
+>
+  <div class="privacy">
+    <div class="privacy__pills">
+      <span class="privacy__pill app-pill"><i></i>Local</span>{" "}
+      <span class="privacy__pill app-pill">Sync off</span>{" "}
+      <span class="privacy__pill app-pill">Approximate location</span>
+    </div>{" "}
+    <div class="privacy__erase">
+      <b>Erase Data</b>{" "}
+      <span>From this phone. If you sync, from the cloud too, and your other phones drop their synced copies when they next sync.</span>
+    </div>
+  </div>
+</Vignette>
+
+<style>
+  .privacy {
+    display: grid;
+    gap: 18px;
+  }
+  .privacy__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .privacy__pill {
+    padding: 8px 12px;
+    font-size: 11px;
+  }
+  .privacy__pill i {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--champ);
+  }
+  .privacy__erase {
+    display: grid;
+    gap: 4px;
+    padding: 14px 16px;
+    border: 1px solid rgba(248, 113, 113, 0.3);
+    border-radius: var(--r-button);
+    background: rgba(248, 113, 113, 0.07);
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .privacy__erase b {
+    font-size: 15px;
+    color: var(--crimson);
+  }
+</style>

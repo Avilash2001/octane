@@ -207,6 +207,20 @@ test("the logging group opens on the Live Readout and the three fields", () => {
   assert.match(said, /Live Readout/);
 });
 
+test("the Scan group opens on the camera view, reading Fuel and Cost off a pump's display", () => {
+  const { drawn, said } = sliceOf("Scan");
+  assert.match(drawn, /Pump Photo/);
+  const figure = (pattern: RegExp) => {
+    const found = pattern.exec(drawn);
+    assert.ok(found, `${pattern} in: ${drawn}`);
+    return Number(found[1]!.replaceAll(",", ""));
+  };
+  // Scan reads what the pump shows.
+  assert.equal(figure(/Fuel ([\d.]+) L/), figure(/Volume L\s*([\d.]+)/));
+  assert.equal(figure(/Cost \u20b9([\d,.]+)/), figure(/Amount \u20b9\s*([\d.]+)/));
+  assert.match(said, /camera.*pump.*Fuel.*Cost/);
+});
+
 test("the Economy Range group opens on the range with its spread, and Fuel Left as a span", () => {
   const { drawn, said } = sliceOf("The Economy Range engine");
   assert.match(drawn, /Economy Range 42 km\/L \u00b1 3/);
@@ -216,12 +230,41 @@ test("the Economy Range group opens on the range with its spread, and Fuel Left 
   assert.match(said, /Fuel Left/);
 });
 
-test("a slice of the app says it is rebuilt with sample data, on the page and to a screen reader", () => {
-  const slices = section().querySelectorAll("[data-vignette]");
-  assert.ok(slices.length > 0);
-  for (const slice of slices) {
-    assert.match(textOf(slice.querySelector('[aria-hidden="true"]')!), /Rebuilt from the app \u00b7 sample data/);
-    assert.match(textOf(slice.querySelector("figcaption")!), /sample data/);
-    assert.equal(slice.querySelectorAll("a, button, input, [tabindex]").length, 0, "nothing drawn takes focus");
+test("the Garage group opens on the five finishes, each with an Economy Range and never a bare figure", () => {
+  const { drawn, said } = sliceOf("Garage and Vehicles");
+  for (const finish of ["Obsidian Brass", "Brushed Titanium", "British Racing", "Cobalt Carbon", "Crimson Satin"]) {
+    assert.match(drawn, new RegExp(`${finish} \\d+ km/L \u00b1 \\d`));
+    assert.ok(said.includes(finish), `"${finish}" in: ${said}`);
+  }
+  assert.match(said, /^In the app, with sample data: Five Vehicle Passes/);
+});
+
+test("the privacy group opens on the status pills and Erase Data, which reaches the cloud only if you sync", () => {
+  const { drawn, said } = sliceOf("Privacy, your data and optional sync");
+  assert.match(drawn, /Local Sync off Approximate location/);
+  // Your other phones drop their copies when they next sync, not at once (ADR 0002).
+  assert.match(drawn, /Erase Data From this phone\..*if you sync.*the cloud.*other phones drop their synced copies when they next sync/i);
+  assert.match(said, /Local.*Sync off.*Approximate location.*Erase Data/);
+});
+
+test("the polish group opens on the update pill and the NeoPOP button", () => {
+  const { drawn, said } = sliceOf("Polish and updates");
+  assert.match(drawn, /Update ready \u00b7 Restart/);
+  assert.match(drawn, /Seal Fill-Up/);
+  assert.match(drawn, /Reduce Motion respected everywhere/);
+  assert.match(said, /Update ready.*Restart.*Seal Fill-Up/);
+});
+
+test("a slice of the app says it is rebuilt and where its figures come from, on the page and to a screen reader", () => {
+  for (const group of groups()) {
+    const slice = group.querySelector("[data-vignette]")!;
+    // The prices are today's; everything else is made up.
+    const data = group.id === "features-prices" ? "Rate Sheet prices" : "sample data";
+    const drawn = slice.querySelectorAll('[aria-hidden="true"]');
+    assert.ok(drawn.some((el) => textOf(el) === `Rebuilt from the app \u00b7 ${data}`), `the tag in ${group.id}`);
+    assert.ok(textOf(slice.querySelector("figcaption")!).startsWith(`In the app, with ${data}: `), group.id);
+    for (const el of drawn) {
+      assert.equal(el.querySelectorAll("a, button, input, [tabindex]").length, 0, `nothing drawn in ${group.id} takes focus`);
+    }
   }
 });

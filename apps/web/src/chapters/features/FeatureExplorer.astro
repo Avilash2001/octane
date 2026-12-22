@@ -19,9 +19,8 @@ interface Props {
 
 const { class: className } = Astro.props;
 
-// Partial until #74 adds the other six; a group without one shows its features alone.
-// An export that is not a group's id fails the typecheck.
-const vignetteOf: Partial<Record<FeatureGroupId, AstroComponentFactory>> =
+// A group without a slice fails the typecheck, and so does an export that is not a group's id.
+const vignetteOf: Record<FeatureGroupId, AstroComponentFactory> =
   vignettes satisfies Record<Exclude<keyof typeof vignettes, FeatureGroupId>, never>;
 
 const groups = featureGroups.map((group) => ({
@@ -50,7 +49,7 @@ const groups = featureGroups.map((group) => ({
           <h3 id={`${group.anchor}-title`} class="explorer__title">
             {group.title}
           </h3>
-          {group.Vignette && <group.Vignette />}
+          <group.Vignette />
           <ul class="explorer__features">
             {group.features.map((feature) => (
               <li class="feature" data-feature>

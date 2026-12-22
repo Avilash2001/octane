@@ -81,6 +81,28 @@ test("the served prices carry the date they were checked, and their source", () 
   assert.match(text, /Source: PPAC/);
 });
 
+/** The feature explorer's slice of the app for prices: three petrol prices and the date they were checked. */
+function priceSlice(doc: HTMLElement): { drawn: string; said: string } {
+  const slice = doc.querySelector("#features-prices [data-vignette]");
+  assert.ok(slice, "the prices group opens on a slice of the app");
+  return { drawn: textOf(slice.querySelector('[aria-hidden="true"]')!), said: textOf(slice.querySelector("figcaption")!) };
+}
+
+test("the feature explorer shows the same Rate Sheet's petrol prices, labelled and dated", () => {
+  const { drawn, said } = priceSlice(builtPage(STAGE, "/").doc);
+  const { cities, checkedAt } = repoSheet();
+  assert.match(drawn, /Local Benchmark Price \u00b7 Petrol/);
+  for (const name of ["Kolkata", "Delhi"]) {
+    const { petrol } = cities.find((c) => c.city === name)!;
+    assert.ok(drawn.includes(`${name} \u20b9${petrol.value.toFixed(2)} /L ${LABELS[petrol.kind]}`), `${name} in: ${drawn}`);
+  }
+  assert.match(drawn, /India \(Avg\) \u20b9\d+\.\d\d \/L Estimated/);
+  assert.match(drawn, new RegExp(`Prices (last )?checked ${indianDay(checkedAt)}`));
+  // A newer sheet changes the figures, so the words leave them to the table of every city.
+  assert.match(said, /Kolkata, Delhi and India \(Avg\).*What your city pays/);
+  assert.doesNotMatch(said, /\u20b9/);
+});
+
 interface Visit {
   doc: HTMLElement;
   /** Every request the page made: its address and the options sent with it. */
@@ -144,6 +166,12 @@ test("the page downloads the published Rate Sheet and shows its prices, labels a
   assert.deepEqual(shown["Pune"]!.slice(1), ["₹98.70 Estimated", "₹87.00 Checked by hand"]);
   // 19:00 UTC on 5 March is already the 6th in India.
   assert.match(textOf(priceTable(doc)), /Prices checked 6 Mar 2031 \u00b7 Source: The Gazette/);
+});
+
+test("a newer published sheet reaches the feature explorer's prices too, so they never disagree with the table", async () => {
+  const { drawn } = priceSlice((await visit("2031-03-06T06:00:00Z", answering(publishedLater()))).doc);
+  assert.match(drawn, /Delhi \u20b9123\.40 \/L PPAC/);
+  assert.match(drawn, /Prices checked 6 Mar 2031/);
 });
 
 test("the prices are requested once, from the Rate Sheet's address, with no user data in the request", async () => {

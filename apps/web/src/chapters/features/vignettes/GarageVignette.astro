@@ -1,0 +1,86 @@
+---
+// Garage and Vehicles: the Collector Vault's five finishes, fanned out like
+// cards. Each is a Vehicle Pass cut down to its finish and its Economy Range.
+import { samplePasses } from "../../../content/vehicle-passes.ts";
+import Vignette from "./Vignette.astro";
+
+const names = samplePasses.map(({ finish }) => finish.label);
+---
+
+<Vignette
+  description={`Five Vehicle Passes fanned out like cards, one in each metallic finish: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}. Each shows its Vehicle\u2019s Economy Range.`}
+>
+  <div class="fan">
+    {
+      samplePasses.map(({ finish, economy, spread }, i) => (
+        <span
+          class="fan__pass"
+          style={{
+            "--n": i,
+            "--metal-1": finish.gradient[0],
+            "--metal-2": finish.gradient[1],
+            "--metal-3": finish.gradient[2],
+            "--accent": finish.accent,
+            "--glow": finish.glow,
+          }}
+        >
+          <span class="fan__finish">{finish.label}</span>{" "}
+          <span class="fan__economy">
+            <b>{economy}</b> <small>km/L {spread}</small>
+          </span>
+        </span>
+      ))
+    }
+  </div>
+</Vignette>
+
+<style>
+  /* The passes share one cell and turn about a point below it, as in a hand of
+     cards. The outer ones hang about a tenth of their width below the middle
+     one; the margin is room for that, so they stay clear of the frame's tag. */
+  .fan {
+    display: grid;
+    justify-items: center;
+    margin-bottom: 18px;
+    /* Keeps the passes' stacking order to themselves, under the phones' sticky switcher */
+    isolation: isolate;
+  }
+  .fan__pass {
+    grid-area: 1 / 1;
+    width: min(58%, 260px);
+    aspect-ratio: 1.6;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px;
+    border: 1px solid var(--hair-bright);
+    border-radius: var(--r-lg);
+    background:
+      radial-gradient(70% 90% at 88% 14%, var(--glow), transparent 70%),
+      linear-gradient(135deg, var(--metal-1), var(--metal-2) 52%, var(--metal-3));
+    box-shadow: 0 14px 30px rgba(0, 0, 0, 0.6);
+    transform: translateX(calc((var(--n) - 2) * 21%)) rotate(calc((var(--n) - 2) * 6deg));
+    transform-origin: 50% 140%;
+    z-index: calc(5 - var(--n));
+  }
+  .fan__finish {
+    font: 700 8.5px/1 var(--f-mono);
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--accent);
+  }
+  .fan__economy {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .fan__economy b {
+    font: 700 28px/1 var(--f-display);
+    font-variant-numeric: lining-nums tabular-nums;
+  }
+  .fan__economy small {
+    font: 700 10px/1 var(--f-mono);
+    letter-spacing: 0.5px;
+    color: var(--muted);
+  }
+</style>
