@@ -63,7 +63,8 @@ The landing site succeeds when a visitor understands Octane in one breath, trust
 - Real app UI to rebuild in HTML (not screenshots): Vehicle Pass, Live Readout, Peak-End verdict, Economy Range band, Fill-Up ledger rows, scrubber chart.
 - Store screenshots in `docs/store-assets/screenshots/` (social preview only).
 - Every feature and release, and everything being built now, links to a real GitHub issue. The four "Later" ideas have none yet, and carry no dates.
-- **Absent, never to be fabricated:** testimonials, logo strips, star, follower or download counts, invented stats. The owner's portrait is not supplied yet; until it is, the letter is signed with name and city only.
+- The owner's portrait beside the signed letter: their own photo, cropped and colour-corrected, with a plain dark background in place of the wall (#83).
+- **Absent, never to be fabricated:** testimonials, logo strips, star, follower or download counts, invented stats.
 
 ## Product Principles
 

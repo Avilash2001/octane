@@ -43,7 +43,8 @@ const picture = portrait();
 <Chapter screen="maker" class="rest" aria-label="The letter, continued">
   {letter.rest.map((paragraph) => <p class="paragraph" data-letter-paragraph>{paragraph}</p>)}
   <div class="signoff">
-    {picture && <Image class="signoff__portrait" {...picture} width={320} height={400} fit="cover" />}
+    {/* The usual quality smears hair and skin, and leaves blocks in the dark behind */}
+    {picture && <Image class="signoff__portrait" {...picture} width={320} height={400} fit="cover" quality={92} />}
     <div class="signoff__name">
       <Signature class="signoff__signature" />
       <p>
