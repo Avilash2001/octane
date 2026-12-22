@@ -2,12 +2,15 @@
 // The call to action, decided by the launch setting (spec #63, stories 55–57):
 // - before production: a "Coming to Google Play" badge that is not a link (so
 //   nobody lands on "item not found"), with a smaller "Join the closed test"
+//   that opens the test, or first leads to the steps for joining it
 // - in production: "Get it on Google Play", with "Rate it on Google Play"
 import { launchStage, type LaunchStage } from "../site/launch.ts";
 import { links } from "../site/links.ts";
 
 interface Props {
   class?: string;
+  /** Where on this page the steps to join the closed test are, when they are out of sight: "#join-closed-test". */
+  joinSteps?: `#${string}`;
 }
 
 interface CallToAction {
@@ -31,8 +34,10 @@ const CALLS_TO_ACTION: Record<LaunchStage, CallToAction> = {
   },
 };
 
-const { class: className } = Astro.props;
-const cta = CALLS_TO_ACTION[launchStage()];
+const { class: className, joinSteps } = Astro.props;
+const stage = launchStage();
+const cta = CALLS_TO_ACTION[stage];
+const steps = stage === "before-production" ? joinSteps : undefined;
 // Champagne marks the one primary action (DESIGN.md, "The One Gold Thread
 // Rule"): the closed-test link before production, the store badge after.
 const BadgeTag = cta.badgeHref ? "a" : "p";
@@ -53,10 +58,11 @@ const badgeLink = cta.badgeHref ? { href: cta.badgeHref, "data-magnetic": "" } :
       <span class="play-badge__big">Google Play</span>
     </span>
   </BadgeTag>
-  <a class="play-cta__link" href={cta.link.href}>
+  <a class="play-cta__link" href={steps ?? cta.link.href}>
     <span>{cta.link.label}</span>
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-      <path d="M3 11 11 3M5 3h6v6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
+      {/* Down the page, or away from it */}
+      <path d={steps ? "M7 2v10M2.5 7.5 7 12l4.5-4.5" : "M3 11 11 3M5 3h6v6"} fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>
     </svg>
   </a>
 </div>

@@ -92,7 +92,8 @@ const SPEC: { group: string; explains: { about: RegExp; issue?: number }[] }[] =
       { about: /no signup.*offline/i },
       { about: /sync profile.*optional/i },
       { about: /location primer/i },
-      { about: /erase data.*every synced phone/i },
+      // Only if you sync, and your other phones only when they next do (ADR 0002)
+      { about: /erase data.*this phone.*if you sync.*the cloud.*other phones.*when they next sync/i },
       { about: /account deletion.*inside the app/i },
       { about: /settings.*gear on every tab/i, issue: 48 },
     ],

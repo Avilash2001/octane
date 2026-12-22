@@ -158,7 +158,7 @@ The system rejects the generic dark-SaaS look (blue-black glass, gradient text, 
 **Key Characteristics:**
 - Dark-only obsidian canvas, warmed toward ivory, never pure white text.
 - One accent, champagne, rationed to the primary action and the key figure.
-- Playfair Bold for numerals and statements; JetBrains Mono for units, labels and dates; Plus Jakarta Sans for reading and controls. Mixed families inside one line ("15.7 km/L").
+- Playfair Bold for numerals and statements; JetBrains Mono for units, labels and dates; Plus Jakarta Sans for reading and controls. Mixed families inside one line ("42 km/L ± 3").
 - Hairline rules and ledger rows instead of boxes.
 - Metallic Vehicle Passes and tactile NeoPOP presses as the two physical objects.
 
@@ -177,7 +177,7 @@ A restrained palette: tinted obsidian neutrals, one champagne accent, and semant
 - **Ink** (ink): text on champagne.
 
 ### Semantic
-- **Emerald** (emerald): good outcomes: economy figures in the ledger, "₹33.35 saved", "0.9% below".
+- **Emerald** (emerald): good outcomes: economy figures in the ledger, "₹4.20 saved", "0.9% below".
 - **Crimson** (crimson): Conflicts and warnings.
 - **Sky** (sky): informational states.
 
@@ -201,7 +201,7 @@ A muted metallic set so grades stay distinguishable without a rainbow: Petrol ch
 
 ### Hierarchy
 - **Display** (700, clamp up to 6rem, 0.98): the hero statement and the one giant figure per section, tabular numerals.
-- **Hero Metric** (700, 48px, 54px): the app's own big figure ("15.7", "₹101.51", "13.5"), always beside a mono unit.
+- **Hero Metric** (700, 48px, 54px): the app's own big figure ("42", "30–50", "₹112.49"), always beside a mono unit.
 - **Headline** (700, up to 3.25rem, 1.08): section statements.
 - **Title** (Jakarta 700, 22px): names: a vehicle, a feature, a release.
 - **Body** (Jakarta 500, 15px/22px) and **Body Long** (up to 20px/1.6) for the letter and essays, 60–68ch.
@@ -210,7 +210,7 @@ A muted metallic set so grades stay distinguishable without a rainbow: Petrol ch
 - **Button** (Jakarta 700, 14px, 0.9px tracking, uppercase).
 
 ### Named Rules
-**The Mixed-Line Rule.** A figure is Playfair, its unit is mono, in one line on one baseline: "15.7 km/L", "₹6.69 / km". This is Octane's signature.
+**The Mixed-Line Rule.** A figure is Playfair, its unit is mono, in one line on one baseline: "42 km/L ± 3", "₹7.42 / km". This is Octane's signature.
 
 **The Bold-Only Serif Rule.** Playfair appears at 700 only. No thin or italic serif headlines.
 
@@ -262,8 +262,8 @@ Continuous corners from 8 to 22px: 22px for Vehicle Passes, 16px for fields and 
 - **Focus:** champagne border.
 
 ### Live Readout and Peak-End verdict
-- Live Readout: micro label "PUMP UNIT PRICE", a champagne Playfair figure "₹101.51" with "/L" in mono, then two columns split by a vertical hairline: Local Benchmark Price with an emerald "0.9% below", and Interval "+485 km".
-- Peak-End verdict: a champagne check disc, "Fill-Up Sealed" in Playfair, the interval economy as a champagne hero metric, a hairline, then "₹33.35 saved" in emerald.
+- Live Readout: micro label "PUMP UNIT PRICE", a champagne Playfair figure "₹112.49" with "/L" in mono, then two columns split by a vertical hairline: Local Benchmark Price with an emerald "0.9% below", and Interval "+341 km".
+- Peak-End verdict: a champagne check disc, "Fill-Up Sealed" in Playfair, the Economy Range as a champagne hero metric with how this Fill-Up moved it, a hairline, then "₹4.20 saved" in emerald.
 
 ## Do's and Don'ts
 

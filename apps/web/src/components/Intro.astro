@@ -1,7 +1,7 @@
 ---
 // The intro (spec #63, stories 1–2): the app's splash handoff. In a champagne
 // glow the Octane mark draws, then the dark lifts and hands over to the hero.
-// About 1.2s, on a first visit only, and only when the visit starts here: it
+// About a second, on a first visit only, and only when the visit starts here: it
 // would interrupt someone arriving from another page of the site.
 //
 // The script only notes which arrival this is, on <html>:
@@ -41,7 +41,7 @@ import { REDUCED_MOTION } from "../motion/reduced-motion.ts";
 
 <style is:global>
   :root[data-arrival="intro"] {
-    --arrival-delay: 1.2s;
+    --arrival-delay: 1.05s;
   }
 </style>
 

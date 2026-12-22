@@ -117,6 +117,12 @@ const figures: Figure[] = [
     color: #c6ef8c;
     text-shadow: 0 0 12px rgba(198, 239, 140, 0.45);
   }
+  @media (max-width: 899px) {
+    /* Leaves room for "AMOUNT ₹" on one line. */
+    .pump__figure {
+      font-size: min(34px, 7vw);
+    }
+  }
   /* The rate is set smaller, as on a real pump. */
   .pump__row:last-child .pump__figure {
     font-size: 22px;

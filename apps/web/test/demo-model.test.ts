@@ -108,6 +108,8 @@ describe("the Live Readout", () => {
     const halfway = liveReadout(commutePulsar, last, { fuel: "8,2", cost: "864,36", odometer: "137" });
     assert.equal(halfway.pumpUnitPrice.value, "₹105.41", "a comma works as the decimal point");
     assert.deepEqual(halfway.interval, { value: "--", note: "Last odometer 13,388 km" });
+    const grouped = liveReadout(commutePulsar, last, { ...blank, odometer: "13,729" });
+    assert.equal(grouped.interval.value, "+341 km", "in an odometer reading, a comma groups the thousands");
     assert.deepEqual(liveReadout(commutePulsar, last, { ...blank, benchmarkPrice: 105.41 }).benchmark, {
       price: "₹105.41/L",
       delta: null,
@@ -261,6 +263,19 @@ describe("why a Fill-Up can't be sealed", () => {
     });
   });
 
+  test("reads an odometer the way the page writes one, with commas between the thousands", () => {
+    for (const odometer of ["13,729", " 13,729 ", "1,13,729", "113,729", "13,729.5"]) {
+      assert.deepEqual(pumpNumberErrors(last, { ...right, odometer }, atSeal), {}, odometer);
+    }
+    assert.equal(sealNext({ ...right, odometer: "13,729" })?.fillUp.odometer, 13729);
+    assert.equal(sealNext({ ...right, odometer: "1,13,729" })?.fillUp.odometer, 113729);
+    // The wrong side of the last reading, or not a number at all, is still refused.
+    assert.equal(pumpNumberErrors(last, { ...right, odometer: "13,388" }, atSeal).odometer, "Must be above the last odometer");
+    for (const odometer of ["13,7,29", "13,,729", "1372,9,000"]) {
+      assert.equal(pumpNumberErrors(last, { ...right, odometer }, atSeal).odometer, "Numbers only", odometer);
+    }
+  });
+
   test("holds back only an empty number until the visitor tries to seal", () => {
     assert.deepEqual(
       pumpNumberErrors(last, { fuel: " ", cost: "864.36 INR", odometer: "13388" }, { submitted: false }),
@@ -273,6 +288,8 @@ describe("why a Fill-Up can't be sealed", () => {
       right,
       { ...right, odometer: "13389" },
       { ...right, odometer: "13388" },
+      { ...right, odometer: "13,389" },
+      { ...right, odometer: "13,388" },
       { ...right, fuel: "8." },
       { ...right, fuel: "." },
       { ...right, cost: "1e3" },

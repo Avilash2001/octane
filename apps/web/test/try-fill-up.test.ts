@@ -157,6 +157,8 @@ test("the Live Readout follows what is typed", async (t) => {
   assert.match(readout(), /Pump Unit Price ₹115\.00 \/L/);
   type("Odometer", "13700");
   assert.match(readout(), /Interval \+312 km since 13,388 km/);
+  type("Odometer", "13,729"); // as the card itself writes the last reading
+  assert.match(readout(), /Interval \+341 km since 13,388 km/);
 });
 
 test("the pump's price is compared with the Local Benchmark Price as it changes", async (t) => {

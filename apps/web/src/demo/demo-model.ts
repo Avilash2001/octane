@@ -135,7 +135,7 @@ export function liveReadout(
   typed: PumpNumbers & Pick<PumpEntry, "benchmarkPrice">,
 ): LiveReadout {
   const amounts = typedAmounts(typed);
-  const odometer = typedNumber(typed.odometer);
+  const odometer = typedNumber(typed.odometer, readOdometer);
   const unitPrice = amounts && pumpUnitPrice(amounts);
   const { benchmarkPrice } = typed;
   const comparison =
@@ -187,7 +187,7 @@ export function pumpNumberErrors(
 ): PumpNumberErrors {
   const errors: PumpNumberErrors = {};
   for (const { field, label } of PUMP_FIELDS) {
-    const value = readNumber(typed[field]);
+    const value = field === "odometer" ? readOdometer(typed[field]) : readNumber(typed[field]);
     if (typed[field].trim() === "") {
       if (submitted) errors[field] = "Required";
     } else if (value === null) errors[field] = "Numbers only";
@@ -205,9 +205,18 @@ function readNumber(text: string): number | null {
   return /^-?(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : null;
 }
 
-/** A typed amount above zero; null for anything else. */
-function typedNumber(text: string): number | null {
-  const value = readNumber(text);
+/**
+ * An odometer reading, which people also write as the page does: "13,729", or
+ * "1,13,729". An amount keeps its comma as a decimal point, as in the app.
+ */
+function readOdometer(text: string): number | null {
+  const grouped = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(text.trim());
+  return readNumber(grouped ? text.replaceAll(",", "") : text);
+}
+
+/** What was typed, if it is above zero; null for anything else. */
+function typedNumber(text: string, read = readNumber): number | null {
+  const value = read(text);
   return value !== null && value > 0 ? value : null;
 }
 
@@ -237,7 +246,7 @@ function describeDelta(deltaPct: number): { delta: string; tone: Exclude<Benchma
 /** The entry as the Fill-Up it makes after `history`; null while its numbers don't make one. */
 function enterFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): FillUp | null {
   const amounts = typedAmounts(entry);
-  const odometer = typedNumber(entry.odometer);
+  const odometer = typedNumber(entry.odometer, readOdometer);
   if (!amounts || !odometer || odometer <= (history.at(-1)?.odometer ?? 0)) return null;
   return {
     id: `fill-${history.length + 1}`,
