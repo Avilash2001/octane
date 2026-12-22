@@ -32,9 +32,11 @@ body:
       label: Which part of the app does it touch?
       options:
         - Logging Fill-Ups
+        - Scan (camera and photo slots)
         - Overview
         - Insights / charts
         - Garage / Vehicles
+        - Settings
         - Fuel prices / location
         - Cloud sync / backup
         - Something new
