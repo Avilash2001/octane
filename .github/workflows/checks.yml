@@ -1,0 +1,58 @@
+# Runs the tests, typecheck and lint on every pull request and on main.
+#
+# Pull requests come from forks, so this uses pull_request (never
+# pull_request_target), read-only permissions and no secrets.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A new push to a pull request replaces its running checks. Pushes to main each run in full.
+concurrency:
+  group: checks-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # One failure never hides another: not between jobs, nor (--no-bail) between packages.
+      fail-fast: false
+      matrix:
+        include:
+          - name: Tests (packages)
+            run: pnpm -r --no-bail --filter "./packages/*" test
+          - name: Tests (app)
+            run: pnpm --filter @octane/mobile test
+          - name: Tests (landing site)
+            run: pnpm --filter @octane/web test
+          - name: Typecheck
+            run: pnpm -r --no-bail typecheck
+          - name: Lint
+            run: pnpm lint
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Installs the version pinned as packageManager in package.json.
+      # Not a GitHub action, so it is pinned to a commit.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+
+      # The landing site's tests need Node 24 (#88).
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: ${{ matrix.name }}
+        run: ${{ matrix.run }}
