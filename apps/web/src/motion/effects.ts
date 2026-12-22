@@ -18,7 +18,6 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // Today's prices (#71)
 
-// New in 0.4.0: Scan (#72)
 
 // N things Octane does (#73, #74)
 
@@ -42,7 +41,6 @@ export const effects: readonly Effect[] = [
 
   // Today's prices (#71)
 
-  // New in 0.4.0: Scan (#72)
 
   // N things Octane does (#73, #74)
 

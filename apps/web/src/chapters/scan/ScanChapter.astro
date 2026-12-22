@@ -1,0 +1,163 @@
+---
+// "New in 0.4.0: Scan" (spec #63, stories 39–44): the newest thing Octane does,
+// beside a second phone on Scan's camera, then what is being built now and what
+// comes later. On desktop the phone stands to the left of the text, on phones
+// above it; in the page's order the text comes first, so it opens on its heading.
+import Phone from "../../components/Phone.astro";
+import { launchStage } from "../../site/launch.ts";
+import { issue } from "../../site/links.ts";
+import { buildingNow, later, scan } from "./content.ts";
+import ScanCameraView from "./ScanCameraView.astro";
+
+const underway = buildingNow.filter(({ only }) => !only || only === launchStage());
+---
+
+<section class="scan" aria-labelledby="scan-title">
+  <div>
+    <h2 id="scan-title" class="scan__title t-display">{scan.title}</h2>
+    <p class="scan__shipped t-micro">{scan.shipped} · <a href={issue(scan.spec)}>Spec #{scan.spec}</a></p>
+    <p class="scan__summary">{scan.summary}</p>
+    <ul class="scan__guarantees">{scan.guarantees.map((guarantee) => <li>{guarantee}</li>)}</ul>
+
+    <div class="scan__roadmap">
+      <h3 class="t-micro">Building now</h3>
+      <ul class="scan__now">
+        {
+          underway.map(({ name, detail }) => (
+            <li>
+              <b>{name}</b>{" "}
+              <span>
+                {detail.map((words) => (typeof words === "string" ? words : <a href={issue(words.issue)}>{words.text}</a>))}
+              </span>
+            </li>
+          ))
+        }
+      </ul>
+      <h3 class="t-micro">Later, no dates</h3>
+      <ul class="scan__later">{later.map((plan) => <li>{plan}</li>)}</ul>
+    </div>
+  </div>
+  <div class="scan__phone">
+    <Phone><ScanCameraView /></Phone>
+  </div>
+</section>
+
+<style>
+  .scan {
+    display: grid;
+    gap: 48px;
+    padding: clamp(100px, 12vw, 160px) var(--gut);
+    border-top: 1px solid var(--hair);
+  }
+  .scan__phone {
+    --phone-scale: 0.9;
+    --scan-view-scale: 0.82;
+    order: -1;
+    display: grid;
+    justify-items: center;
+  }
+  @media (min-width: 900px) {
+    .scan {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: center;
+    }
+  }
+  /* Phones: the phone dissolves into the dark below its readings, like the one
+     on stage, and the text follows on the bare canvas. */
+  @media (max-width: 899px) {
+    .scan {
+      gap: 20px;
+    }
+    .scan__phone {
+      --cut: calc(640px * var(--phone-scale));
+      --fade: linear-gradient(#000 calc(530px * var(--phone-scale)), transparent var(--cut));
+      height: var(--cut);
+      -webkit-mask-image: var(--fade);
+      mask-image: var(--fade);
+    }
+  }
+
+  .scan__guarantees,
+  .scan__now,
+  .scan__later {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .scan__title {
+    font-size: clamp(2.3rem, 5vw, 4.4rem);
+    letter-spacing: -0.035em;
+  }
+  .scan__shipped {
+    margin-top: 16px;
+    color: var(--sky);
+  }
+  .scan__shipped a {
+    /* Room for a thumb, without moving the line */
+    padding-block: 12px;
+  }
+  .scan__summary {
+    margin-top: 18px;
+    max-width: 46ch;
+    font-size: 17px;
+    line-height: 1.6;
+  }
+
+  .scan__guarantees {
+    margin-top: 22px;
+    max-width: 54ch;
+    border-top: 1px solid var(--hair);
+  }
+  .scan__guarantees li {
+    position: relative;
+    padding: 13px 0 13px 24px;
+    border-bottom: 1px solid var(--hair);
+    font-size: clamp(15px, 1.05vw, 18px);
+    line-height: 1.5;
+    color: var(--muted);
+  }
+  .scan__guarantees li::before {
+    content: "";
+    position: absolute;
+    top: 1.45em;
+    left: 0;
+    width: 10px;
+    height: 1px;
+    background: var(--champ);
+  }
+
+  .scan__roadmap {
+    margin-top: 36px;
+    display: grid;
+    gap: 10px;
+    color: var(--muted);
+  }
+  .scan__now {
+    margin-bottom: 16px;
+  }
+  .scan__now li {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--hair);
+    line-height: 1.5;
+  }
+  .scan__now b,
+  .scan__now a {
+    color: var(--ivory);
+  }
+  .scan__now a {
+    padding-block: 10px;
+  }
+
+  /* One running line, as the app sets its small facts: "a · b · c" */
+  .scan__later {
+    line-height: 1.5;
+  }
+  .scan__later li {
+    display: inline;
+  }
+  .scan__later li + li::before {
+    content: " · ";
+    content: " · " / "";
+  }
+</style>
