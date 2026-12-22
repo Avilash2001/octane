@@ -59,5 +59,14 @@ export const pulsarFillUps: readonly StoryFillUp[] = [
   },
 ];
 
+/**
+ * What "Your turn at the pump." starts from: the sixth Fill-Up, a week later.
+ * The pump stopped on its own again, and the range narrows once more.
+ */
+export const pulsarNextFillUp: PumpEntry = {
+  loggedAt: "2026-12-08T08:30:00+05:30", fuelVariant: "petrol_normal",
+  fuel: "8.2", cost: "928.24", odometer: "13729",
+};
+
 /** The scale its Economy Range is drawn on, in km/L. */
 export const economyScale = { min: 20, max: 60, tickEvery: 10 };
