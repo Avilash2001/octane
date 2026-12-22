@@ -1,9 +1,9 @@
 ---
 // The app's NeoPOP button (DESIGN.md, "Buttons"): a champagne face that presses
 // into its solid bevel. It is the page's one primary action. With an `href` it is
-// a link; with a `type` it is a real button. Its face fills whatever width it is
+// a link; with a `type` it sends its form. Its face fills whatever width it is
 // given.
-type Props = { class?: string } & ({ href: string } | { type: "submit" | "button" });
+type Props = { class?: string } & ({ href: string } | { type: "submit" });
 
 const { class: className, ...action } = Astro.props;
 const Tag = "href" in action ? "a" : "button";

@@ -243,21 +243,29 @@ describe("sealing", () => {
 
 describe("why a Fill-Up can't be sealed", () => {
   const right = { fuel: "8.2", cost: "864.36", odometer: "13729" };
+  const atSeal = { submitted: true };
 
   test("says it field by field, in the app's words", () => {
-    assert.deepEqual(pumpNumberErrors(last, { fuel: "", cost: "864.36 INR", odometer: "13388" }), {
+    assert.deepEqual(pumpNumberErrors(last, { fuel: "", cost: "864.36 INR", odometer: "13388" }, atSeal), {
       fuel: "Required",
       cost: "Numbers only",
       odometer: "Must be above the last odometer",
     });
-    assert.deepEqual(pumpNumberErrors(last, { fuel: "0", cost: "-5", odometer: "-13729" }), {
+    assert.deepEqual(pumpNumberErrors(last, { fuel: "0", cost: "-5", odometer: "-13729" }, atSeal), {
       fuel: "Fuel must be more than 0",
       cost: "Cost must be more than 0",
       odometer: "Odometer must be more than 0",
     });
-    assert.deepEqual(pumpNumberErrors(last, { fuel: "8,2", cost: " 864.36 ", odometer: ".5" }), {
+    assert.deepEqual(pumpNumberErrors(last, { fuel: "8,2", cost: " 864.36 ", odometer: ".5" }, atSeal), {
       odometer: "Must be above the last odometer",
     });
+  });
+
+  test("holds back only an empty number until the visitor tries to seal", () => {
+    assert.deepEqual(
+      pumpNumberErrors(last, { fuel: " ", cost: "864.36 INR", odometer: "13388" }, { submitted: false }),
+      { cost: "Numbers only", odometer: "Must be above the last odometer" },
+    );
   });
 
   test("finds nothing wrong exactly when the Fill-Up can be sealed", () => {
@@ -271,11 +279,11 @@ describe("why a Fill-Up can't be sealed", () => {
       { ...right, cost: "" },
     ]) {
       const sealed = sealNext(typed) !== null;
-      assert.equal(Object.keys(pumpNumberErrors(last, typed)).length === 0, sealed, JSON.stringify(typed));
+      assert.equal(Object.keys(pumpNumberErrors(last, typed, atSeal)).length === 0, sealed, JSON.stringify(typed));
     }
   });
 
   test("has no last odometer to hold a Vehicle's first Fill-Up to", () => {
-    assert.deepEqual(pumpNumberErrors(null, { ...right, odometer: "12" }), {});
+    assert.deepEqual(pumpNumberErrors(null, { ...right, odometer: "12" }, atSeal), {});
   });
 });

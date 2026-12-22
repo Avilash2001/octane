@@ -9,26 +9,11 @@
 // nothing typed can ever be submitted anywhere.
 import "../../styles/app-ui.css";
 import NeoButton from "../../components/NeoButton.astro";
-import {
-  benchmarkSource,
-  cost,
-  fuel,
-  lastOdometer,
-  odometer,
-  readoutOf,
-  tankFull,
-  units,
-} from "./next-fill-up.ts";
+import { PUMP_FIELDS } from "../../demo/demo-model.ts";
+import { benchmarkSource, lastOdometer, readoutOf, startingNumbers, tankFull, units } from "./next-fill-up.ts";
 
-const typed = { fuel, cost, odometer };
-const { pumpUnitPrice, benchmark, interval } = readoutOf(typed);
-const tank = tankFull(typed, null);
-
-const fields = [
-  { field: "fuel", label: "Fuel", keyboard: "decimal" },
-  { field: "cost", label: "Cost", keyboard: "decimal" },
-  { field: "odometer", label: "Odometer", keyboard: "numeric" },
-] as const;
+const { pumpUnitPrice, benchmark, interval } = readoutOf(startingNumbers);
+const tank = tankFull(startingNumbers, null);
 ---
 
 <section class="try" id="try" aria-labelledby="try-title">
@@ -68,7 +53,7 @@ const fields = [
     <fieldset class="entry" aria-label="Log Fill-Up" disabled data-try-entry>
       <div class="fields">
         {
-          fields.map(({ field, label, keyboard }) => (
+          PUMP_FIELDS.map(({ field, label }) => (
             <div class:list={["field", { "field--wide": field === "odometer" }]}>
               <label class="label app-label" for={`try-${field}`}>
                 {label}
@@ -77,8 +62,8 @@ const fields = [
                 <input
                   id={`try-${field}`}
                   data-try-field={field}
-                  inputmode={keyboard}
-                  value={typed[field]}
+                  inputmode={field === "odometer" ? "numeric" : "decimal"}
+                  value={startingNumbers[field]}
                   aria-describedby={`try-${field}-unit try-${field}-error`}
                 />
                 <span id={`try-${field}-unit`} class="field__unit">
@@ -114,10 +99,10 @@ const fields = [
     <template data-try-sealed>
       <div class="verdict">
         <span class="verdict__mark" aria-hidden="true">
-          <svg class="verdict__check" viewBox="0 0 16 16" width="16" height="16">
+          <svg data-sealed-check viewBox="0 0 16 16" width="16" height="16">
             <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
           </svg>
-          <svg class="verdict__flag" viewBox="0 0 16 16" width="16" height="16">
+          <svg data-sealed-flag viewBox="0 0 16 16" width="16" height="16">
             <path d="M8 2.8v6.4M8 12.6v.6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path>
           </svg>
         </span>
@@ -195,10 +180,12 @@ const fields = [
   }
   .split b {
     font: 700 15px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
   .split__note {
     font: 500 11px/1.3 var(--f-mono);
+    font-variant-numeric: tabular-nums;
     color: var(--muted);
   }
   [data-tone="savings"] {
@@ -245,6 +232,7 @@ const fields = [
     border-radius: var(--r-lg);
     background: var(--surface);
     font: 700 clamp(19px, 5.2vw, 24px) / 1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
     color: var(--ivory);
     caret-color: var(--champ);
   }
@@ -365,9 +353,6 @@ const fields = [
     background: var(--champ);
     color: var(--ink);
   }
-  .verdict__flag {
-    display: none;
-  }
   .verdict__line {
     margin-top: 3px;
     font-size: 12.5px;
@@ -382,12 +367,6 @@ const fields = [
   }
   [data-try-verdict="conflict"] .verdict__mark {
     background: var(--crimson);
-  }
-  [data-try-verdict="conflict"] .verdict__check {
-    display: none;
-  }
-  [data-try-verdict="conflict"] .verdict__flag {
-    display: block;
   }
   [data-try-verdict="past"] :is(.verdict, .verdict__line) {
     color: var(--muted);

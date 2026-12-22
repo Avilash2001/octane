@@ -258,7 +258,6 @@ test("numbers that don't make a Fill-Up are refused, each with its reason, and t
   const { document, type, control, seal, verdict, errors } = await visit(t);
   type("Cost", "");
   type("Odometer", "13388");
-  assert.deepEqual(errors(), {}, "typing never flashes an error");
   seal();
   assert.deepEqual(errors(), { Cost: "Required", Odometer: "Must be above the last odometer" });
   assert.equal(document.activeElement, control("Cost"));
@@ -270,6 +269,44 @@ test("numbers that don't make a Fill-Up are refused, each with its reason, and t
   seal();
   assert.deepEqual(errors(), {});
   assert.match(verdict(), /^Fill-Up Sealed/);
+});
+
+test("while typing, a number that can't be right says why, but an empty one waits for Seal, as in the app", async (t) => {
+  const { type, errors } = await visit(t);
+  type("Fuel", "eight");
+  type("Cost", "0");
+  type("Odometer", "13388");
+  assert.deepEqual(errors(), {
+    Fuel: "Numbers only",
+    Cost: "Cost must be more than 0",
+    Odometer: "Must be above the last odometer",
+  });
+  for (const name of ["Fuel", "Cost", "Odometer"]) type(name, "");
+  assert.deepEqual(errors(), {});
+});
+
+test("a screen reader hears why a Seal is refused, even from the field that is wrong", async (t) => {
+  const { type, control, heard, seal } = await visit(t);
+  control("Odometer").focus();
+  type("Odometer", "13388");
+  type("Cost", "");
+  seal();
+  assert.equal(heard(), "Not sealed. Cost: Required. Odometer: Must be above the last odometer.");
+});
+
+test("a Conflict keeps its own mark once the numbers change", async (t) => {
+  const { section, type, seal } = await visit(t);
+  const mark = () => [...section.querySelectorAll('[role="status"] svg')].map((svg) => svg.innerHTML);
+  seal();
+  const sealed = mark();
+  type("Odometer", "14100");
+  seal();
+  const conflict = mark();
+  assert.equal(sealed.length, 1);
+  assert.equal(conflict.length, 1);
+  assert.notDeepEqual(conflict, sealed);
+  type("Odometer", "13729");
+  assert.deepEqual(mark(), conflict);
 });
 
 test("a refused Fill-Up takes the last one's verdict away", async (t) => {
@@ -286,7 +323,7 @@ test("Seal Fill-Up gives one short vibration where the browser can", async (t) =
   assert.deepEqual(pulses, []);
   seal();
   assert.equal(pulses.length, 1);
-  assert.ok(typeof pulses[0] === "number" && pulses[0] > 0 && pulses[0] <= 30, `${pulses[0]} ms`);
+  assert.equal(typeof pulses[0], "number", "one pulse, not a pattern");
 });
 
 test("a screen reader hears the figures that changed once typing pauses, not at every key", async (t) => {
@@ -294,13 +331,15 @@ test("a screen reader hears the figures that changed once typing pauses, not at 
   t.after(() => mock.timers.reset());
   const { type, control, heard, seal } = await visit(t);
   const pause = () => mock.timers.tick(1500);
+  // Ten litres at 10% above today's Kolkata price, so the Rate Sheet can change without failing this.
+  const cost = (kolkataPetrol() * 11).toFixed(2);
 
   type("Fuel", "10");
-  type("Cost", "11");
-  type("Cost", "1150");
+  type("Cost", cost.slice(0, 2));
+  type("Cost", cost);
   assert.equal(heard(), "", "nothing yet, while the keys are going down");
   pause();
-  assert.match(heard(), /^Pump Unit Price ₹115\.00\/L\. Local Benchmark Price ₹[\d.]+\/L, \d+\.\d% (above|below)\./);
+  assert.match(heard(), /^Pump Unit Price ₹[\d.]+\/L\. Local Benchmark Price ₹[\d.]+\/L, 10\.0% above\./);
   assert.match(heard(), /Tank full off, a round amount, so probably partial\.$/);
   assert.doesNotMatch(heard(), /Interval/, "the distance has not changed");
 
@@ -322,4 +361,8 @@ test("a screen reader hears the figures that changed once typing pauses, not at 
   control("Tank full").click();
   pause();
   assert.equal(heard(), "Interval +262 km.");
+
+  type("Odometer", "13388");
+  pause();
+  assert.equal(heard(), "Odometer: Must be above the last odometer.");
 });

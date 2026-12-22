@@ -6,6 +6,8 @@
 import { BUNDLED_RATE_SHEET, matchBenchmarkCity, type FullFill } from "@octane/core";
 import { commutePulsar, pulsarFillUps, pulsarNextFillUp } from "../../content/commute-pulsar.ts";
 import {
+  PLACEHOLDER,
+  PUMP_FIELDS,
   formatDistance,
   liveReadout,
   logFillUps,
@@ -14,6 +16,7 @@ import {
   tankFullGuess,
   type DemoStep,
   type LiveReadout,
+  type PumpNumberErrors,
   type PumpNumbers,
 } from "../../demo/demo-model.ts";
 import { RATE_KIND_LABELS } from "../prices/price-board.ts";
@@ -28,7 +31,7 @@ const benchmark = benchmarkCity.petrol;
 export const benchmarkSource = `${benchmarkCity.city} \u00b7 ${RATE_KIND_LABELS[benchmark.kind]}`;
 
 /** What the three fields start with. */
-export const { fuel, cost, odometer } = pulsarNextFillUp;
+export const startingNumbers: PumpNumbers = pulsarNextFillUp;
 
 export const units = {
   fuel: commutePulsar.volumeUnit,
@@ -43,18 +46,40 @@ export const lastOdometer = formatDistance(previous.odometer, commutePulsar);
 export const readoutOf = (typed: PumpNumbers): LiveReadout =>
   liveReadout(commutePulsar, previous, { ...typed, benchmarkPrice: benchmark.value });
 
-/** Under each number that keeps it from being sealed, why; empty once it can be. */
-export const errorsIn = (typed: PumpNumbers) => pumpNumberErrors(previous, typed);
+/** What is wrong with each number, if anything. One that is still empty only counts once `submitted`. */
+export const errorsIn = (typed: PumpNumbers, options: { submitted: boolean }): PumpNumberErrors =>
+  pumpNumberErrors(previous, typed, options);
 
 /** The "Tank full" toggle: on or off, and why it is. The visitor's own answer beats the guess. */
 export function tankFull(typed: PumpNumbers, answer: FullFill | null): { fullFill: FullFill; note: string } {
   if (answer) return { fullFill: answer, note: answer === "full" ? "filled until the pump stopped" : "a partial fill" };
   const fullFill = tankFullGuess(typed);
-  const { fuel, cost } = errorsIn(typed);
-  if (fuel || cost) return { fullFill, note: "guessed once fuel and cost are in" };
+  const errors = errorsIn(typed, { submitted: true });
+  if (errors.fuel || errors.cost) return { fullFill, note: "guessed once fuel and cost are in" };
   return {
     fullFill,
     note: fullFill === "full" ? "an odd amount, so probably full" : "a round amount, so probably partial",
+  };
+}
+
+/** What a screen reader hears of the form's figures; "" for one there is nothing to say about yet. */
+export type SpokenFigures = Record<"price" | "benchmark" | "interval" | "tankFull" | "errors", string>;
+
+export function spokenFigures(
+  typed: PumpNumbers,
+  { answer, submitted }: { answer: FullFill | null; submitted: boolean },
+): SpokenFigures {
+  const { pumpUnitPrice, benchmark, interval } = readoutOf(typed);
+  const { fullFill, note } = tankFull(typed, answer);
+  const errors = errorsIn(typed, { submitted });
+  return {
+    price: pumpUnitPrice.value === PLACEHOLDER ? "" : `Pump Unit Price ${pumpUnitPrice.value}${pumpUnitPrice.unit}.`,
+    benchmark: benchmark?.delta ? `Local Benchmark Price ${benchmark.price}, ${benchmark.delta}.` : "",
+    interval: interval.value === PLACEHOLDER ? "" : `Interval ${interval.value}.`,
+    tankFull: `Tank full ${fullFill === "full" ? "on" : "off"}, ${note}.`,
+    errors: PUMP_FIELDS.filter(({ field }) => errors[field])
+      .map(({ field, label }) => `${label}: ${errors[field]}.`)
+      .join(" "),
   };
 }
 

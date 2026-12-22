@@ -126,7 +126,7 @@ export function logFillUps(vehicle: Vehicle, entries: readonly PumpEntry[]): Fil
 const unsealable = (index: number, entry: PumpEntry) =>
   new Error(`Fill-Up ${index + 1} of the script can't be sealed: ${JSON.stringify(entry)}`);
 
-const PLACEHOLDER = "--";
+export const PLACEHOLDER = "--";
 
 /** The Live Readout for what has been typed so far. */
 export function liveReadout(
@@ -166,23 +166,32 @@ export function formatDistance(distance: number, vehicle: Vehicle): string {
   return `${Math.round(distance).toLocaleString("en-IN")} ${vehicle.distanceUnit}`;
 }
 
-const FIELD_NAMES: Record<keyof PumpNumbers, string> = { fuel: "Fuel", cost: "Cost", odometer: "Odometer" };
+/** The three numbers, in the form's order and under its labels. */
+export const PUMP_FIELDS = [
+  { field: "fuel", label: "Fuel" },
+  { field: "cost", label: "Cost" },
+  { field: "odometer", label: "Odometer" },
+] as const satisfies readonly { field: keyof PumpNumbers; label: string }[];
+
+export type PumpNumberErrors = Partial<Record<keyof PumpNumbers, string>>;
 
 /**
  * What the form says under each number that keeps the Fill-Up from being
- * sealed; empty once it can be. The page asks only when the visitor tries to
- * seal, so nothing says "Required" while they type.
+ * sealed; empty once it can be. An empty number only counts once the visitor
+ * has tried to seal, so typing never flashes "Required".
  */
 export function pumpNumberErrors(
   previous: FillUp | null,
   typed: PumpNumbers,
-): Partial<Record<keyof PumpNumbers, string>> {
-  const errors: Partial<Record<keyof PumpNumbers, string>> = {};
-  for (const field of ["fuel", "cost", "odometer"] as const) {
+  { submitted }: { submitted: boolean },
+): PumpNumberErrors {
+  const errors: PumpNumberErrors = {};
+  for (const { field, label } of PUMP_FIELDS) {
     const value = readNumber(typed[field]);
-    if (typed[field].trim() === "") errors[field] = "Required";
-    else if (value === null) errors[field] = "Numbers only";
-    else if (value <= 0) errors[field] = `${FIELD_NAMES[field]} must be more than 0`;
+    if (typed[field].trim() === "") {
+      if (submitted) errors[field] = "Required";
+    } else if (value === null) errors[field] = "Numbers only";
+    else if (value <= 0) errors[field] = `${label} must be more than 0`;
     else if (field === "odometer" && previous && value <= previous.odometer) {
       errors[field] = "Must be above the last odometer";
     }
