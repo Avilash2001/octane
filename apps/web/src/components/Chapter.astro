@@ -13,6 +13,9 @@
 //   --chapter-away        how faint its text is while the reader is in another
 //                         chapter (default 0.22 on desktop, 0.3 on phones)
 //
+// A chapter whose panel is position: sticky also passes data-track="chapter",
+// so the stage follows the chapter itself instead of its unmoving text.
+//
 // The stage decides which chapter the reader is in (stage/stage.motion.ts) and
 // marks the others is-away. Without it, or with reduced motion, none is.
 import type { HTMLAttributes } from "astro/types";

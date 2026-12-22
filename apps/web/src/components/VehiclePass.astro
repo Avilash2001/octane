@@ -43,7 +43,8 @@ const { passes, class: className } = Astro.props;
           </div>{" "}
           <div class="pass__row pass__row--figure">
             <span class="pass__economy">
-              <span class="pass__figure">{vehicle.economy}</span> <span class="pass__unit">{vehicle.unit}</span>
+              <span class="pass__figure">{vehicle.economy}</span> <span class="pass__unit">km/L</span>{" "}
+              <span class="pass__spread">{vehicle.spread}</span>
             </span>{" "}
             <span class="pass__variant">{vehicle.fuelVariant}</span>
           </div>{" "}
@@ -174,10 +175,15 @@ const { passes, class: className } = Astro.props;
     font-variant-numeric: lining-nums tabular-nums;
     letter-spacing: -0.03em;
   }
-  .pass__unit {
+  .pass__unit,
+  .pass__spread {
     font: 700 max(10px, 3.8cqi) / 1 var(--f-mono);
     letter-spacing: 0.3cqi;
+    white-space: nowrap;
     color: var(--accent);
+  }
+  .pass__spread {
+    color: var(--muted);
   }
   .pass__variant {
     padding: 1.8cqi 3cqi;

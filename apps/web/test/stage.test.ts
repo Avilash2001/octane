@@ -7,16 +7,21 @@ import { builtPage, textOf } from "./built-site.ts";
 
 const home = () => builtPage("before-production", "/").doc;
 
-test("the phone opens on the Overview screen, with a Vehicle Pass in the Collector Vault's five finishes", () => {
-  const shown = home().querySelectorAll("[data-phone-screen].is-on");
-  assert.equal(shown.length, 1, "one screen is on before any script runs");
-  assert.equal(shown[0]!.getAttribute("data-phone-screen"), "overview");
-  const text = textOf(shown[0]!);
+test("the hero shows the Overview screen, with a Vehicle Pass in the Collector Vault's five finishes", () => {
+  const doc = home();
+  assert.equal(doc.querySelector("[data-screen]")!.getAttribute("data-screen"), "overview", "the story opens on it");
+  const text = textOf(doc.querySelector('[data-phone-screen="overview"]')!);
   for (const finish of ["Obsidian Brass", "Brushed Titanium", "British Racing", "Cobalt Carbon", "Crimson Satin"]) {
     assert.ok(text.includes(finish), `a Vehicle Pass in ${finish}`);
   }
   assert.match(text, /Log Fill-Up/);
   assert.match(text, /Fill-Up ledger/);
+});
+
+test("every Vehicle Pass shows an Economy Range as the app words it, never a bare exact figure", () => {
+  const passes = home().querySelectorAll("[data-vehicle-pass] [data-pass-face]");
+  assert.equal(passes.length, 5);
+  for (const pass of passes) assert.match(textOf(pass), / \d{2} km\/L \u00b1 \d /);
 });
 
 test("every chapter shows a screen the phone has", () => {

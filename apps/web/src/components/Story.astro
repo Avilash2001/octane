@@ -10,7 +10,7 @@
 //
 // The story sizes the stage, in CSS alone so the phone is right on the first
 // paint, before any script:
-//   --stage-scale   how large the 340 × 740 phone is drawn
+//   --stage-scale   how large the phone is drawn, as a share of its full size
 //   --stage-height  phones: the height the pinned stage covers
 ---
 
@@ -37,7 +37,7 @@
 <style>
   .story {
     --stage-room: calc(100svh - 96px);
-    --stage-scale: min(1, tan(atan2(var(--stage-room), 740px)));
+    --stage-scale: min(1, tan(atan2(var(--stage-room), var(--phone-h))));
     position: relative;
     display: grid;
   }
@@ -69,9 +69,9 @@
   @media (max-width: 899px) {
     .story {
       --stage-room: calc(100vw - 96px);
-      --stage-scale: min(0.76, tan(atan2(var(--stage-room), 340px)));
+      --stage-scale: min(0.76, tan(atan2(var(--stage-room), var(--phone-w))));
       /* 78% of the phone below the header, and never much over half the screen */
-      --stage-height: min(52svh, var(--header-h) + 740px * 0.78 * var(--stage-scale));
+      --stage-height: min(52svh, var(--header-h) + var(--phone-h) * 0.78 * var(--stage-scale));
     }
     .story__stage {
       z-index: 2;

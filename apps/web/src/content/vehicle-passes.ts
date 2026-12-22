@@ -50,9 +50,13 @@ export interface VehiclePass {
   finish: MetallicFinish;
   nickname: string;
   model: string;
-  /** The Economy Range's figure and its unit, e.g. "42" and "km/L ± 3". */
+  /**
+   * The Economy Range, worded as the app words it (economyRangeLabel in
+   * packages/core): a whole figure from 10 up, and always its spread. "42 km/L
+   * ± 3" is economy "42", spread "± 3".
+   */
   economy: string;
-  unit: string;
+  spread: string;
   fuelVariant: string;
   odometer: string;
   fillUps: number;
@@ -65,8 +69,8 @@ export const samplePasses: readonly VehiclePass[] = [
     finish: finishes.obsidianBrass,
     nickname: "Daily Creta",
     model: "Hyundai Creta SX(O)",
-    economy: "15.7",
-    unit: "km/L",
+    economy: "16",
+    spread: "± 1",
     fuelVariant: "Petrol",
     odometer: "19,930 km",
     fillUps: 4,
@@ -76,8 +80,8 @@ export const samplePasses: readonly VehiclePass[] = [
     finish: finishes.brushedTitanium,
     nickname: "Weekend Thar",
     model: "Mahindra Thar LX",
-    economy: "11.2",
-    unit: "km/L",
+    economy: "11",
+    spread: "± 1",
     fuelVariant: "Diesel",
     odometer: "8,214 km",
     fillUps: 9,
@@ -87,8 +91,8 @@ export const samplePasses: readonly VehiclePass[] = [
     finish: finishes.britishRacing,
     nickname: "Himalayan 450",
     model: "Royal Enfield Himalayan",
-    economy: "29.0",
-    unit: "km/L",
+    economy: "29",
+    spread: "± 4",
     fuelVariant: "XP95 / Speed",
     odometer: "4,462 km",
     fillUps: 2,
@@ -99,7 +103,7 @@ export const samplePasses: readonly VehiclePass[] = [
     nickname: "Commute Pulsar",
     model: "Bajaj Pulsar N160",
     economy: "42",
-    unit: "km/L ± 3",
+    spread: "± 3",
     fuelVariant: "Petrol",
     odometer: "13,388 km",
     fillUps: 5,
@@ -109,8 +113,8 @@ export const samplePasses: readonly VehiclePass[] = [
     finish: finishes.crimsonSatin,
     nickname: "City Nexon",
     model: "Tata Nexon",
-    economy: "14.8",
-    unit: "km/L",
+    economy: "15",
+    spread: "± 1",
     fuelVariant: "XP100 / 100",
     odometer: "31,075 km",
     fillUps: 22,

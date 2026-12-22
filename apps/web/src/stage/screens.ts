@@ -29,7 +29,7 @@ export const screens = {
   overview: {
     component: OverviewScreen,
     description:
-      "Octane\u2019s Overview. A Vehicle Pass in Obsidian Brass shows that a Hyundai Creta returns 15.7 km/L. Below it are the total spent, the Local Benchmark Price, the cost per km, and the newest Fill-Up in the ledger.",
+      "Octane\u2019s Overview. A Vehicle Pass in Obsidian Brass shows a Hyundai Creta\u2019s Economy Range, 16 km/L give or take 1. Below it are the total spent, the Local Benchmark Price, the cost per km, and the newest Fill-Up in the ledger.",
   },
 
   // The letter: insights and maker (#67)

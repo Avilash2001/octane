@@ -14,8 +14,10 @@ export interface Stage {
 
 /**
  * Maps the scroll position to a chapter, and shows that chapter's screen on the
- * phone. The chapter in view is the last one whose text has reached the reading
- * line, so a jump or a reload mid-story lands on the right screen too.
+ * phone. A chapter takes the phone when its text rises to the reading line, and
+ * scrolling back it takes the phone again when its text returns, so the screen
+ * never changes to a chapter whose text is still out of sight. A jump or a
+ * reload mid-story lands on the right chapter too.
  *
  * With motion on, the other chapters' text dims while the reader is in this
  * one (`is-away`, Chapter.astro). At the very top nothing is dimmed.
@@ -24,45 +26,46 @@ export function createStage({ calm, desktop, signal }: Pick<MotionSetup, "calm" 
   const chapters = [...document.querySelectorAll<HTMLElement>("[data-screen]")];
   const screens = [...document.querySelectorAll<HTMLElement>("[data-phone-screen]")];
   const listeners = new Set<(chapter: HTMLElement) => void>();
-  let current: HTMLElement | undefined;
+  /** The chapter in view, by its place in the story; -1 until the first look. */
+  let current = -1;
   /**
-   * True while the lines below are being drawn, or ScrollTrigger is measuring
+   * True while the spans below are being made, or ScrollTrigger is measuring
    * the page and the scroll position is not the reader's. ScrollTrigger calls
    * back at those times too.
    */
   let measuring = true;
 
-  const lines = chapters.map((chapter) => {
-    // Where a chapter begins: its text's top edge meets a line two thirds down
-    // the screen. A chapter whose panel is itself sticky never sees its text
-    // move that way, so it passes data-track="chapter" to be tracked whole. On
-    // phones chapters are only as tall as their text.
-    const byPanel = desktop && chapter.dataset.track !== "chapter";
-    return {
-      chapter,
-      trigger: ScrollTrigger.create({
-        trigger: (byPanel && chapter.querySelector("[data-chapter-panel]")) || chapter,
-        start: byPanel ? "top 68%" : desktop ? "top 60%" : "top 74%",
-        end: "max",
-        onToggle: () => sync(),
-      }),
-    };
-  });
-  // The first pixel of scrolling, which ends the undimmed top of the page.
-  const top = ScrollTrigger.create({ start: 1, end: "max", onToggle: () => sync() });
-
-  function sync(): void {
-    if (measuring) return;
+  const sync = (): void => {
+    if (measuring || spans.length === 0) return;
     const scroll = top.scroll();
-    const chapter = lines.findLast(({ trigger }) => scroll >= trigger.start)?.chapter ?? chapters[0];
-    if (!chapter) return;
+    const reached = Math.max(0, spans.findLastIndex((span) => scroll >= span.start));
+    const notBackYet = reached === current - 1 && scroll > spans[reached]!.end;
+    const next = notBackYet ? current : reached;
 
-    for (const other of chapters) other.classList.toggle("is-away", !calm && scroll > 0 && other !== chapter);
-    if (chapter === current) return;
-    current = chapter;
+    chapters.forEach((chapter, i) => chapter.classList.toggle("is-away", !calm && scroll > 0 && i !== next));
+    if (next === current) return;
+    current = next;
+    const chapter = chapters[next]!;
     for (const screen of screens) screen.classList.toggle("is-on", screen.dataset.phoneScreen === chapter.dataset.screen);
     for (const listener of listeners) listener(chapter);
-  }
+  };
+  const crossings = { onEnter: sync, onLeave: sync, onEnterBack: sync, onLeaveBack: sync };
+
+  /** Where each chapter's text comes into view, and where it has left it. */
+  const spans = chapters.map((chapter) => {
+    // On phones chapters are only as tall as their text and follow each other
+    // closely, so one line decides. On desktop a chapter is a full screen with
+    // its text in the middle, so it is the text that counts, unless its panel
+    // is sticky and the chapter is tracked whole (Chapter.astro).
+    if (!desktop) return ScrollTrigger.create({ trigger: chapter, start: "top 74%", end: "bottom 74%", ...crossings });
+    if (chapter.dataset.track === "chapter") {
+      return ScrollTrigger.create({ trigger: chapter, start: "top 60%", end: "bottom 60%", ...crossings });
+    }
+    const text = chapter.querySelector("[data-chapter-panel]");
+    return ScrollTrigger.create({ trigger: text, start: "top 68%", end: "bottom 32%", ...crossings });
+  });
+  // The first pixel of scrolling, which ends the undimmed top of the page.
+  const top = ScrollTrigger.create({ start: 1, end: "max", ...crossings });
 
   const measure = () => {
     measuring = true;
@@ -82,7 +85,8 @@ export function createStage({ calm, desktop, signal }: Pick<MotionSetup, "calm" 
   return {
     onChapter(listener) {
       listeners.add(listener);
-      if (current) listener(current);
+      const chapter = chapters[current];
+      if (chapter) listener(chapter);
     },
   };
 }

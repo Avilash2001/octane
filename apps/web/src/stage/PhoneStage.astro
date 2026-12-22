@@ -55,7 +55,11 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
     transform-origin: 50% 0;
   }
 
-  /* On arrival the phone rises and stands up, as the hero's text enters. */
+  /* On arrival the phone rises and swings upright from its top edge, as the
+     hero's text enters. */
+  .stage__phone {
+    transform-origin: 50% 0;
+  }
   :global(:root[data-motion="full"][data-arrival]) .stage__phone {
     animation: stage-phone-rise 1.8s var(--ease-expo) var(--arrival-delay, 0s) backwards;
   }
