@@ -4,9 +4,11 @@
 // Variant has cost. The motion layer lights the part that answers the question
 // being read (letter.motion.ts).
 //
-// The economy is the hero's own Economy Range, so the two screens agree. The
-// breakdown shows only what the app's does, each grade's Fill-Ups, litres and
-// average price: it has no economy per Fuel Variant.
+// The economy is the hero's own Economy Range, so the two screens agree. Each
+// grade's row shows what the app's does, its Fill-Ups, litres and average price,
+// and no economy per Fuel Variant, which the app does not work out. The chart
+// and the line under the grades are the prototype's, not the app's: the line
+// only takes one price from the other.
 import "../../styles/app-ui.css";
 import type { Question } from "../../content/letter.ts";
 import { samplePasses } from "../../content/vehicle-passes.ts";

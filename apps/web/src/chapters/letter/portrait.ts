@@ -4,6 +4,7 @@
  * with the name and city only, and no placeholder stands in.
  */
 import type { ImageMetadata } from "astro";
+import { letter } from "../../content/letter.ts";
 
 /** The photo, and what it shows, for a reader who cannot see it. */
 export type Portrait =
@@ -30,5 +31,5 @@ export const PORTRAIT: Portrait | null = null;
  * variable; a preview deployment can too. Build time only.
  */
 export function portrait(override = process.env.OCTANE_PORTRAIT): Portrait | null {
-  return override ? { src: override, alt: "Avilash Ghosh" } : PORTRAIT;
+  return override ? { src: override, alt: letter.name } : PORTRAIT;
 }

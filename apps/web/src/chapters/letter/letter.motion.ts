@@ -24,11 +24,11 @@ interface Pace {
 const DESKTOP: Pace = { end: "+=108%", from: 38 / 108, asks: [58 / 108, 78 / 108, 98 / 108] };
 
 /**
- * On phones the paragraph moves on up under the pinned phone, so it is all lit
- * before its last line gets there, and each question is asked as its own words
- * begin to light.
+ * On phones the next chapter takes the phone when it rises to 74% of the way
+ * down the screen (stage.motion.ts), so the paragraph is all lit just before
+ * that. Each question is asked as its own words begin to light.
  */
-const PHONE: Pace = { end: "bottom 55%", from: 0.2, asks: [0.36, 0.5, 0.64] };
+const PHONE: Pace = { end: "bottom 72%", from: 0.2, asks: [0.36, 0.54, 0.72] };
 
 /**
  * The opening (spec #63, story 13): its words light up as the reader comes to

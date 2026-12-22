@@ -36,12 +36,12 @@ export const screens = {
   insights: {
     component: InsightsScreen,
     description:
-      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: \u20b96.69 per km, and \u20b915,010 across 4 Fill-Ups. What a different fuel costs: XP95 at \u20b9109.61 a litre against Petrol at \u20b9102.44, or \u20b97.17 more.",
+      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: \u20b96.69 per km, with a chart that marks \u20b96.52 on 16 Nov, and \u20b915,010 across 4 Fill-Ups. What a different fuel costs: XP95 at \u20b9109.61 a litre against Petrol at \u20b9102.44, or \u20b97.17 more.",
   },
   maker: {
     component: MakerScreen,
     description:
-      "The Octane mark, and under it \u201cMade in Kolkata by Avilash Ghosh\u201d. Octane is free, MIT-licensed and on your phone, with no account needed.",
+      "The Octane mark, and under it \u201cMade in Kolkata by Avilash Ghosh\u201d. Octane is free and MIT-licensed, with no account needed.",
   },
 
   // The four pillars (#68)

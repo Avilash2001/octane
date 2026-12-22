@@ -50,7 +50,7 @@ test("each of the letter's three questions has its answer on the phone's Insight
   assert.match(fuel!, /Petrol .*₹102\.44\/L.*XP95 .*₹109\.61\/L/);
 });
 
-test("the Insights screen says what the Overview says about the same Vehicle, and no more than the app would", () => {
+test("the Insights screen agrees with the Overview about the same Vehicle, and claims no economy per Fuel Variant", () => {
   const doc = home();
   const screen = (name: string) => textOf(doc.querySelector(`[data-phone-screen="${name}"]`)!);
   const insights = screen("insights");
@@ -59,9 +59,14 @@ test("the Insights screen says what the Overview says about the same Vehicle, an
     assert.ok(insights.includes(shared), `Insights shows ${shared}`);
     assert.ok(overview.includes(shared), `the Overview shows ${shared}`);
   }
-  assert.equal(insights.match(/km\/L/g)?.length, 1, "one Economy Range, and no economy per Fuel Variant");
+  assert.equal(insights.match(/km\/L/g)?.length, 1, "the Economy Range is the only economy on it");
   const byGrade = [...insights.matchAll(/(\d+) Fill-Ups? · [\d.]+ L/g)].map((m) => Number(m[1]));
   assert.equal(byGrade.reduce((sum, n) => sum + n, 0), 4, "the grades' Fill-Ups add up to the Vehicle's 4");
+
+  const inWords = textOf(doc.querySelector('[data-screen="insights"] .sr-only:last-child')!);
+  for (const figure of insights.match(/₹[\d,.]*\d/g)!) {
+    assert.ok(inWords.includes(figure), `a reader who cannot see the screen hears ${figure} too`);
+  }
 });
 
 test("the rest of the letter plays beside the maker's screen, and ends with a drawn signature", () => {
@@ -71,7 +76,7 @@ test("the rest of the letter plays beside the maker's screen, and ends with a dr
 
   const maker = textOf(doc.querySelector('[data-phone-screen="maker"]')!);
   assert.match(maker, /Made in Kolkata by ?Avilash Ghosh/);
-  for (const fact of ["Free", "MIT", "No account"]) assert.ok(maker.includes(fact), `the maker's screen says ${fact}`);
+  for (const fact of ["Free", "MIT", "No account needed"]) assert.ok(maker.includes(fact), `the maker's screen says ${fact}`);
 
   const signature = ending.querySelector("[data-signature]");
   assert.ok(signature, "the letter is signed");
