@@ -22,8 +22,6 @@ import { priceRows } from "../chapters/prices/prices.motion.ts";
 
 import { shippedEntrance } from "../chapters/shipped/shipped.motion.ts";
 
-// Build it with me, and the closing call to action (#76)
-
 // The ambient layer (#77)
 
 export const effects: readonly Effect[] = [
@@ -43,8 +41,6 @@ export const effects: readonly Effect[] = [
   // N things Octane does (#73, #74)
 
   shippedEntrance,
-
-  // Build it with me, and the closing call to action (#76)
 
   // The ambient layer (#77)
 ];
