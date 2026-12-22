@@ -3,17 +3,19 @@
  * what the page shows for each. The "Sharper with every fill." chapter plays a
  * scripted series through it, and the try-it demo adds the visitor's own.
  *
- * It does no fuel maths. The Economy Range, the Full Fill guess and every
- * Conflict come from packages/core, the engine the app runs (ADR 0004). What it
- * adds is the app's wording around them, which lives in the app's own
- * log-fill-up view-model; when they disagree, the app wins.
+ * It does no fuel maths. The Economy Range, the Full Fill guess, every Conflict
+ * and the price comparison come from packages/core, the engine the app runs
+ * (ADR 0004). What it adds is the app's wording around them, which lives in the
+ * app's own log-fill-up view-model; when they disagree, the app wins.
  */
 import {
+  compareToBenchmark,
   computeFuelEstimate,
   economyRangeLabel,
   formatCurrency,
   formatEconomyUnit,
   guessFullFill,
+  pumpUnitPrice,
   type Conflict,
   type ConflictCause,
   type EconomyStage,
@@ -48,10 +50,11 @@ export interface RangeReading {
   stage: EconomyStage;
   /** "30–50 km/L", "42 km/L ± 3" or "No Economy Range yet". */
   text: string;
-  /** The same in parts, for the big figure: "30–50", "42" or "--". */
+  /** The same in parts, for the big figure: "30–50", "42" or "--"… */
   value: string;
-  unit: string;
-  /** "± 3", when narrow. */
+  /** …and what follows it: "km/L" or "km/L ± 3". */
+  suffix: string;
+  /** "± 3" alone, when narrow. */
   spread: string | null;
   /** "learning · 3 fills", while wide. */
   note: string | null;
@@ -114,12 +117,14 @@ export function liveReadout(
   previous: FillUp | null,
   typed: PumpNumbers & Pick<PumpEntry, "benchmarkPrice">,
 ): LiveReadout {
-  const fuel = typedNumber(typed.fuel);
-  const cost = typedNumber(typed.cost);
+  const amounts = typedAmounts(typed);
   const odometer = typedNumber(typed.odometer);
-  const unitPrice = fuel && cost ? cost / fuel : null;
+  const unitPrice = amounts && pumpUnitPrice(amounts);
   const { benchmarkPrice } = typed;
-  const comparison = unitPrice && benchmarkPrice ? compare(unitPrice, benchmarkPrice) : { delta: null, tone: "neutral" as const };
+  const comparison =
+    amounts && benchmarkPrice
+      ? describeDelta(compareToBenchmark(amounts, benchmarkPrice).deltaPct)
+      : { delta: null, tone: "neutral" as const };
 
   return {
     pumpUnitPrice: {
@@ -135,12 +140,11 @@ export function liveReadout(
 
 /** What the "Tank full" toggle shows before the rider touches it: partial until both amounts are in. */
 export function tankFullGuess(typed: Pick<PumpNumbers, "fuel" | "cost">): FullFill {
-  const fuelAmount = typedNumber(typed.fuel);
-  const totalCost = typedNumber(typed.cost);
-  return fuelAmount && totalCost ? guessFullFill({ fuelAmount, totalCost }) : "partial";
+  const amounts = typedAmounts(typed);
+  return amounts ? guessFullFill(amounts) : "partial";
 }
 
-/** An odometer reading or a distance, grouped as the app groups it: "13,388 km". */
+/** An odometer reading or a distance, grouped the Indian way like the page's rupees: "13,388 km". */
 export function formatDistance(distance: number, vehicle: Vehicle): string {
   return `${Math.round(distance).toLocaleString("en-IN")} ${vehicle.distanceUnit}`;
 }
@@ -152,6 +156,13 @@ function typedNumber(text: string): number | null {
   return value > 0 ? value : null;
 }
 
+/** The two amounts, once both are in. */
+function typedAmounts(typed: Pick<PumpNumbers, "fuel" | "cost">): Pick<FillUp, "fuelAmount" | "totalCost"> | null {
+  const fuelAmount = typedNumber(typed.fuel);
+  const totalCost = typedNumber(typed.cost);
+  return fuelAmount && totalCost ? { fuelAmount, totalCost } : null;
+}
+
 function intervalReadout(vehicle: Vehicle, previous: FillUp | null, odometer: number | null): LiveReadout["interval"] {
   if (!previous) return { value: PLACEHOLDER, note: "Baseline Fill-Up" };
   if (!odometer || odometer <= previous.odometer) {
@@ -160,13 +171,12 @@ function intervalReadout(vehicle: Vehicle, previous: FillUp | null, odometer: nu
   return { value: `+${formatDistance(odometer - previous.odometer, vehicle)}`, note: null };
 }
 
-/** The Pump Unit Price against the Local Benchmark Price, to a tenth of a percent. */
-function compare(unitPrice: number, benchmarkPrice: number): { delta: string; tone: Exclude<BenchmarkTone, "neutral"> } {
-  const percent = Math.round((unitPrice / benchmarkPrice - 1) * 1000) / 10;
-  if (percent === 0) return { delta: "At benchmark", tone: "par" };
-  return percent < 0
-    ? { delta: `${(-percent).toFixed(1)}% below`, tone: "savings" }
-    : { delta: `${percent.toFixed(1)}% above`, tone: "premium" };
+/** How the pump compares with the Local Benchmark Price, in words. */
+function describeDelta(deltaPct: number): { delta: string; tone: Exclude<BenchmarkTone, "neutral"> } {
+  if (deltaPct === 0) return { delta: "At benchmark", tone: "par" };
+  return deltaPct < 0
+    ? { delta: `${(-deltaPct).toFixed(1)}% below`, tone: "savings" }
+    : { delta: `${deltaPct.toFixed(1)}% above`, tone: "premium" };
 }
 
 /**
@@ -176,17 +186,15 @@ function compare(unitPrice: number, benchmarkPrice: number): { delta: string; to
  */
 export function sealFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): DemoStep | null {
   const previous = history.at(-1) ?? null;
-  const fuelAmount = typedNumber(entry.fuel);
-  const totalCost = typedNumber(entry.cost);
+  const amounts = typedAmounts(entry);
   const odometer = typedNumber(entry.odometer);
-  if (!fuelAmount || !totalCost || !odometer || odometer <= (previous?.odometer ?? 0)) return null;
+  if (!amounts || !odometer || odometer <= (previous?.odometer ?? 0)) return null;
 
   const fullFillGuess = tankFullGuess(entry);
   const fillUp: FillUp = {
     id: `fill-${history.length + 1}`,
     vehicleId: vehicle.id,
-    fuelAmount,
-    totalCost,
+    ...amounts,
     odometer,
     fuelVariant: entry.fuelVariant,
     loggedAt: entry.loggedAt,
@@ -228,6 +236,10 @@ function rangeVerdict(
 
   const was = readRange(vehicle, before);
   const now = readRange(vehicle, after);
+  if (!now.band && was.band) {
+    // A history that no longer fits says nothing sure about this Fill-Up's tank.
+    return { headline: "No Economy Range for now", caption: `Was ${was.text} before this Fill-Up.`, conflict };
+  }
   if (!now.band) {
     return say(
       now.text,
@@ -240,8 +252,8 @@ function rangeVerdict(
   if (was.text === now.text) {
     return say(`No change: still ${now.text}`, conflict ? null : "This Fill-Up fits the range as it was.");
   }
-  const narrowed = now.band.high - now.band.low < was.band.high - was.band.low;
-  return say(`${narrowed ? "Narrowed" : "Widened"} to ${now.text}`, `Was ${was.text} before this Fill-Up.`);
+  const growth = now.band.high - now.band.low - (was.band.high - was.band.low);
+  return say(`${growth < 0 ? "Narrowed" : growth > 0 ? "Widened" : "Moved"} to ${now.text}`, `Was ${was.text} before this Fill-Up.`);
 }
 
 /** A Conflict in the app's words, naming its two likeliest causes. */
@@ -261,27 +273,26 @@ function conflictSentence({ direction, likelyCauses }: Conflict): string {
 }
 
 function benchmarkVerdict(vehicle: Vehicle, fillUp: FillUp): PeakEndVerdict["benchmark"] {
-  const { localBenchmarkPrice: benchmarkPrice, totalCost, fuelAmount } = fillUp;
-  if (!benchmarkPrice) return null;
-  const { delta, tone } = compare(totalCost / fuelAmount, benchmarkPrice);
+  if (!fillUp.localBenchmarkPrice) return null;
+  const { deltaPct, saved } = compareToBenchmark(fillUp, fillUp.localBenchmarkPrice);
+  const { delta, tone } = describeDelta(deltaPct);
   if (tone === "par") return { tone, headline: "Right on the money", caption: "At the Local Benchmark Price" };
-  const difference = formatCurrency(Math.abs(benchmarkPrice * fuelAmount - totalCost), vehicle.currency);
   return {
     tone,
-    headline: `${difference} ${tone === "savings" ? "saved" : "premium"}`,
+    headline: `${formatCurrency(Math.abs(saved), vehicle.currency)} ${tone === "savings" ? "saved" : "premium"}`,
     caption: `${delta} the Local Benchmark Price`,
   };
 }
 
 function readRange(vehicle: Vehicle, estimate: FuelEstimate): RangeReading {
   const { value, spread, note } = economyRangeLabel(estimate, null);
-  const unit = formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit);
+  const suffix = [formatEconomyUnit(vehicle.distanceUnit, vehicle.volumeUnit), spread].filter(Boolean).join(" ");
   const range = estimate.economyRange;
   return {
     stage: estimate.stage,
-    text: range ? [value, unit, spread].filter(Boolean).join(" ") : "No Economy Range yet",
+    text: range ? `${value} ${suffix}` : "No Economy Range yet",
     value,
-    unit,
+    suffix,
     spread,
     note,
     band: range && { low: range.low, high: range.high },

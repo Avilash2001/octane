@@ -6,6 +6,8 @@ import { commutePulsar } from "../../content/commute-pulsar.ts";
 import { sealed } from "./steps.ts";
 
 const { range, verdict } = sealed;
+// "Narrowed to 42 km/L ± 3", with the range itself picked out.
+const [moved] = verdict.headline.split(range.text);
 ---
 
 <div class="app-screen sheet">
@@ -21,8 +23,8 @@ const { range, verdict } = sealed;
     </div>
   </div>
   <p class="app-label">Economy Range</p>
-  <p class="app-metric champ">{range.value}<small> {[range.unit, range.spread].filter(Boolean).join(" ")}</small></p>
-  <p class="moved"><b>{verdict.headline}</b> {verdict.caption}</p>
+  <p class="app-metric champ">{range.value}<small> {range.suffix}</small></p>
+  <p class="moved">{moved}<b>{range.text}</b></p>
   {
     verdict.benchmark && (
       <>
@@ -62,7 +64,6 @@ const { range, verdict } = sealed;
     color: var(--muted);
   }
   .moved b {
-    display: block;
     color: var(--ivory);
   }
   .price {

@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { TextNode, type Node } from "node-html-parser";
 import { commutePulsar, pulsarFillUps } from "../src/content/commute-pulsar.ts";
-import { playFillUps } from "../src/demo/demo-model.ts";
+import { samplePasses } from "../src/content/vehicle-passes.ts";
+import { formatDistance, playFillUps } from "../src/demo/demo-model.ts";
 import { builtPage, textOf } from "./built-site.ts";
 
 const home = () => builtPage("before-production", "/").doc;
@@ -23,7 +24,7 @@ test("the five steps are told in order, each with the range after that Fill-Up a
     steps.map((step) => textOf(step.querySelector("p")!)),
     [
       "Fill 1 · No Economy Range yet The first Fill-Up. Octane knows nothing about this Pulsar yet, so it says so.",
-      "Fill 2 · 30–50 km/L · learning One interval in. The range tightens, but it is still learning.",
+      "Fill 2 · 30–50 km/L · learning One Interval in. A first range, but it is still learning.",
       "Fill 3 · 31–47 km/L · learning A fill of XP95. Different grade, same honesty.",
       "Fill 4 · 34–46 km/L · learning Four fills. The span has shrunk by more than a third.",
       "Fill 5 · 42 km/L ± 3 Five fills, and it has earned a figure.",
@@ -51,10 +52,20 @@ test("the phone's ledger holds the five Fill-Ups, newest first", () => {
 });
 
 test("the phone ends on Fill-Up Sealed: the range, how it moved, and what the fill saved", () => {
-  const text = onPhone("verdict");
-  assert.match(text, /^Fill-Up Sealed Commute Pulsar Economy Range 42 km\/L ± 3 Narrowed to 42 km\/L ± 3/);
-  assert.match(text, /Was 34–46 km\/L before this Fill-Up\. The tank is now known to be full\./);
-  assert.match(text, /₹4\.20 saved 0\.5% below the Local Benchmark Price$/);
+  assert.equal(
+    onPhone("verdict"),
+    "Fill-Up Sealed Commute Pulsar Economy Range 42 km/L ± 3 Narrowed to 42 km/L ± 3 ₹4.20 saved 0.5% below the Local Benchmark Price",
+  );
+});
+
+test("the hero's Vehicle Pass shows the same Pulsar the sequence ends on", () => {
+  const pass = samplePasses.find(({ nickname }) => nickname === commutePulsar.name)!;
+  const steps = playFillUps(commutePulsar, pulsarFillUps);
+  const { range, fillUp } = steps.at(-1)!;
+  assert.equal(pass.model, commutePulsar.makeModel);
+  assert.equal(`${pass.economy} ${pass.spread}`, `${range.value} ${range.spread}`);
+  assert.equal(pass.odometer, formatDistance(fillUp.odometer, commutePulsar));
+  assert.equal(pass.fillUps, steps.length);
 });
 
 test("a reader who cannot see the phone hears what each Fill-Up changed", () => {

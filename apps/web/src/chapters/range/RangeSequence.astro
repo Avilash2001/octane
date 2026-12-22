@@ -18,7 +18,6 @@ const describe = ({ range, litres, cost, odometer }: RangeStep) => {
 const { verdict, range } = sealed;
 const verdictDescription = [
   `Fill-Up Sealed. ${verdict.headline}.`,
-  verdict.caption,
   verdict.benchmark && `${verdict.benchmark.headline}, ${verdict.benchmark.caption}.`,
 ]
   .filter(Boolean)

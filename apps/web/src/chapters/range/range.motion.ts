@@ -24,9 +24,9 @@ export const rangeSequence: Effect = ({ stage }) => {
 
     const { rangeLow, rangeHigh } = dataset;
     band.classList.toggle("is-on", rangeLow !== undefined);
-    for (const [end, value] of [["--low", rangeLow], ["--high", rangeHigh]] as const) {
-      if (value === undefined) band.style.removeProperty(end);
-      else band.style.setProperty(end, value);
-    }
+    // Back at the first Fill-Up there is no range: the band fades out where it stands.
+    if (rangeLow === undefined || rangeHigh === undefined) return;
+    band.style.setProperty("--low", rangeLow);
+    band.style.setProperty("--high", rangeHigh);
   });
 };

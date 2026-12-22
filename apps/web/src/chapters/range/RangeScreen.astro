@@ -36,8 +36,8 @@ const rows = steps.map(({ fillUp, readout, range, litres, cost, odometer }) => {
   };
 });
 
-const { min, max } = economyScale;
-const ticks = [20, 30, 40, 50, 60];
+const { min, max, tickEvery } = economyScale;
+const ticks = Array.from({ length: (max - min) / tickEvery + 1 }, (_, i) => min + i * tickEvery);
 ---
 
 <div class="app-screen" data-range-screen style={{ "--min": min, "--span": max - min, "--fills": steps.length }}>
@@ -48,9 +48,9 @@ const ticks = [20, 30, 40, 50, 60];
         <div class:list={["reading", `reading--${range.stage}`, { "is-on": i === 0 }]} data-range-reading>
           <p class="app-metric reading__value">
             {range.value}
-            <small>{[range.unit, range.spread].filter(Boolean).join(" ")}</small>
+            <small>{range.suffix}</small>
           </p>
-          <p class="reading__note">{range.note ?? range.text}</p>
+          <p class="app-pill reading__note">{range.note ?? range.text}</p>
         </div>
       ))
     }
@@ -87,9 +87,9 @@ const ticks = [20, 30, 40, 50, 60];
   }
   .reading__note {
     padding: 5px 9px;
-    border: 1px solid rgba(125, 211, 252, 0.35);
-    border-radius: 99px;
-    font: 500 10px/1 var(--f-mono);
+    border-color: rgba(125, 211, 252, 0.35);
+    background: none;
+    font-size: 10px;
     color: var(--sky);
   }
   .reading--none .reading__value {

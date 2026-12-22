@@ -188,6 +188,14 @@ describe("the Peak-End verdict", () => {
     );
   });
 
+  test("says a range was lost, and what it was, when a slipped decimal leaves none that fits", () => {
+    const { range, verdict } = sealNext({ fuel: "82", cost: "864.36", odometer: "13729" })!;
+    assert.equal(range.value, "--");
+    assert.equal(verdict.headline, "No Economy Range for now");
+    assert.equal(verdict.caption, "Was 42 km/L ± 3 before this Fill-Up.");
+    assert.match(verdict.conflict!, /^This Fill-Up conflicts with the ones before it/);
+  });
+
   test("never says a Fill-Up in Conflict fits, even when it leaves the range alone", () => {
     const typo = sealNext({ fuel: "8.2", cost: "864.36", odometer: "137290" })!.verdict;
     assert.equal(typo.headline, "No change: still 42 km/L ± 3");
