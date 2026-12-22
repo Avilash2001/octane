@@ -26,7 +26,7 @@
   ::view-transition-old(root) {
     animation:
       page-fade-out var(--t-fast) linear both,
-      page-leave var(--t-fast) ease-in both;
+      page-leave var(--t-fast) var(--ease-out) both;
   }
   ::view-transition-new(root) {
     animation:

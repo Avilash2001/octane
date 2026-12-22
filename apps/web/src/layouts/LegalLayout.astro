@@ -25,7 +25,7 @@ const { title, description, path, sections } = Astro.props;
   <SiteHeader />
   <main id="main" class="legal">
     <div class="legal__aside">
-      <h1 class="legal__title">{title}</h1>
+      <h1 class="t-headline">{title}</h1>
       <nav class="legal__contents" aria-label="On this page">
         <ul>
           {
@@ -47,22 +47,17 @@ const { title, description, path, sections } = Astro.props;
 
 <style>
   .legal {
-    padding: calc(var(--header-h) + 34px) var(--gut) 88px;
-  }
-  .legal__title {
-    font: 700 clamp(2.3rem, 4.2vw, 3.25rem) / 1.08 var(--f-display);
-    letter-spacing: -0.02em;
-    text-wrap: balance;
+    padding: calc(var(--header-h) + 32px) var(--gut) 96px;
   }
   .legal__contents ul {
-    margin: 26px 0 0;
+    margin: 24px 0 0;
     padding: 0;
     list-style: none;
     border-bottom: 1px solid var(--hair);
   }
   .legal__contents a {
     display: block;
-    padding: 11px 0;
+    padding: 12px 0;
     border-top: 1px solid var(--hair);
     font-size: 14px;
     line-height: 22px;
@@ -74,7 +69,7 @@ const { title, description, path, sections } = Astro.props;
   }
 
   .legal__body {
-    margin-top: 44px;
+    margin-top: 48px;
     max-width: 68ch;
     font-size: 1.0625rem;
     line-height: 1.7;
@@ -94,12 +89,18 @@ const { title, description, path, sections } = Astro.props;
       font-size: 1.0625rem;
     }
     .legal__aside {
-      position: sticky;
-      top: calc(var(--header-h) + 72px);
       max-width: 400px;
     }
     .legal__body {
       margin-top: 0;
+    }
+  }
+  /* Pinned only where the whole list fits; on a short or zoomed-in window its
+     last links would stay out of reach until the text ended. */
+  @media (min-width: 900px) and (min-height: 640px) {
+    .legal__aside {
+      position: sticky;
+      top: calc(var(--header-h) + 72px);
     }
   }
 </style>

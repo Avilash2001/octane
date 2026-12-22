@@ -88,6 +88,14 @@ svg {
   line-height: 0.98;
   text-wrap: balance;
 }
+.t-headline {
+  font-family: var(--f-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
 .t-micro {
   font-family: var(--f-mono);
   font-weight: 700;

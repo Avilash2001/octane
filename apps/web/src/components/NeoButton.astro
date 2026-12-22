@@ -34,9 +34,8 @@ const { href, class: className } = Astro.props;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     min-height: 52px;
-    padding: 0 22px;
+    padding: 0 20px;
     border: 1px solid var(--champ-bright);
     border-radius: var(--r-button);
     background: var(--champ);
@@ -63,11 +62,13 @@ const { href, class: className } = Astro.props;
     outline-offset: 6px;
   }
 
-  /* Reduced motion: the face dims instead of moving, as in the app. */
+  /* Reduced motion: a press dims the face instead of moving it, as in the app. */
   @media (prefers-reduced-motion: reduce) {
     .neo:hover .neo__face,
     .neo:active .neo__face {
       transform: none;
+    }
+    .neo:active .neo__face {
       opacity: 0.86;
     }
   }

@@ -2,6 +2,7 @@
 // The privacy policy (spec #63, stories 63–64). Its words live in one place,
 // src/content/privacy-policy.md; edit them there.
 import LegalLayout from "../layouts/LegalLayout.astro";
+import { links } from "../site/links.ts";
 import { Content, frontmatter, getHeadings } from "../content/privacy-policy.md";
 
 const sections = getHeadings()
@@ -9,6 +10,6 @@ const sections = getHeadings()
   .map((h) => ({ id: h.slug, title: h.text }));
 ---
 
-<LegalLayout title={frontmatter.title} description={frontmatter.description} path="/privacy" sections={sections}>
+<LegalLayout title={frontmatter.title} description={frontmatter.description} path={links.privacy} sections={sections}>
   <Content />
 </LegalLayout>

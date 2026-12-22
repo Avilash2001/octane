@@ -27,7 +27,7 @@ const { heading, title = heading, text, action, path, noindex } = Astro.props;
   <SiteHeader />
   <main id="main" class="moment">
     <slot name="figure" />
-    <h1 class="moment__heading">{heading}</h1>
+    <h1 class="moment__heading t-headline">{heading}</h1>
     <p class="moment__text">{text}</p>
     <NeoButton class="moment__action" href={action.href}>{action.label}</NeoButton>
     <div class="moment__note"><slot /></div>
@@ -46,23 +46,20 @@ const { heading, title = heading, text, action, path, noindex } = Astro.props;
   }
   .moment__heading {
     max-width: 16ch;
-    font: 700 clamp(2.3rem, 4.2vw, 3.25rem) / 1.08 var(--f-display);
-    letter-spacing: -0.02em;
-    text-wrap: balance;
   }
   .moment__text {
     max-width: 44ch;
-    margin-top: 18px;
+    margin-top: 16px;
     font-size: 1.0625rem;
     line-height: 1.6;
-    color: var(--ivory-soft);
+    color: var(--muted);
   }
   .moment__action {
     margin-top: 32px;
   }
   .moment__note {
     max-width: 44ch;
-    margin-top: 26px;
+    margin-top: 24px;
     font-size: 14px;
     line-height: 22px;
     color: var(--muted);
