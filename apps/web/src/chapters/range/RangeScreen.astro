@@ -1,0 +1,181 @@
+---
+// The phone's Economy Range screen: the range as a figure and as a band on the
+// 20–60 km/L scale, above the Fill-Ups it was learned from. It holds all five
+// steps at once and opens on the first; range.motion.ts shows the rest.
+//
+// The ledger is laid out in full, newest first, and slid up so that the newest
+// Fill-Up that has landed is its top row. The later ones wait above its edge,
+// unseen. So a new row moves the others down with a transform alone.
+import "../../styles/app-ui.css";
+import { commutePulsar, economyScale } from "../../content/commute-pulsar.ts";
+import LedgerRow from "../../stage/ui/LedgerRow.astro";
+import { steps } from "./steps.ts";
+
+const grades = {
+  petrol_normal: { variant: "petrol", grade: "Petrol" },
+  petrol_xp95: { variant: "xp95", grade: "XP95" },
+} as const;
+
+const stamp = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Kolkata" });
+const dateOf = (iso: string) => {
+  const parts = stamp.formatToParts(new Date(iso));
+  const part = (type: string) => parts.find((p) => p.type === type)!.value;
+  return { day: part("day"), month: part("month") };
+};
+
+const rows = steps.map(({ fillUp, readout, range, litres, cost, odometer }) => {
+  const grade = grades[fillUp.fuelVariant as keyof typeof grades];
+  if (!grade) throw new Error(`The ledger has no tone for ${fillUp.fuelVariant}`);
+  return {
+    ...dateOf(fillUp.loggedAt),
+    ...grade,
+    litres,
+    cost,
+    detail: `${odometer} · ${readout.interval.note ? "first fill" : readout.interval.value}`,
+    economy: range.band ? range.text : "",
+  };
+});
+
+const { min, max } = economyScale;
+const ticks = [20, 30, 40, 50, 60];
+---
+
+<div class="app-screen" data-range-screen style={{ "--min": min, "--span": max - min, "--fills": steps.length }}>
+  <p class="app-label">Economy Range · {commutePulsar.name}</p>
+  <div class="readings">
+    {
+      steps.map(({ range }, i) => (
+        <div class:list={["reading", `reading--${range.stage}`, { "is-on": i === 0 }]} data-range-reading>
+          <p class="app-metric reading__value">
+            {range.value}
+            <small>{[range.unit, range.spread].filter(Boolean).join(" ")}</small>
+          </p>
+          <p class="reading__note">{range.note ?? range.text}</p>
+        </div>
+      ))
+    }
+  </div>
+  <div class="scale">
+    <span class="band" data-range-band></span>
+    {ticks.map((tick) => <span class="tick" style={{ "--at": tick }}><span>{tick}</span></span>)}
+  </div>
+  <div class="ledger">
+    <div class="ledger__rows" data-range-ledger>
+      {rows.map((row, i) => <LedgerRow {...row} class:list={["fill", { "is-in": i === 0 }]} data-range-fill />).reverse()}
+    </div>
+  </div>
+</div>
+
+<style>
+  .readings {
+    display: grid;
+  }
+  .reading {
+    grid-area: 1 / 1;
+    display: grid;
+    justify-items: start;
+    gap: 12px;
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+  .reading.is-on {
+    opacity: 1;
+  }
+  .reading__value {
+    margin-top: 4px;
+    font-size: 52px;
+  }
+  .reading__note {
+    padding: 5px 9px;
+    border: 1px solid rgba(125, 211, 252, 0.35);
+    border-radius: 99px;
+    font: 500 10px/1 var(--f-mono);
+    color: var(--sky);
+  }
+  .reading--none .reading__value {
+    color: var(--muted);
+  }
+  .reading--narrow .reading__value,
+  .reading--narrow .reading__value small {
+    color: var(--champ);
+  }
+  /* A narrow range has nothing left to say, but its place stays, so the band never moves. */
+  .reading--narrow .reading__note {
+    visibility: hidden;
+  }
+
+  .scale {
+    position: relative;
+    height: 34px;
+    margin: 4px 0 22px;
+    border: 1px solid var(--hair);
+    border-radius: 9px;
+    background: var(--surface);
+  }
+  /* With no range yet the band is unseen and as wide as the scale, so the first
+     range closes in from everything it could have been. */
+  .band {
+    --low: var(--min);
+    --high: calc(var(--min) + var(--span));
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    left: calc((var(--low) - var(--min)) / var(--span) * 100%);
+    width: calc((var(--high) - var(--low)) / var(--span) * 100%);
+    border: 1px solid rgba(243, 217, 153, 0.7);
+    border-radius: 6px;
+    background: rgba(223, 192, 124, 0.3);
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+  .band.is-on {
+    opacity: 1;
+  }
+  .tick {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc((var(--at) - var(--min)) / var(--span) * 100%);
+    width: 1px;
+    background: var(--hair);
+  }
+  .tick span {
+    position: absolute;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+    font: 500 9px/1 var(--f-mono);
+    color: var(--subtle);
+  }
+
+  .ledger {
+    overflow: clip;
+  }
+  .ledger__rows {
+    --landed: 1;
+    transform: translateY(calc((var(--landed) / var(--fills) - 1) * 100%));
+  }
+  .ledger .fill {
+    padding-block: 8px;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 200ms linear;
+  }
+  .ledger .fill.is-in {
+    opacity: 1;
+  }
+
+  /* With motion on, the band glides to its new ends and the ledger makes room
+     for the Fill-Up that lands. */
+  :global(:root[data-motion="full"]) .band {
+    transition:
+      left 700ms var(--ease-expo),
+      width 700ms var(--ease-expo),
+      opacity 400ms var(--ease-out);
+  }
+  :global(:root[data-motion="full"]) .ledger__rows {
+    transition: transform 500ms var(--ease-expo);
+  }
+  :global(:root[data-motion="full"]) .ledger .fill {
+    transition: opacity 400ms var(--ease-out);
+  }
+</style>

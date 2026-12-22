@@ -12,7 +12,7 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // The four pillars (#68)
 
-// Sharper with every fill, and the Peak-End verdict (#69)
+import { rangeSequence } from "../chapters/range/range.motion.ts";
 
 // Your turn at the pump (#70)
 
@@ -36,7 +36,7 @@ export const effects: readonly Effect[] = [
 
   // The four pillars (#68)
 
-  // Sharper with every fill, and the Peak-End verdict (#69)
+  rangeSequence,
 
   // Your turn at the pump (#70)
 

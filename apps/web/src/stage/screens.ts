@@ -14,7 +14,8 @@ import OverviewScreen from "../chapters/hero/OverviewScreen.astro";
 
 // The four pillars (#68)
 
-// The Economy Range sequence and the Peak-End verdict (#69)
+import RangeScreen from "../chapters/range/RangeScreen.astro";
+import VerdictScreen from "../chapters/range/VerdictScreen.astro";
 
 export interface PhoneScreen {
   component: AstroComponentFactory;
@@ -36,7 +37,16 @@ export const screens = {
 
   // The four pillars (#68)
 
-  // The Economy Range sequence and the Peak-End verdict (#69)
+  range: {
+    component: RangeScreen,
+    description:
+      "The Commute Pulsar\u2019s Economy Range, as a figure and as a band on a scale from 20 to 60 km/L, above its Fill-Ups in the ledger.",
+  },
+  verdict: {
+    component: VerdictScreen,
+    description:
+      "Fill-Up Sealed: the Economy Range after this Fill-Up, how it moved, and what the fill cost against the Local Benchmark Price.",
+  },
 } satisfies Record<string, PhoneScreen>;
 
 export type ScreenName = keyof typeof screens;
