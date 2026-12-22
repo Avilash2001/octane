@@ -112,16 +112,34 @@ export const letterParagraphs: Effect = ({ calm }) => {
   }
 };
 
-/** The signature writes itself, stroke after stroke, once. Calm: the letter is already signed. */
+/**
+ * The signature writes itself once, as one unbroken line at the hand's own pace:
+ * quick on the long strokes, slower in the turns, never stopping. Then the i is
+ * dotted and a faint light comes up behind. Calm: the letter is already signed,
+ * and lit.
+ */
 export const letterSignature: Effect = ({ calm }) => {
   if (calm) return;
   const signature = document.querySelector("[data-signature]")!;
-  gsap.from(signature.querySelectorAll("path"), {
-    // Each stroke is 1 long and its dash gap 1.1 (Signature.astro): this hides it, round ends and all.
-    strokeDashoffset: 1.05,
-    duration: 1.6,
-    ease: "power2.inOut",
-    stagger: 0.35,
-    scrollTrigger: { trigger: signature, start: "top 80%" },
-  });
+  const write = (part: string) => {
+    const pen = gsap.timeline();
+    for (const piece of signature.querySelectorAll<SVGPathElement>(`${part} path`)) {
+      // Each piece is 1 long and its dash gap 1.1 (Signature.astro): this hides it, round ends and all.
+      // No easing: the pieces' own times carry the pace, and any easing would show as a stop between them.
+      pen.from(piece, {
+        strokeDashoffset: 1.05,
+        // GSAP rounds to whole pixels unless told not to: a piece 1 long would jump into view.
+        autoRound: false,
+        duration: Number(piece.dataset.seconds),
+        ease: "none",
+        immediateRender: true,
+      });
+    }
+    return pen;
+  };
+  gsap
+    .timeline({ scrollTrigger: { trigger: signature, start: "top 75%" } })
+    .add(write("[data-signature-line]"))
+    .add(write("[data-signature-dot]"), "+=0.16")
+    .from("[data-signature-light]", { opacity: 0, duration: 2, ease: "sine.out", immediateRender: true }, "-=0.4");
 };

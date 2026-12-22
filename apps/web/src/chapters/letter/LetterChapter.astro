@@ -46,8 +46,8 @@ const picture = portrait();
     {picture && <Image class="signoff__portrait" {...picture} width={320} height={400} fit="cover" />}
     <div class="signoff__name">
       <Signature class="signoff__signature" />
-      <p class="signoff__who">
-        <span class="signoff__print">{letter.name}</span>{" "}
+      <p>
+        <span class="sr-only">{letter.name}</span>{" "}
         <span class="t-micro muted">{letter.craft} · {letter.city}</span>
       </p>
     </div>
@@ -119,18 +119,13 @@ const picture = portrait();
     object-fit: cover;
   }
   .signoff__name {
+    flex: 1;
     display: grid;
-    gap: 10px;
+    gap: 14px;
+    min-width: 0;
   }
   .signoff__signature {
-    width: 230px;
-  }
-  .signoff__who {
-    display: grid;
-    gap: 6px;
-  }
-  .signoff__print {
-    font: 700 1.4rem/1.1 var(--f-display);
+    width: min(100%, 360px);
   }
 
   @media (min-width: 900px) {
@@ -157,7 +152,7 @@ const picture = portrait();
       height: 140px;
     }
     .signoff__signature {
-      width: 190px;
+      width: min(100%, 270px);
     }
   }
 </style>
