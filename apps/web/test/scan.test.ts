@@ -41,13 +41,13 @@ test("the spotlight's phone shows Scan's camera reading Fuel and Cost off a pump
   assert.ok(drawing, "the drawn camera view, hidden from screen readers");
   // The pump's own figures, and what Scan reads off them.
   const drawn = textOf(drawing);
-  for (const figure of ["3634.00", "35.80", "101.51", "Fuel 35.8 L", "Cost \u20b93,634"]) {
+  for (const figure of ["4027.00", "35.80", "112.49", "Fuel 35.8 L", "Cost \u20b94,027"]) {
     assert.ok(drawn.includes(figure), `the drawing shows ${figure}: ${drawn}`);
   }
   assert.equal(drawing.querySelectorAll("a, button, input, [tabindex]").length, 0, "nothing drawn takes focus");
   // A reader who cannot see the drawing hears the same two readings.
   drawing.remove();
-  assert.match(textOf(section), /camera on a fuel pump's display\. .*Fuel, 35\.8 L.*Cost, \u20b93,634/);
+  assert.match(textOf(section), /camera on a fuel pump's display\. .*Fuel, 35\.8 L.*Cost, \u20b94,027/);
 });
 
 /** The list under a small heading of the section. */

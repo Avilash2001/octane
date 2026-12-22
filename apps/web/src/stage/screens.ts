@@ -8,6 +8,8 @@
  */
 import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 
+import { cretaFillUp } from "../content/daily-creta.ts";
+
 import OverviewScreen from "../chapters/hero/OverviewScreen.astro";
 
 import InsightsScreen from "../chapters/letter/InsightsScreen.astro";
@@ -40,7 +42,7 @@ export const screens = {
   insights: {
     component: InsightsScreen,
     description:
-      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: \u20b96.69 per km, with a chart that marks \u20b96.52 on 16 Nov, and \u20b915,010 across 4 Fill-Ups. What a different fuel costs: XP95 at \u20b9109.61 a litre against Petrol at \u20b9102.44, or \u20b97.17 more.",
+      "Octane\u2019s Insights, with an answer to each question. What the Daily Creta returns: an Economy Range of 16 km/L give or take 1. What it costs: \u20b97.42 per km, with a chart that marks \u20b97.23 on 16 Nov, and \u20b916,643 across 4 Fill-Ups. What a different fuel costs: XP95 at \u20b9121.69 a litre against Petrol at \u20b9113.51, or \u20b98.18 more.",
   },
   maker: {
     component: MakerScreen,
@@ -56,12 +58,12 @@ export const screens = {
   "live-readout": {
     component: LiveReadoutScreen,
     description:
-      "The Live Readout, with a Pump Unit Price of \u20b9101.51 per litre, 0.9% below the Local Benchmark Price of \u20b9102.44, from PPAC and checked on 19 December. Beneath it, a Conflict is flagged on 24 November: a Fill-Up before it looks unlogged, or the odometer looks too high, and your entries are untouched.",
+      `The Live Readout, with a Pump Unit Price of ${cretaFillUp.pumpUnitPrice} per litre, ${cretaFillUp.benchmark.delta} the Local Benchmark Price of ${cretaFillUp.benchmark.price}, from PPAC and checked on ${cretaFillUp.benchmark.checked.long}. Beneath it, a Conflict is flagged on 24 November: a Fill-Up before it looks unlogged, or the odometer looks too high, and your entries are untouched.`,
   },
   "log-fill-up": {
     component: LogFillUpScreen,
     description:
-      "Log Fill-Up with its three numbers filled in: 35.8 litres of fuel, a cost of \u20b93,634, and an odometer of 20,415 km. Beneath them is one button, Seal Fill-Up.",
+      `Log Fill-Up with its three numbers filled in: ${cretaFillUp.fuel} litres of fuel, a cost of ${cretaFillUp.costLabel}, and an odometer of ${cretaFillUp.odometerLabel}. Beneath them is one button, Seal Fill-Up.`,
   },
   licence: {
     component: LicenceScreen,

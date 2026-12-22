@@ -46,8 +46,8 @@ test("each of the letter's three questions has its answer on the phone's Insight
   );
   const [returns, spend, fuel] = answers.map(textOf);
   assert.match(returns!, /Economy Range ?16 km\/L ± 1$/);
-  assert.match(spend!, /₹15,010 across 4 Fill-Ups/);
-  assert.match(fuel!, /Petrol .*₹102\.44\/L.*XP95 .*₹109\.61\/L/);
+  assert.match(spend!, /₹16,643 across 4 Fill-Ups/);
+  assert.match(fuel!, /Petrol .*₹113\.51\/L.*XP95 .*₹121\.69\/L/);
 });
 
 test("the Insights screen agrees with the Overview about the same Vehicle, and claims no economy per Fuel Variant", () => {
@@ -55,13 +55,17 @@ test("the Insights screen agrees with the Overview about the same Vehicle, and c
   const screen = (name: string) => textOf(doc.querySelector(`[data-phone-screen="${name}"]`)!);
   const insights = screen("insights");
   const overview = screen("overview");
-  for (const shared of ["Daily Creta", "16 km/L ± 1", "₹15,010", "₹6.69"]) {
+  for (const shared of ["Daily Creta", "16 km/L ± 1", "₹16,643", "₹7.42"]) {
     assert.ok(insights.includes(shared), `Insights shows ${shared}`);
     assert.ok(overview.includes(shared), `the Overview shows ${shared}`);
   }
   assert.equal(insights.match(/km\/L/g)?.length, 1, "the Economy Range is the only economy on it");
   const byGrade = [...insights.matchAll(/(\d+) Fill-Ups? · [\d.]+ L/g)].map((m) => Number(m[1]));
   assert.equal(byGrade.reduce((sum, n) => sum + n, 0), 4, "the grades' Fill-Ups add up to the Vehicle's 4");
+
+  // Each grade's litres at its average price come to the total spent, give or take the rounding.
+  const spent = [...insights.matchAll(/· ([\d.]+) L ?₹([\d.]+)/g)].reduce((sum, m) => sum + Number(m[1]) * Number(m[2]), 0);
+  assert.ok(Math.abs(spent - 16643) < 1, `the grades come to ₹${spent.toFixed(2)}`);
 
   const inWords = textOf(doc.querySelector('[data-screen="insights"] .sr-only:last-child')!);
   for (const figure of insights.match(/₹[\d,.]*\d/g)!) {
