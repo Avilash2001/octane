@@ -1,0 +1,170 @@
+---
+// The end of the page (spec #63, stories 47–59): on desktop the closing call to
+// action on the left and "Build it with me" on the right; on phones one after
+// the other. The rows are ledger rows ruled by hairlines, not cards.
+//
+// Nothing here travels or loops, as in the prototype. The one effect is the
+// links' colour fade, which global.css makes instant with reduced motion.
+import PlayCta from "../../components/PlayCta.astro";
+import { closedTest, proofPoints, waysToHelp } from "../../content/closing.ts";
+import { headline } from "../../content/site.ts";
+import { launchStage } from "../../site/launch.ts";
+---
+
+<div class="closing">
+  {/* Labelled apart from the hero, whose region is already named by the headline. */}
+  <section aria-label="Get Octane">
+    <h2 class="closing__title t-display">{headline}</h2>
+    <ul class="closing__facts">
+      {
+        proofPoints.map((fact) => (
+          <li>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            {fact}
+          </li>
+        ))
+      }
+    </ul>
+    <PlayCta />
+    {
+      launchStage() === "before-production" && (
+        <div class="closing__join">
+          <h3>{closedTest.title}</h3>
+          <p>{closedTest.who}</p>
+          <ol>
+            {closedTest.steps.map((step) => (
+              <li>{step}</li>
+            ))}
+          </ol>
+        </div>
+      )
+    }
+  </section>
+
+  <section class="together" aria-labelledby="build-with-me-title">
+    <h2 id="build-with-me-title" class="together__title">Build it with me</h2>
+    <ul class="together__rows">
+      {
+        waysToHelp.map(({ label, note, href, also }) => (
+          <li class="together__row">
+            <a class="together__link" href={href}>
+              <span class="together__label">{label}</span> <span class="together__note">{note}</span>
+            </a>
+            {also && (
+              <a class="together__also" href={also.href}>
+                {also.label}
+              </a>
+            )}
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+</div>
+
+<style>
+  .closing {
+    display: grid;
+    gap: 64px;
+    padding: clamp(100px, 12vw, 180px) var(--gut);
+    border-top: 1px solid var(--hair);
+    background: radial-gradient(50% 60% at 20% 30%, rgba(223, 192, 124, 0.06), transparent 70%);
+  }
+  @media (min-width: 900px) {
+    .closing {
+      grid-template-columns: 1.1fr 1fr;
+      gap: 96px;
+      align-items: start;
+    }
+  }
+
+  .closing__title {
+    max-width: 10ch;
+    font-size: clamp(2.8rem, 6vw, 5.4rem);
+    letter-spacing: -0.04em;
+  }
+  .closing__facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 22px;
+    margin: 28px 0 32px;
+    padding: 0;
+    list-style: none;
+  }
+  .closing__facts li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 600 15px/1 var(--f-sans);
+  }
+  .closing__facts svg {
+    color: var(--champ);
+  }
+
+  .closing__join {
+    max-width: 52ch;
+    margin-top: 32px;
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  .closing__join h3 {
+    font: 600 14px/1.55 var(--f-sans);
+    color: var(--ivory);
+  }
+  .closing__join ol {
+    display: grid;
+    gap: 6px;
+    margin: 10px 0 0;
+    padding-left: 22px;
+  }
+  .closing__join li::marker {
+    font: 500 12px/1 var(--f-mono);
+  }
+
+  .together__title {
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--hair-bright);
+    font: 700 1.6rem/1.2 var(--f-display);
+  }
+  .together__rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* The row's link fills the row; a second link sits over its first line, at
+     the right, so every row keeps the same height. */
+  .together__row {
+    display: grid;
+    align-items: baseline;
+    border-bottom: 1px solid var(--hair);
+  }
+  .together__link,
+  .together__also {
+    grid-area: 1 / 1;
+  }
+  .together__link {
+    display: grid;
+    gap: 4px;
+    padding: 14px 0;
+    text-decoration: none;
+  }
+  .together__link:hover {
+    color: var(--champ);
+  }
+  .together__label {
+    font-size: 16px;
+    font-weight: 700;
+  }
+  .together__note {
+    font-size: 14px;
+    color: var(--muted);
+  }
+  .together__also {
+    justify-self: end;
+    padding: 14px 0 10px;
+    font-size: 14px;
+  }
+</style>

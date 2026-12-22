@@ -29,7 +29,7 @@ import HeroChapter from "../chapters/hero/HeroChapter.astro";
 
 // Shipped (#75)
 
-// Build it with me, and the closing call to action (#76)
+import ClosingChapter from "../chapters/closing/ClosingChapter.astro";
 ---
 
 <BaseLayout title={`${site.name}: ${site.secondaryLine} \u00b7 ${headline}`} description={site.subline} path="/">
@@ -62,7 +62,7 @@ import HeroChapter from "../chapters/hero/HeroChapter.astro";
 
     {/* Shipped (#75) */}
 
-    {/* Build it with me, and the closing call to action (#76) */}
+    <ClosingChapter />
   </main>
   <SiteFooter />
   <MotionLayer />

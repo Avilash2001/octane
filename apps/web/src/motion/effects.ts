@@ -24,8 +24,6 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // Shipped (#75)
 
-// Build it with me, and the closing call to action (#76)
-
 // The ambient layer (#77)
 
 export const effects: readonly Effect[] = [
@@ -47,8 +45,6 @@ export const effects: readonly Effect[] = [
   // N things Octane does (#73, #74)
 
   // Shipped (#75)
-
-  // Build it with me, and the closing call to action (#76)
 
   // The ambient layer (#77)
 ];
