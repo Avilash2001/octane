@@ -4,7 +4,7 @@
 //
 // Everything in the default slot is a drawing, hidden from screen readers, so
 // nothing in it may take focus. `description` says what it shows instead (story
-// 77), after "In the app, with sample data:".
+// 77), after "In the app, with sample data:", or whatever `data` says instead.
 //
 // The slice is drawn with the app's own small type (styles/app-ui.css). Here an
 // .app-metric is as large as the page's figures, and sits in line with its label
@@ -40,7 +40,8 @@ const { description, data = "sample data", bleed = false } = Astro.props;
     align-content: center;
     min-height: 200px;
     overflow: hidden;
-    padding: 26px 24px 44px;
+    --vignette-pad: 26px 24px 44px;
+    padding: var(--vignette-pad);
     border: 1px solid var(--hair-bright);
     border-radius: var(--r-xl);
     background:
@@ -70,7 +71,7 @@ const { description, data = "sample data", bleed = false } = Astro.props;
   @media (min-width: 900px) {
     .vignette {
       min-height: 240px;
-      padding: 32px 36px 48px;
+      --vignette-pad: 32px 36px 48px;
     }
     .vignette__tag {
       left: 36px;

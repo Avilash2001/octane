@@ -7,7 +7,7 @@ export interface LinePoint {
 /**
  * An SVG path that runs smoothly through every point, left to right, and never
  * swings past one: a reading is a peak or a dip only if its own figure is. The
- * app's charts are drawn by the same rule (chart-geometry.ts in apps/mobile).
+ * app's charts keep the same promise (chart-geometry.ts in apps/mobile).
  */
 export function smoothLine(points: readonly LinePoint[]): string {
   const slopes = points.slice(1).map((to, i) => (to.y - points[i]!.y) / (to.x - points[i]!.x));

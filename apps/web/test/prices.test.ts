@@ -168,7 +168,7 @@ test("the page downloads the published Rate Sheet and shows its prices, labels a
   assert.match(textOf(priceTable(doc)), /Prices checked 6 Mar 2031 \u00b7 Source: The Gazette/);
 });
 
-test("a newer published sheet reaches the feature explorer's prices too, so the page never shows two for one city", async () => {
+test("a newer published sheet reaches the feature explorer's prices too, so they never disagree with the table", async () => {
   const { drawn } = priceSlice((await visit("2031-03-06T06:00:00Z", answering(publishedLater()))).doc);
   assert.match(drawn, /Delhi \u20b9123\.40 \/L PPAC/);
   assert.match(drawn, /Prices checked 6 Mar 2031/);

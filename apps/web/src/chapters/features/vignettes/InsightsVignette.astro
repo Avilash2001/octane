@@ -1,7 +1,8 @@
 ---
-// Overview and Insights: one of the app's scrubber charts, which really scrubs
+// Overview and Insights: a scrubber chart like the app's, which really scrubs
 // (spec #63, story 25). Drag across it with a finger or a mouse, or use the
-// arrow keys, and it reads out any point (scrubber.ts).
+// arrow keys, and it reads out any point (scrubber.ts). The app's own two show
+// the Economy Range and Monthly Spend; one of cost per km is the prototype's.
 //
 // The chart is a drawing. What works is a slider laid over it, see-through, so
 // the keyboard and screen readers get the browser's own. Without scripts the
@@ -101,10 +102,10 @@ const reading = readings[opensOn]!;
   .insights__reading .app-label {
     width: 100%;
   }
-  /* Playfair's figures differ in width. Room for the widest ones (a ch each)
-     keeps the date still while the figure changes. */
+  /* Playfair's figures differ in width. Room for the widest reading, ₹6.98 at
+     2.47em, and its unit keeps the date still while the figure changes. */
   .insights__figure {
-    min-width: calc(3ch + 0.7em + 44px);
+    min-width: calc(2.47em + 42px);
   }
   .insights__when {
     font: 500 12px/1.4 var(--f-mono);
@@ -113,7 +114,7 @@ const reading = readings[opensOn]!;
 
   .insights__plot {
     position: relative;
-    container-type: inline-size;
+    container-type: size;
     height: 90px;
   }
   .insights__plot svg {
@@ -149,15 +150,16 @@ const reading = readings[opensOn]!;
     height: 10px;
     border-radius: 50%;
     background: var(--ivory);
-    transform: translate(calc(var(--x) * 100cqi - 50%), calc(var(--y) * 90px - 50%));
+    transform: translate(calc(var(--x) * 100cqi - 50%), calc(var(--y) * 100cqh - 50%));
   }
   /* It glides to the next reading. Calm: it is simply there, as in the app. */
   :global(:root[data-motion="full"]) :is(.insights__rule, .insights__dot) {
     transition: transform var(--t-fast) var(--ease-out);
   }
 
-  /* The slider lies over the plot. Its thumb is 20px wide and it reaches 10px
-     past the plot at each end, so the thumb's middle travels exactly the plot. */
+  /* The slider lies over the plot, as tall as it. Its thumb is 20px wide and it
+     reaches 10px past the plot at each end, so the thumb's middle travels
+     exactly the plot. */
   .insights__slider {
     position: absolute;
     bottom: 0;

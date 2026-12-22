@@ -1,7 +1,7 @@
 /*
  * Where a price came from, in the prototype's colours for each source, and the
- * warning that a Rate Sheet is old. refresh-prices.ts sets both attributes
- * wherever the page shows a price.
+ * warning that a Rate Sheet is old. refresh-prices.ts sets both attributes again
+ * when it brings the prices up to date.
  */
 [data-rate-kind] {
   color: var(--muted);

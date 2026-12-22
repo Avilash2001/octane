@@ -30,8 +30,10 @@ interface Insights {
   spoken(): string | null;
   /** The slice's description, for a reader who cannot see the chart. */
   description: string;
-  /** What a finger or a mouse does on the chart, `across` it (0 to 1). */
-  point(type: string, across: number, pointerType: string): void;
+  /** What a finger or a mouse does on the chart, `across` it (0 to 1) and `down` it in pixels. */
+  point(type: string, across: number, pointerType: string, down?: number): void;
+  /** Where the browser's own slider jumps to by itself, as some do for any finger that lands on them. */
+  jump(index: number): void;
   /** A sideways swipe over the group's list of features. */
   swipeLeftBesideTheChart(): void;
   /** The group the explorer is showing, by its title. */
@@ -51,10 +53,8 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
   assert.ok(control, "the Insights slice has a slider");
 
   // jsdom leaves out layout and pointer capture.
-  const captured = new Set<number>();
   Object.assign(window.Element.prototype, {
-    setPointerCapture: (id: number) => captured.add(id),
-    hasPointerCapture: (id: number) => captured.has(id),
+    setPointerCapture() {},
     scrollIntoView() {},
     getBoundingClientRect: () => ({ ...CHART, right: CHART.left + CHART.width, top: 0, bottom: 90, height: 90, x: CHART.left, y: 0 }),
   });
@@ -75,11 +75,10 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
     [...section.querySelectorAll<HTMLElement>('[role="tab"]')].find((tab) => /Overview and Insights/.test(text(tab)))!.click();
   }
 
-  const pointerOn = (el: Element, type: string, clientX: number, pointerType: string): void => {
+  const pointerOn = (el: Element, type: string, clientX: number, pointerType: string, clientY = 45): void => {
     const pointer = { pointerId: 1, isPrimary: true, pointerType };
-    if (type === "pointerup") captured.delete(pointer.pointerId);
     // jsdom has no PointerEvent: a mouse event with the pointer's own fields added.
-    el.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, clientX, clientY: 45 }), pointer));
+    el.dispatchEvent(Object.assign(new window.MouseEvent(type, { bubbles: true, clientX, clientY }), pointer));
   };
 
   const reading = /(₹[\d.]+ ?\/ km) (\d+ \w{3})/;
@@ -104,9 +103,14 @@ async function open(t: TestContext, { scripts = true } = {}): Promise<Insights> 
       else control.stepDown();
       control.dispatchEvent(new window.Event("input", { bubbles: true }));
     },
+    jump(index) {
+      control.value = String(index);
+      control.dispatchEvent(new window.Event("input", { bubbles: true }));
+    },
     spoken: () => control.getAttribute("aria-valuetext"),
     description: text(slice.querySelector("figcaption")),
-    point: (type, across, pointerType) => pointerOn(control, type, CHART.left + across * CHART.width, pointerType),
+    point: (type, across, pointerType, down) =>
+      pointerOn(control, type, CHART.left + across * CHART.width, pointerType, down),
     swipeLeftBesideTheChart() {
       const features = group.querySelector("[data-feature]")!;
       pointerOn(features, "pointerdown", 300, "touch");
@@ -129,7 +133,6 @@ for (const pointerType of ["mouse", "touch"]) {
     const at = () => `${insights.date()}: ${insights.figure()}`;
 
     insights.point("pointerdown", 0, pointerType);
-    assert.equal(at(), "14 Sep: ₹7.03 / km", "it reads where it is pressed");
     insights.point("pointermove", 0.46, pointerType);
     assert.equal(at(), "31 Oct: ₹7.31 / km");
     insights.point("pointermove", 1, pointerType);
@@ -143,6 +146,31 @@ for (const pointerType of ["mouse", "touch"]) {
     assert.equal(insights.spoken(), "18 December: ₹7.42 per km", "and a screen reader hears the same");
   });
 }
+
+test("a press with the mouse reads the point under it, and so does a tap", async (t) => {
+  const insights = await open(t);
+  insights.point("pointerdown", 0, "mouse");
+  assert.equal(insights.date(), "14 Sep", "at once");
+  insights.point("pointerup", 0, "mouse");
+
+  insights.point("pointerdown", 0.86, "touch");
+  insights.point("pointerup", 0.86, "touch");
+  assert.equal(insights.date(), "10 Dec");
+});
+
+test("scrolling the page by a finger that lands on the chart leaves its reading alone", async (t) => {
+  const insights = await open(t);
+  insights.point("pointerdown", 0.95, "touch", 80);
+  insights.jump(7);
+  insights.point("pointermove", 0.98, "touch", 40);
+  assert.equal(insights.date(), "16 Nov", "while the finger moves up");
+  // The browser takes the touch over once it scrolls.
+  insights.point("pointercancel", 0.98, "touch", 40);
+  assert.equal(insights.spoken(), "16 November: ₹7.23 per km");
+
+  insights.key("ArrowRight");
+  assert.equal(insights.date(), "28 Nov", "and the keys go on from the same point");
+});
 
 test("the arrow keys read point by point, and a screen reader hears each one", async (t) => {
   const insights = await open(t);

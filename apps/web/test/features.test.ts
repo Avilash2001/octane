@@ -243,7 +243,7 @@ test("the privacy group opens on the status pills and Erase Data, which reaches 
   const { drawn, said } = sliceOf("Privacy, your data and optional sync");
   assert.match(drawn, /Local Sync off Approximate location/);
   // Your other phones drop their copies when they next sync, not at once (ADR 0002).
-  assert.match(drawn, /Erase Data From this phone\..*if you sync.*the cloud.*other phones.*next sync/i);
+  assert.match(drawn, /Erase Data From this phone\..*if you sync.*the cloud.*other phones drop their synced copies when they next sync/i);
   assert.match(said, /Local.*Sync off.*Approximate location.*Erase Data/);
 });
 

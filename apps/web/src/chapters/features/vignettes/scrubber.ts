@@ -20,6 +20,9 @@ export interface ScrubberReading {
   spoken: string;
 }
 
+/** How far a finger moves sideways before it is reading the chart, not scrolling the page: the app's distance, in pixels. */
+const SCRUBS_AFTER = 6;
+
 /** `slice` holds the drawn chart and the slider that lies over it, one step for each reading. */
 export function startScrubber(slice: HTMLElement): void {
   const slider = slice.querySelector<HTMLInputElement>("[data-scrubber-slider]")!;
@@ -29,8 +32,10 @@ export function startScrubber(slice: HTMLElement): void {
   const hint = slice.querySelector<HTMLElement>("[data-scrubber-hint]")!;
   const readings: ScrubberReading[] = JSON.parse(slider.dataset.readings!);
 
+  let shown = slider.valueAsNumber;
   const read = (index: number): void => {
     const reading = readings[index]!;
+    shown = index;
     slider.value = String(index);
     slider.setAttribute("aria-valuetext", reading.spoken);
     value.textContent = reading.value;
@@ -38,25 +43,45 @@ export function startScrubber(slice: HTMLElement): void {
     plot.style.setProperty("--x", String(reading.x));
     plot.style.setProperty("--y", String(reading.y));
   };
-
-  // The arrow keys, Home, End and a screen reader's own gestures move the slider by themselves.
-  slider.addEventListener("input", () => read(slider.valueAsNumber));
-
-  // Some phones move a slider only by its thumb, which nobody can see here. So
-  // a pointer reads the point nearest to it, wherever on the chart it is.
   const readNearest = (event: PointerEvent): void => {
     const { left, width } = plot.getBoundingClientRect();
     const across = Math.min(1, Math.max(0, (event.clientX - left) / width));
     read(Math.round(across * (readings.length - 1)));
   };
+
+  // Browsers disagree on touch: some move a slider only by its thumb, which
+  // nobody can see here, and some jump to any finger that lands, even one that
+  // scrolls the page. So while a pointer is down, the chart follows it alone.
+  let press: { id: number; x: number; y: number; scrubs: boolean } | null = null;
+
   slider.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || !event.isPrimary) return;
     // The drag goes on when the pointer strays off the chart.
     slider.setPointerCapture(event.pointerId);
-    readNearest(event);
+    press = { id: event.pointerId, x: event.clientX, y: event.clientY, scrubs: event.pointerType === "mouse" };
+    if (press.scrubs) readNearest(event);
   });
   slider.addEventListener("pointermove", (event) => {
-    if (slider.hasPointerCapture(event.pointerId)) readNearest(event);
+    if (event.pointerId !== press?.id) return;
+    const sideways = Math.abs(event.clientX - press.x);
+    press.scrubs ||= sideways > SCRUBS_AFTER && sideways > Math.abs(event.clientY - press.y);
+    if (press.scrubs) readNearest(event);
+  });
+  slider.addEventListener("pointerup", (event) => {
+    if (event.pointerId !== press?.id) return;
+    press = null;
+    readNearest(event);
+  });
+  slider.addEventListener("pointercancel", (event) => {
+    if (event.pointerId !== press?.id) return;
+    press = null;
+    // It was a scroll. The slider goes back to the point the chart still shows.
+    read(shown);
+  });
+
+  // The arrow keys, Home, End and a screen reader's own gestures move the slider by themselves.
+  slider.addEventListener("input", () => {
+    if (!press) read(slider.valueAsNumber);
   });
 
   slider.hidden = false;

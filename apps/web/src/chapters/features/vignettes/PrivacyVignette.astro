@@ -1,12 +1,13 @@
 ---
 // Privacy, your data and optional sync: how Octane starts out, and the one
-// button that removes everything. Your other phones drop their copies when they
-// next sync, not at once (ADR 0002), and the wording says so.
+// button that removes everything. Your other phones drop their synced copies when
+// they next sync, not at once, and keep what they changed since (ADR 0002). The
+// wording is the pillars' (content/pillars.ts).
 import Vignette from "./Vignette.astro";
 ---
 
 <Vignette
-  description="Three status pills: Local, Sync off and Approximate location. Under them, Erase Data removes your Vehicles and Fill-Ups from this phone. If you sync, it removes them from the cloud too, and from your other phones when they next sync."
+  description="Three status pills: Local, Sync off and Approximate location. Under them, Erase Data removes your Vehicles and Fill-Ups from this phone. If you sync, it removes them from the cloud too, and your other phones drop their synced copies when they next sync."
 >
   <div class="privacy">
     <div class="privacy__pills">
@@ -16,7 +17,7 @@ import Vignette from "./Vignette.astro";
     </div>{" "}
     <div class="privacy__erase">
       <b>Erase Data</b>{" "}
-      <span>From this phone. If you sync, from the cloud too, and from your other phones when they next sync.</span>
+      <span>From this phone. If you sync, from the cloud too, and your other phones drop their synced copies when they next sync.</span>
     </div>
   </div>
 </Vignette>
