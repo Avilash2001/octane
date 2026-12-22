@@ -19,17 +19,21 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
 
 <div class="stage" aria-hidden="true">
   <div class="stage__glow"></div>
-  <div class="stage__lean" data-stage-lean>
-    <div class="stage__phone">
-      <Phone>
-        {
-          entries.map(([name, { component: Screen }]) => (
-            <div class:list={["stage__screen", { "is-on": name === opens }]} data-phone-screen={name}>
-              <Screen />
-            </div>
-          ))
-        }
-      </Phone>
+  {/* It turns toward the cursor, leans as the story goes on, and rises on arrival: a wrapper for each. */}
+  <div class="stage__turn" data-stage-turn>
+    <div class="stage__lean" data-stage-lean>
+      <div class="stage__phone">
+        <Phone>
+          {
+            entries.map(([name, { component: Screen }]) => (
+              <div class:list={["stage__screen", { "is-on": name === opens }]} data-phone-screen={name}>
+                <Screen />
+              </div>
+            ))
+          }
+          <div class="stage__glass" data-stage-glass></div>
+        </Phone>
+      </div>
     </div>
   </div>
 </div>
@@ -98,6 +102,39 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
     transition-delay: 0s;
   }
 
+  /* The light on the phone's glass (story 76b), on desktop: a fixed streak, and
+     a soft highlight at --across and --down it, 0 to 1. The highlight follows
+     the cursor (stage.motion.ts); without one it rests near the top right. It
+     only ever moves, so following redraws nothing. */
+  .stage__glass {
+    display: none;
+  }
+  @media (min-width: 900px) {
+    .stage__turn {
+      transform-style: preserve-3d;
+    }
+    .stage__glass {
+      position: absolute;
+      inset: 0;
+      display: block;
+      overflow: hidden;
+      pointer-events: none;
+      background: linear-gradient(118deg, transparent 38%, rgba(255, 255, 255, 0.035) 48%, transparent 58%);
+    }
+    /* 84% as wide as the glass and 60% as tall, and centred on its top left corner to begin with */
+    .stage__glass::before {
+      content: "";
+      position: absolute;
+      top: -30%;
+      left: -42%;
+      width: 84%;
+      height: 60%;
+      background: radial-gradient(closest-side, rgba(255, 246, 225, 0.09), transparent 70%);
+      transform: translate(calc(var(--across, 0.7) / 0.84 * 100%), calc(var(--down, 0.18) / 0.6 * 100%));
+      will-change: transform;
+    }
+  }
+
   /* Phones: the phone hangs from the header and dissolves into the dark where
      the stage ends; the story scrolls up beneath it and under the fade. */
   @media (max-width: 899px) {
@@ -119,7 +156,7 @@ const entries: [string, PhoneScreen][] = Object.entries(screens);
       height: auto;
     }
     /* The phone reaches past the stage, faded out: let taps through to the text. */
-    .stage__lean {
+    .stage__turn {
       pointer-events: none;
     }
     .stage__phone {

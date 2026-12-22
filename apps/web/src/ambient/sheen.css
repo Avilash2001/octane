@@ -1,0 +1,33 @@
+/*
+ * The sheen on what tilts under the cursor: a soft light at --across and --down
+ * it, 0 to 1. cursor.motion.ts lays one over each thing that tilts, so there is
+ * none on phones or with reduced motion.
+ *
+ * The light only ever moves, so following the cursor redraws nothing.
+ */
+.sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+}
+.sheen.is-lit {
+  opacity: 1;
+}
+/* 80% as wide as what it lies on and 110% as tall, and centred on its top left corner to begin with */
+.sheen::before {
+  content: "";
+  position: absolute;
+  top: -55%;
+  left: -40%;
+  width: 80%;
+  height: 110%;
+  background: radial-gradient(closest-side, rgba(255, 245, 222, 0.07), transparent 70%);
+  transform: translate(calc(var(--across, 0) / 0.8 * 100%), calc(var(--down, 0) / 1.1 * 100%));
+}
+.sheen.is-lit::before {
+  will-change: transform;
+}

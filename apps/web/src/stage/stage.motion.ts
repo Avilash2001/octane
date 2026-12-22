@@ -1,4 +1,5 @@
 import { gsap, ScrollTrigger } from "../motion/gsap.ts";
+import { followsCursor, onMouseMove } from "../motion/mouse.ts";
 import type { Effect, MotionSetup } from "../motion/effect.ts";
 
 /** The pinned phone, as effects see it. */
@@ -100,5 +101,42 @@ export const phoneLean: Effect = ({ calm, desktop }) => {
     rotateZ: 1.5,
     ease: "none",
     scrollTrigger: { trigger: "[data-story]", start: "top top", end: "bottom bottom", scrub: 1 },
+  });
+};
+
+/** How far the phone turns with the cursor a whole screen away from it, in degrees. */
+const TURN = { x: 9, y: 14 };
+
+/**
+ * On desktop the phone also turns toward the cursor, wherever on the page it
+ * is, and the highlight on its glass moves the same way (spec #63, story 76b).
+ * Calm, or with no cursor: it faces the reader.
+ */
+export const phoneTurn: Effect = (setup) => {
+  if (!followsCursor(setup)) return;
+  const { signal } = setup;
+  const phone = document.querySelector<HTMLElement>("[data-stage-turn]")!;
+  const glass = phone.querySelector<HTMLElement>("[data-stage-glass]")!;
+  gsap.set(phone, { transformPerspective: 1400 });
+  const slowly = { duration: 1.1, ease: "power3.out" };
+  const leanBack = gsap.quickTo(phone, "rotationX", slowly);
+  const faceRight = gsap.quickTo(phone, "rotationY", slowly);
+
+  const follow = (event: PointerEvent) => {
+    const box = phone.getBoundingClientRect();
+    if (box.bottom < 0) return; // The story is over, and the phone has scrolled away
+    // From the phone's middle to the cursor, as a share of the screen
+    const across = (event.clientX - (box.left + box.width / 2)) / window.innerWidth;
+    const down = (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
+    leanBack(-down * TURN.x);
+    faceRight(across * TURN.y);
+    // The highlight starts from just above the middle of the glass, and goes a little further than the cursor.
+    glass.style.setProperty("--across", (0.5 + across * 1.2).toFixed(3));
+    glass.style.setProperty("--down", (0.4 + down * 0.9).toFixed(3));
+  };
+  onMouseMove(window, follow, signal);
+  signal.addEventListener("abort", () => {
+    glass.style.removeProperty("--across");
+    glass.style.removeProperty("--down");
   });
 };

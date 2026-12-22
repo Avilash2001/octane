@@ -3,8 +3,8 @@
  * `<Chapter screen="overview">`; TypeScript knows only the names listed here.
  *
  * To add a screen: write it as a component in the chapter's folder (its root is
- * `<div class="app-screen">`, see styles/app-ui.css), then replace the
- * chapter's two placeholder comments below.
+ * `<div class="app-screen">`, see styles/app-ui.css), then import and list it
+ * below.
  */
 import type { AstroComponentFactory } from "astro/runtime/server/index.js";
 

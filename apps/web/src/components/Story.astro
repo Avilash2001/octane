@@ -56,8 +56,8 @@
 
   @media (min-width: 900px) {
     .story {
-      grid-template-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
-      column-gap: clamp(48px, 6vw, 120px);
+      grid-template-columns: var(--story-columns);
+      column-gap: var(--story-gap);
       padding-inline: var(--gut);
     }
     .story__stage {
