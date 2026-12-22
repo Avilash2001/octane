@@ -1,0 +1,90 @@
+---
+// The app's Peak-End verdict: what the Fill-Up just sealed taught Octane, and
+// what it saved against the Local Benchmark Price.
+import "../../styles/app-ui.css";
+import { commutePulsar } from "../../content/commute-pulsar.ts";
+import { sealed } from "./steps.ts";
+
+const { range, verdict } = sealed;
+// "Narrowed to 42 km/L ± 3", with the range itself picked out.
+const [moved] = verdict.headline.split(range.text);
+---
+
+<div class="app-screen sheet">
+  <div class="sealed">
+    <span class="sealed__check">
+      <svg viewBox="0 0 16 16" width="18" height="18">
+        <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </span>
+    <div>
+      <p class="app-title">Fill-Up Sealed</p>
+      <p class="muted">{commutePulsar.name}</p>
+    </div>
+  </div>
+  <p class="app-label">Economy Range</p>
+  <p class="app-metric champ">{range.value}<small> {range.suffix}</small></p>
+  <p class="moved">{moved}<b>{range.text}</b></p>
+  {
+    verdict.benchmark && (
+      <>
+        <p class:list={["price", verdict.benchmark.tone]}>{verdict.benchmark.headline}</p>
+        <p class="price__caption muted">{verdict.benchmark.caption}</p>
+      </>
+    )
+  }
+</div>
+
+<style>
+  .sheet {
+    justify-content: center;
+    padding-inline: 14px;
+  }
+  .sealed {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .sealed__check {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--champ);
+    color: var(--ink);
+  }
+  .moved {
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--hair);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--muted);
+  }
+  .moved b {
+    color: var(--ivory);
+  }
+  .price {
+    margin-top: 6px;
+    font: 700 22px/1 var(--f-sans);
+  }
+  .savings {
+    color: var(--emerald);
+  }
+  .premium {
+    color: var(--crimson);
+  }
+  .price__caption {
+    font-size: 12.5px;
+  }
+
+  /* Phones: the top of the phone is what shows, so the verdict starts there. */
+  @media (max-width: 899px) {
+    .sheet {
+      justify-content: flex-start;
+      padding-top: 70px;
+    }
+  }
+</style>

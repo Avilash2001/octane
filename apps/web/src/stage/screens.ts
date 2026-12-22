@@ -18,7 +18,8 @@ import LiveReadoutScreen from "../chapters/pillars/LiveReadoutScreen.astro";
 import LogFillUpScreen from "../chapters/pillars/LogFillUpScreen.astro";
 import LicenceScreen from "../chapters/pillars/LicenceScreen.astro";
 
-// The Economy Range sequence and the Peak-End verdict (#69)
+import RangeScreen from "../chapters/range/RangeScreen.astro";
+import VerdictScreen from "../chapters/range/VerdictScreen.astro";
 
 export interface PhoneScreen {
   component: AstroComponentFactory;
@@ -68,7 +69,16 @@ export const screens = {
       "Octane\u2019s licence. It costs \u20b90 forever, it is MIT-licensed with no ads, and its source is on GitHub.",
   },
 
-  // The Economy Range sequence and the Peak-End verdict (#69)
+  range: {
+    component: RangeScreen,
+    description:
+      "The Commute Pulsar\u2019s Economy Range, as a figure and as a band on a scale from 20 to 60 km/L, above its Fill-Ups in the ledger.",
+  },
+  verdict: {
+    component: VerdictScreen,
+    description:
+      "Fill-Up Sealed: the Economy Range after this Fill-Up, how it moved, and what the fill cost against the Local Benchmark Price.",
+  },
 } satisfies Record<string, PhoneScreen>;
 
 export type ScreenName = keyof typeof screens;

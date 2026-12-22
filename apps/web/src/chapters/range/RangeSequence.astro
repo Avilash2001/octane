@@ -1,0 +1,98 @@
+---
+// "Sharper with every fill." (spec #63, story 17). Five short chapters, one per
+// Fill-Up, share the phone's Economy Range screen: each lands its Fill-Up in
+// the ledger and narrows the band (range.motion.ts). A sixth ends the story on
+// the Peak-End verdict.
+import Chapter from "../../components/Chapter.astro";
+import { rangeAttributes, sealed, steps, type RangeStep } from "./steps.ts";
+
+const label = ({ range }: RangeStep, i: number) =>
+  [`Fill ${i + 1}`, range.text, range.stage === "wide" && "learning"].filter(Boolean).join(" · ");
+
+const describe = ({ range, litres, cost, odometer }: RangeStep) => {
+  const learning = range.stage === "wide" ? ", still learning" : "";
+  const now = range.band ? `The Economy Range is ${range.text}${learning}.` : "There is no Economy Range yet.";
+  return `${litres} L for ${cost} at ${odometer} lands in the ledger. ${now}`;
+};
+
+const { verdict, range } = sealed;
+const verdictDescription = [
+  `Fill-Up Sealed. ${verdict.headline}.`,
+  verdict.benchmark && `${verdict.benchmark.headline}, ${verdict.benchmark.caption}.`,
+]
+  .filter(Boolean)
+  .join(" ");
+---
+
+{
+  steps.map((step, i) => (
+    <Chapter
+      screen="range"
+      screenDescription={describe(step)}
+      class:list={["step", { "step--first": i === 0 }]}
+      data-step={i}
+      aria-labelledby={i === 0 ? "range-title" : undefined}
+      {...rangeAttributes(step.range)}
+    >
+      {i === 0 && (
+        <h2 id="range-title" class="title t-display">
+          Sharper with every&nbsp;fill.
+        </h2>
+      )}
+      <div class="step__entry">
+        <p class="step__text">
+          <span class="step__label t-micro">{label(step, i)}</span> {step.caption}
+        </p>
+      </div>
+    </Chapter>
+  ))
+}
+<Chapter screen="verdict" screenDescription={verdictDescription} class="step" {...rangeAttributes(range)}>
+  <div class="step__entry">
+    <p class="step__text">
+      <span class="step__label t-micro">The Peak-End verdict</span> Every Seal Fill-Up ends on what that fill taught Octane:
+      here, narrowed to {range.text.replaceAll(" ", "\u00a0")}.
+    </p>
+  </div>
+</Chapter>
+
+<style>
+  .step {
+    --chapter-min-height: 78vh;
+    --chapter-pad-top: 6px;
+    --chapter-pad-bottom: 6px;
+  }
+  .step--first {
+    --chapter-pad-top: 30px;
+  }
+  .title {
+    margin-bottom: 20px;
+    font-size: clamp(2.3rem, 5vw, 4.4rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+  }
+  .step__text {
+    display: grid;
+    gap: 14px;
+    max-width: 28ch;
+    font: 700 clamp(1.35rem, 2.4vw, 2.5rem) / 1.2 var(--f-display);
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.015em;
+  }
+  .step__label {
+    letter-spacing: 1.6px;
+    color: var(--champ);
+  }
+
+  /* Phones: the steps follow each other closely, each under a hairline like an
+     entry in the ledger (stories 76c–76d). */
+  @media (max-width: 899px) {
+    .step:not(.step--first) .step__entry {
+      padding-top: 22px;
+      border-top: 1px solid var(--hair);
+    }
+    .step__text {
+      font-size: clamp(1.35rem, 6vw, 1.7rem);
+    }
+  }
+</style>
