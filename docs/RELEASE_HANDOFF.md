@@ -123,7 +123,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
   - Copy-paste sheet: `docs/play-store-listing.md`
   - 512×512 Store Icon: `docs/store-assets/play-icon-512.png` (champagne mark, matches the app icon in `apps/mobile/assets/`)
   - 1024×500 Feature Graphic: `docs/store-assets/feature-graphic.png`
-  - Phone screenshots (1080×1920, display order): `docs/store-assets/screenshots/01-overview.png` … `06-sync-profile.png`
+  - Phone screenshots (1080×1920, display order): `docs/store-assets/screenshots/01-overview.png` … `08-sync-profile.png`, retaken from 0.4.0 on 2026-12-22
 - **Completed Console Steps (as of 2026-12-02):**
   - App created (`Octane: Fuel & Mileage Tracker`, `com.octane.fueltracker`)
   - Privacy Policy URL, Sign-in details (demo account), Ads (`No`), Advertising ID (`No`), Content Rating, Target Audience, Data Safety (`Approximate location`, `Email address`, `User IDs`, delete-account URL), Store Settings (`Auto & vehicles`, tags, contact email), and Default Store Listing completed.

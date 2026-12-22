@@ -78,10 +78,11 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 ---
 
 ## 2. Graphic Assets & Links
+- **Website (Store settings):** `https://octane.avilash.org`
 - **Privacy Policy URL:** `https://octane.avilash.org/privacy`
 - **App Icon (512 × 512 PNG):** `docs/store-assets/play-icon-512.png`
-- **Feature Graphic (1024 × 500 PNG):** `docs/store-assets/feature-graphic.png`
-- **Phone Screenshots (min 2, up to 8):** the six 1080 × 1920 PNGs in `docs/store-assets/screenshots/`, in display order: `01-overview`, `02-log-fill-up`, `03-peak-end-verdict`, `04-insights`, `05-garage`, `06-sync-profile`. They date from 0.2.0 and need retaking from 0.4.0: `03-peak-end-verdict` shows a per-Interval "Interval Economy" figure and `04-insights` a per-fill economy curve, both of which 0.4.0 replaced with the Economy Range, and none shows Scan.
+- **Feature Graphic (1024 × 500 PNG):** `docs/store-assets/feature-graphic.png`, redone on 2026-12-22 with the Economy Range and the site's line
+- **Phone Screenshots (min 2, up to 8):** the eight 1080 × 1920 PNGs in `docs/store-assets/screenshots/`, in display order: `01-overview`, `02-scan`, `03-log-fill-up`, `04-peak-end-verdict`, `05-insights`, `06-garage`, `07-local-prices`, `08-sync-profile`. Taken on 2026-12-22 from the 0.4.0 app on an Android emulator, with the Sample Garage, Kolkata's prices and two drawn test photos that Scan read by itself.
 
 ---
 
