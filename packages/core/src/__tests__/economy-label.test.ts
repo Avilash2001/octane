@@ -22,7 +22,7 @@ function makeEstimate(overrides: Partial<FuelEstimate>): FuelEstimate {
 describe("formatEconomyFigure", () => {
   it("rounds to whole numbers from 10 up and keeps one decimal below 10", () => {
     assert.equal(formatEconomyFigure(9.94), "9.9");
-    assert.equal(formatEconomyFigure(9.96), "10.0");
+    assert.equal(formatEconomyFigure(9.96), "10");
     assert.equal(formatEconomyFigure(10), "10");
     assert.equal(formatEconomyFigure(42.4), "42");
     assert.equal(formatEconomyFigure(42.6), "43");
@@ -30,6 +30,8 @@ describe("formatEconomyFigure", () => {
 
   it("supports a custom wholeFrom threshold", () => {
     assert.equal(formatEconomyFigure(0.9, 1), "0.9");
+    assert.equal(formatEconomyFigure(0.94, 1), "0.9");
+    assert.equal(formatEconomyFigure(0.96, 1), "1");
     assert.equal(formatEconomyFigure(1, 1), "1");
     assert.equal(formatEconomyFigure(3.4, 1), "3");
   });

@@ -28,7 +28,8 @@ const MIN_SPREAD_SHOWN = 0.1;
  * ("8.4"). Spreads go whole from 1 ("± 3", "± 0.3").
  */
 export function formatEconomyFigure(value: number, wholeFrom = 10): string {
-  return value >= wholeFrom ? String(Math.round(value)) : value.toFixed(1);
+  const oneDecimal = value.toFixed(1);
+  return Number(oneDecimal) >= wholeFrom ? String(Math.round(value)) : oneDecimal;
 }
 
 /**
