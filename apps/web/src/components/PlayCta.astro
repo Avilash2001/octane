@@ -18,14 +18,14 @@ interface CallToAction {
   badge: string;
   /** Where the badge leads; without one it is a plain badge, not a link. */
   badgeHref?: string;
-  /** The smaller link beside it. */
-  link: { label: string; href: string };
+  /** The smaller link beside it. `hasSteps`: there is something to do before it opens. */
+  link: { label: string; href: string; hasSteps?: boolean };
 }
 
 const CALLS_TO_ACTION: Record<LaunchStage, CallToAction> = {
   "before-production": {
     badge: "Coming to",
-    link: { label: "Join the closed test", href: links.closedTest },
+    link: { label: "Join the closed test", href: links.closedTest, hasSteps: true },
   },
   "in-production": {
     badge: "Get it on",
@@ -35,9 +35,8 @@ const CALLS_TO_ACTION: Record<LaunchStage, CallToAction> = {
 };
 
 const { class: className, joinSteps } = Astro.props;
-const stage = launchStage();
-const cta = CALLS_TO_ACTION[stage];
-const steps = stage === "before-production" ? joinSteps : undefined;
+const cta = CALLS_TO_ACTION[launchStage()];
+const steps = cta.link.hasSteps ? joinSteps : undefined;
 // Champagne marks the one primary action (DESIGN.md, "The One Gold Thread
 // Rule"): the closed-test link before production, the store badge after.
 const BadgeTag = cta.badgeHref ? "a" : "p";
@@ -59,7 +58,7 @@ const badgeLink = cta.badgeHref ? { href: cta.badgeHref, "data-magnetic": "" } :
     </span>
   </BadgeTag>
   <a class="play-cta__link" href={steps ?? cta.link.href}>
-    <span>{cta.link.label}</span>
+    <span>{cta.link.label}{steps && <span class="sr-only"> (steps below)</span>}</span>
     <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
       {/* Down the page, or away from it */}
       <path d={steps ? "M7 2v10M2.5 7.5 7 12l4.5-4.5" : "M3 11 11 3M5 3h6v6"} fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></path>

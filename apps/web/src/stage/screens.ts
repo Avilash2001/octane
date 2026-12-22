@@ -53,7 +53,7 @@ export const screens = {
   "your-data": {
     component: YourDataScreen,
     description:
-      "Your data, which stays on this phone unless you choose to sync, with no account needed. The Sync Profile is optional, the location is approximate, Erase Data clears this phone and the cloud, and Delete Account is in the app.",
+      "Your data, which stays on this phone unless you choose to sync, with no account needed. The Sync Profile is optional, the location is approximate, Erase Data removes your Vehicles and Fill-Ups from this phone and, if you sync, from the cloud, and Delete Account is in the app.",
   },
   "live-readout": {
     component: LiveReadoutScreen,

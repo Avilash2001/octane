@@ -135,7 +135,7 @@ export function liveReadout(
   typed: PumpNumbers & Pick<PumpEntry, "benchmarkPrice">,
 ): LiveReadout {
   const amounts = typedAmounts(typed);
-  const odometer = typedNumber(typed.odometer, readOdometer);
+  const odometer = typedNumber(typed, "odometer");
   const unitPrice = amounts && pumpUnitPrice(amounts);
   const { benchmarkPrice } = typed;
   const comparison =
@@ -187,7 +187,7 @@ export function pumpNumberErrors(
 ): PumpNumberErrors {
   const errors: PumpNumberErrors = {};
   for (const { field, label } of PUMP_FIELDS) {
-    const value = field === "odometer" ? readOdometer(typed[field]) : readNumber(typed[field]);
+    const value = READERS[field](typed[field]);
     if (typed[field].trim() === "") {
       if (submitted) errors[field] = "Required";
     } else if (value === null) errors[field] = "Numbers only";
@@ -207,23 +207,31 @@ function readNumber(text: string): number | null {
 
 /**
  * An odometer reading, which people also write as the page does: "13,729", or
- * "1,13,729". An amount keeps its comma as a decimal point, as in the app.
+ * "1,13,729". Here the demo is kinder than the app, which takes every comma for
+ * a decimal point and turns those down.
  */
 function readOdometer(text: string): number | null {
   const grouped = /^\d{1,3}(,\d{2,3})*,\d{3}(\.\d*)?$/.test(text.trim());
   return readNumber(grouped ? text.replaceAll(",", "") : text);
 }
 
-/** What was typed, if it is above zero; null for anything else. */
-function typedNumber(text: string, read = readNumber): number | null {
-  const value = read(text);
+/** How each of the three is read. */
+const READERS: Record<keyof PumpNumbers, (text: string) => number | null> = {
+  fuel: readNumber,
+  cost: readNumber,
+  odometer: readOdometer,
+};
+
+/** What was typed in a field, if it is above zero; null for anything else. */
+function typedNumber<Field extends keyof PumpNumbers>(typed: Pick<PumpNumbers, Field>, field: Field): number | null {
+  const value = READERS[field](typed[field]);
   return value !== null && value > 0 ? value : null;
 }
 
 /** The two amounts, once both are in. */
 function typedAmounts(typed: Pick<PumpNumbers, "fuel" | "cost">): Pick<FillUp, "fuelAmount" | "totalCost"> | null {
-  const fuelAmount = typedNumber(typed.fuel);
-  const totalCost = typedNumber(typed.cost);
+  const fuelAmount = typedNumber(typed, "fuel");
+  const totalCost = typedNumber(typed, "cost");
   return fuelAmount && totalCost ? { fuelAmount, totalCost } : null;
 }
 
@@ -246,7 +254,7 @@ function describeDelta(deltaPct: number): { delta: string; tone: Exclude<Benchma
 /** The entry as the Fill-Up it makes after `history`; null while its numbers don't make one. */
 function enterFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): FillUp | null {
   const amounts = typedAmounts(entry);
-  const odometer = typedNumber(entry.odometer, readOdometer);
+  const odometer = typedNumber(entry, "odometer");
   if (!amounts || !odometer || odometer <= (history.at(-1)?.odometer ?? 0)) return null;
   return {
     id: `fill-${history.length + 1}`,

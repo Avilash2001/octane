@@ -164,7 +164,7 @@ export const featureGroups = [
       { name: "Location Primer", detail: "Asks once, for approximate location only.", issue: 10 },
       {
         name: "Erase Data",
-        detail: "Clears this phone and, if you sync, the cloud. Your other phones drop their synced copies when they next sync.",
+        detail: "Removes your Vehicles and Fill-Ups from this phone and, if you sync, from the cloud. Your other phones drop their synced copies when they next sync.",
         issue: 7,
       },
       {
