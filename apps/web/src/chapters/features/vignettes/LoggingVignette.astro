@@ -1,0 +1,78 @@
+---
+// Logging at the pump: the Live Readout over the three fields, as Log Fill-Up
+// shows them while the driver types.
+import Vignette from "./Vignette.astro";
+---
+
+<Vignette
+  description="Log Fill-Up. The Live Readout shows a Pump Unit Price of ₹101.51 per litre, 0.9% below the Local Benchmark Price. Under it are the three fields: 35.8 litres of fuel, a cost of 3,634 rupees and an odometer of 20,415 km."
+>
+  <div class="logging">
+    <div class="logging__readout">
+      <span class="app-label">Pump Unit Price</span>{" "}
+      <b class="app-metric champ">₹101.51 <small>/L</small></b>{" "}
+      <span class="logging__benchmark emerald">0.9% below the Local Benchmark Price</span>
+    </div>
+    <div class="logging__fields">
+      <span class="logging__field"><span class="logging__label">Fuel</span> <b>35.8</b> <small>L</small></span>
+      <span class="logging__field"><span class="logging__label">Cost</span> <b>3634</b> <small>INR</small></span>
+      <span class="logging__field logging__field--wide">
+        <span class="logging__label">Odometer</span> <b>20415</b> <small>km</small>
+      </span>
+    </div>
+  </div>
+</Vignette>
+
+<style>
+  .logging {
+    display: grid;
+    gap: 22px;
+  }
+  .logging__readout {
+    display: grid;
+    gap: 8px;
+  }
+  .logging__benchmark {
+    font: 500 12px/1.4 var(--f-mono);
+  }
+
+  .logging__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .logging__field {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    height: 54px;
+    padding: 0 14px;
+    border: 1px solid var(--hair-bright);
+    border-radius: var(--r-button);
+    background: var(--surface);
+  }
+  .logging__field--wide {
+    grid-column: 1 / -1;
+  }
+  /* The label sits on the field's top edge. */
+  .logging__label {
+    position: absolute;
+    top: -8px;
+    left: 12px;
+    padding: 0 6px;
+    background: var(--surface);
+    font: 700 8.5px/1.4 var(--f-mono);
+    letter-spacing: 1.4px;
+    text-transform: uppercase;
+    color: var(--subtle);
+  }
+  .logging__field b {
+    font: 700 20px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .logging__field small {
+    font: 500 10px/1 var(--f-mono);
+    color: var(--muted);
+  }
+</style>

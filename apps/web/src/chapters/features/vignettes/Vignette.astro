@@ -1,0 +1,68 @@
+---
+// The frame every vignette sits in: a slice of the app, rebuilt in HTML for one
+// group of the feature explorer (spec #63, story 30).
+//
+// Everything in the slot is a drawing, hidden from screen readers, so nothing
+// in it may take focus. `description` says what it shows instead (story 77),
+// after "In the app, with sample data:".
+//
+// The slice is drawn with the app's own small type (styles/app-ui.css). Here an
+// .app-metric is as large as the page's figures.
+import "../../../styles/app-ui.css";
+
+interface Props {
+  description: string;
+}
+
+const { description } = Astro.props;
+---
+
+<figure class="vignette" data-vignette>
+  <div aria-hidden="true">
+    <slot />
+    <span class="vignette__tag t-micro">Rebuilt from the app &middot; sample data</span>
+  </div>
+  <figcaption class="sr-only">In the app, with sample data: {description}</figcaption>
+</figure>
+
+<style>
+  .vignette {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    min-height: 200px;
+    overflow: hidden;
+    padding: 26px 24px 44px;
+    border: 1px solid var(--hair-bright);
+    border-radius: var(--r-xl);
+    background:
+      radial-gradient(80% 120% at 90% 0%, rgba(223, 192, 124, 0.1), transparent 60%),
+      linear-gradient(160deg, #16161b, #0c0c0f);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 30px 70px -30px rgba(0, 0, 0, 0.9);
+  }
+  .vignette :global(.app-metric) {
+    font-size: clamp(2.4rem, 5vw, 3.4rem);
+    letter-spacing: -0.03em;
+  }
+  .vignette__tag {
+    position: absolute;
+    left: 24px;
+    bottom: 16px;
+    font-size: 9px;
+    letter-spacing: 1.4px;
+    color: var(--subtle);
+  }
+
+  @media (min-width: 900px) {
+    .vignette {
+      min-height: 240px;
+      padding: 32px 36px 48px;
+    }
+    .vignette__tag {
+      left: 36px;
+    }
+  }
+</style>

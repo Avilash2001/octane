@@ -1,0 +1,94 @@
+---
+// The Economy Range engine: the range as a band on the app's 20–60 km/L scale,
+// with Fuel Left and the odometer reading where Reserve should come.
+//
+// The figures are what the engine (packages/core) works out for a simulated
+// scooter with a 5.1 L tank, logging partial fills and Gauge Readings, rounded
+// as the app rounds them.
+import Vignette from "./Vignette.astro";
+
+const range = { middle: 42, spread: 3 };
+const scale = { from: 20, to: 60, marks: [20, 30, 40, 50, 60] };
+
+const along = (economy: number) => `${((economy - scale.from) / (scale.to - scale.from)) * 100}%`;
+---
+
+<Vignette
+  description="The Economy Range is 42 km/L give or take 3, a narrow band on a scale from 20 to 60. Fuel Left after the last fill is 3.1 to 4.9 litres, and Reserve should come between 13,630 and 13,780 km on the odometer."
+>
+  <div class="engine">
+    <div class="engine__range">
+      <span class="app-label">Economy Range</span>{" "}
+      <b class="app-metric">{range.middle} <small>km/L ± {range.spread}</small></b>
+    </div>
+    <div class="engine__scale">
+      <span
+        class="engine__band"
+        style={{ left: along(range.middle - range.spread), right: `calc(100% - ${along(range.middle + range.spread)})` }}
+      ></span>
+      {scale.marks.map((mark) => <span class="engine__mark" style={{ left: along(mark) }}>{mark}</span>)}
+    </div>
+    <div class="engine__tank">
+      <span><span class="app-label">Fuel Left</span> <b>3.1–4.9 L</b></span>
+      <span><span class="app-label">Reserve near</span> <b>13,630–13,780 km</b></span>
+    </div>
+  </div>
+</Vignette>
+
+<style>
+  .engine {
+    display: grid;
+    gap: 18px;
+  }
+
+  .engine__scale {
+    position: relative;
+    height: 36px;
+    margin-bottom: 14px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+  .engine__band {
+    position: absolute;
+    top: 5px;
+    bottom: 5px;
+    border: 1px solid rgba(243, 217, 153, 0.7);
+    border-radius: 7px;
+    background: rgba(223, 192, 124, 0.32);
+  }
+  .engine__mark {
+    position: absolute;
+    top: calc(100% + 6px);
+    transform: translateX(-50%);
+    font: 500 9.5px/1 var(--f-mono);
+    color: var(--subtle);
+  }
+
+  .engine__tank {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding-top: 14px;
+    border-top: 1px solid var(--hair);
+  }
+  .engine__tank > span {
+    display: grid;
+    gap: 6px;
+  }
+  .engine__tank > span + span {
+    padding-left: 14px;
+    border-left: 1px solid var(--hair);
+  }
+  .engine__tank b {
+    font: 700 16px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Phones: the short figure gives its room to the long one. */
+  @media (max-width: 899px) {
+    .engine__tank {
+      grid-template-columns: auto 1fr;
+      column-gap: 14px;
+    }
+  }
+</style>

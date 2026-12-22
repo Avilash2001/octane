@@ -1,0 +1,223 @@
+---
+// The feature explorer (spec #63, story 30): eight groups, each with a slice of
+// the app rebuilt for it and its features beneath.
+//
+// As built, every group is on the page, one after another, and the list links
+// to each: that is the page without scripts (story 78). The script below then
+// shows one group at a time. On desktop the sticky list becomes its tabs; on
+// phones the sticky switcher replaces the list, and a sideways swipe works too.
+import type { AstroComponentFactory } from "astro/runtime/server/index.js";
+import { issue } from "../../site/links.ts";
+import { featureGroups, type FeatureGroupId } from "./feature-groups.ts";
+import GroupSwitcher from "./GroupSwitcher.astro";
+import * as vignettes from "./vignettes/index.ts";
+
+interface Props {
+  class?: string;
+}
+
+const { class: className } = Astro.props;
+
+// Partial until #74 adds the other six; a group without one shows its features alone.
+const vignetteOf: Partial<Record<FeatureGroupId, AstroComponentFactory>> = vignettes;
+
+const groups = featureGroups.map((group) => ({
+  ...group,
+  anchor: `features-${group.id}`,
+  Vignette: vignetteOf[group.id],
+}));
+---
+
+<div class:list={["explorer", className]} data-feature-explorer>
+  <nav class="explorer__list" aria-label="Feature groups" data-group-list>
+    {
+      groups.map((group) => (
+        <a class="explorer__entry" href={`#${group.anchor}`}>
+          <span>{group.title}</span>{" "}
+          <span class="explorer__size t-mono">{String(group.features.length).padStart(2, "0")}</span>
+        </a>
+      ))
+    }
+  </nav>
+  <GroupSwitcher class="explorer__switcher" />
+  <div class="explorer__panels" data-group-panels>
+    {
+      groups.map((group) => (
+        <section id={group.anchor} class="explorer__panel" aria-labelledby={`${group.anchor}-title`} data-feature-group>
+          <h3 id={`${group.anchor}-title`} class="explorer__title">
+            {group.title}
+          </h3>
+          {group.Vignette && <group.Vignette />}
+          <ul class="explorer__features">
+            {group.features.map((feature) => (
+              <li class="feature" data-feature>
+                <span class="feature__name">{feature.name}</span>{" "}
+                <span class="feature__detail">{feature.detail}</span>{" "}
+                <a class="feature__issue t-mono" href={issue(feature.issue)}>
+                  <span class="sr-only">{feature.name}, issue </span>#{feature.issue}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</div>
+
+<script>
+  import { startFeatureExplorer } from "./feature-explorer.ts";
+
+  for (const explorer of document.querySelectorAll<HTMLElement>("[data-feature-explorer]")) {
+    startFeatureExplorer(explorer);
+  }
+</script>
+
+<style>
+  /* data-live: the script is running, so one group shows at a time. */
+  .explorer {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .explorer__list {
+    display: grid;
+    border-top: 1px solid var(--hair-bright);
+  }
+  .explorer__entry {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    min-height: 64px;
+    padding: 0 4px 0 18px;
+    border-bottom: 1px solid var(--hair);
+    font: 700 1.2rem/1.2 var(--f-display);
+    color: var(--muted);
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .explorer__entry::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    margin-top: -3px;
+    border-radius: 50%;
+    background: var(--champ);
+    transform: scale(0);
+  }
+  .explorer__entry:hover,
+  .explorer__entry[aria-selected="true"] {
+    color: var(--ivory);
+  }
+  .explorer__entry[aria-selected="true"]::before {
+    transform: scale(1);
+  }
+  .explorer__entry[aria-selected="true"] .explorer__size {
+    color: var(--champ);
+  }
+  .explorer__entry:focus-visible {
+    outline-offset: 3px;
+  }
+  .explorer__size {
+    font-size: 12px;
+  }
+  :global(:root[data-motion="full"]) .explorer__entry::before {
+    transition: transform 360ms var(--ease-expo);
+  }
+
+  .explorer__switcher {
+    display: none;
+  }
+
+  .explorer__panels {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 72px;
+  }
+  .explorer__panel:focus-visible {
+    outline-offset: 8px;
+    border-radius: var(--r-xl);
+  }
+  .explorer__title {
+    margin-bottom: 18px;
+    font: 700 1.7rem/1.15 var(--f-display);
+    letter-spacing: -0.02em;
+  }
+
+  .explorer__features {
+    display: grid;
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .feature {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: start;
+    gap: 6px 16px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--hair);
+  }
+  .feature__name {
+    font: 700 16.5px/1.3 var(--f-sans);
+  }
+  .feature__detail {
+    grid-column: 1;
+    font-size: 15px;
+    line-height: 1.55;
+    color: var(--muted);
+  }
+  /* Small to look at, with room around it for a thumb */
+  .feature__issue {
+    grid-area: 1 / 2 / span 2;
+    align-self: start;
+    margin-block: -12px;
+    padding: 14px 0 14px 20px;
+    font-size: 12px;
+    color: var(--muted);
+    text-decoration: none;
+  }
+  .feature__issue:hover {
+    color: var(--champ);
+  }
+
+  @media (min-width: 900px) {
+    .explorer {
+      grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+      gap: clamp(40px, 5vw, 88px);
+      align-items: start;
+    }
+    .explorer__list {
+      position: sticky;
+      top: 96px;
+    }
+    .explorer__features {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 48px;
+    }
+  }
+
+  @media (max-width: 899px) {
+    /* A block, so the switcher can stick for as long as the whole explorer. */
+    .explorer[data-live] {
+      display: block;
+    }
+    .explorer[data-live] .explorer__list {
+      display: none;
+    }
+    .explorer[data-live] .explorer__switcher {
+      display: block;
+    }
+    /* The browser scrolls up and down; a sideways swipe is ours. */
+    .explorer[data-live] .explorer__panels {
+      padding-top: 18px;
+      touch-action: pan-y pinch-zoom;
+    }
+  }
+</style>

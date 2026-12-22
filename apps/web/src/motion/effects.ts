@@ -20,7 +20,7 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // New in 0.4.0: Scan (#72)
 
-// N things Octane does (#73, #74)
+import { featureCountRoll, featureGroupEntrance } from "../chapters/features/features.motion.ts";
 
 // Shipped (#75)
 
@@ -44,7 +44,8 @@ export const effects: readonly Effect[] = [
 
   // New in 0.4.0: Scan (#72)
 
-  // N things Octane does (#73, #74)
+  featureCountRoll,
+  featureGroupEntrance,
 
   // Shipped (#75)
 

@@ -1,0 +1,112 @@
+---
+// "N things Octane does" (spec #63, stories 29–38): the giant count, then the
+// feature explorer. The count is worked out from the feature list
+// (feature-groups.ts), and the motion layer rolls it like an odometer
+// (features.motion.ts).
+import FeatureExplorer from "./FeatureExplorer.astro";
+import { featureCount } from "./feature-groups.ts";
+---
+
+<section id="features" class="features" aria-labelledby="features-title">
+  <div class="features__head">
+    <h2 id="features-title" class="features__title">
+      <span class="features__count t-display" data-feature-count>{featureCount}</span>{" "}
+      <span class="features__what">things Octane does</span>
+    </h2>
+    <p class="features__intro">
+      All of it is in the app today. Every feature links to the GitHub issue where it was specced, so you can check it
+      exists.
+    </p>
+  </div>
+  <FeatureExplorer class="features__explorer" />
+</section>
+
+<style>
+  .features {
+    padding: clamp(100px, 12vw, 170px) var(--gut);
+    border-top: 1px solid var(--hair);
+    background: radial-gradient(50% 40% at 80% 10%, rgba(223, 192, 124, 0.05), transparent 70%);
+  }
+
+  .features__head {
+    display: grid;
+    gap: 18px;
+  }
+  .features__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 20px;
+  }
+  .features__count {
+    position: relative;
+    font-size: clamp(6rem, 18vw, 13rem);
+    line-height: 0.8;
+    letter-spacing: -0.06em;
+    color: var(--champ);
+  }
+  .features__what {
+    font: 700 clamp(1.9rem, 4vw, 3.6rem) / 1 var(--f-display);
+    letter-spacing: -0.03em;
+  }
+  .features__intro {
+    max-width: 48ch;
+    font-size: 16.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .features__explorer {
+    margin-top: clamp(40px, 6vw, 80px);
+  }
+
+  /* The odometer that features.motion.ts lays over the count while it rolls.
+     Its first digits sit exactly on the number's own. Each digit has 1em of
+     its drum to itself, and a drum shows a little more than the line's 0.8em,
+     which is shorter than the figures. */
+  .features__count:global(.is-rolling) {
+    color: transparent;
+  }
+  .features__count :global(.odometer) {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    color: var(--champ);
+  }
+  .features__count :global(.odometer__drum) {
+    clip-path: inset(0 -0.1em -0.06em);
+  }
+  .features__count :global(.odometer__digits) {
+    display: block;
+    will-change: transform;
+  }
+  .features__count :global(.odometer__digits span) {
+    display: block;
+    height: 1em;
+  }
+
+  @media (min-width: 900px) {
+    .features__head {
+      grid-template-columns: auto 1fr;
+      align-items: end;
+      column-gap: 64px;
+    }
+    .features__intro {
+      justify-self: end;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .features__head {
+      gap: 14px;
+    }
+    .features__count {
+      font-size: clamp(6rem, 34vw, 8.5rem);
+    }
+    .features__what {
+      font-size: clamp(1.9rem, 9vw, 2.6rem);
+    }
+    .features__explorer {
+      margin-top: 36px;
+    }
+  }
+</style>
