@@ -2,9 +2,9 @@
 // The frame every vignette sits in: a slice of the app, rebuilt in HTML for one
 // group of the feature explorer (spec #63, story 30).
 //
-// Everything in the slot is a drawing, hidden from screen readers, so nothing
-// in it may take focus. `description` says what it shows instead (story 77),
-// after "In the app, with sample data:".
+// Everything in the default slot is a drawing, hidden from screen readers, so
+// nothing in it may take focus. `description` says what it shows instead (story
+// 77), after "In the app, with sample data:".
 //
 // The slice is drawn with the app's own small type (styles/app-ui.css). Here an
 // .app-metric is as large as the page's figures, and sits in line with its label
@@ -13,17 +13,23 @@ import "../../../styles/app-ui.css";
 
 interface Props {
   description: string;
+  /** Where the figures come from, on the slice's tag and before its description. */
+  data?: string;
+  /** The drawing reaches the frame's edges, and leaves room for the tag itself. */
+  bleed?: boolean;
 }
 
-const { description } = Astro.props;
+const { description, data = "sample data", bleed = false } = Astro.props;
 ---
 
-<figure class="vignette" data-vignette>
-  <div aria-hidden="true">
-    <slot />
-    <span class="vignette__tag t-micro">Rebuilt from the app &middot; sample data</span>
+<figure class:list={["vignette", { "vignette--bleed": bleed }]} data-vignette>
+  <div class="vignette__scene">
+    <div aria-hidden="true"><slot /></div>
+    {/* What works for real, like the Insights scrubber: laid over the drawing, open to everyone */}
+    <slot name="control" />
   </div>
-  <figcaption class="sr-only">In the app, with sample data: {description}</figcaption>
+  <span class="vignette__tag t-micro" aria-hidden="true">Rebuilt from the app &middot; {data}</span>
+  <figcaption class="sr-only">In the app, with {data}: {description}</figcaption>
 </figure>
 
 <style>
@@ -43,6 +49,9 @@ const { description } = Astro.props;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 30px 70px -30px rgba(0, 0, 0, 0.9);
+  }
+  .vignette__scene {
+    position: relative;
   }
   .vignette :global(.app-metric) {
     display: inline-flex;
@@ -66,5 +75,9 @@ const { description } = Astro.props;
     .vignette__tag {
       left: 36px;
     }
+  }
+
+  .vignette--bleed {
+    padding: 0;
   }
 </style>

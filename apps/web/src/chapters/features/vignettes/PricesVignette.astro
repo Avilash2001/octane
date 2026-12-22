@@ -1,0 +1,71 @@
+---
+// Honest local fuel prices: three of today's Local Benchmark Prices, each with
+// the label the app gives its source. They are the Rate Sheet's own, and the
+// prices section's script brings them up to date along with its table, so the
+// page never shows two prices for one city.
+import { BUNDLED_RATE_SHEET } from "@octane/core";
+import { INDIA_AVERAGE, RATE_KIND_LABELS, priceBoard } from "../../prices/price-board.ts";
+import "../../prices/price-tones.css";
+import Vignette from "./Vignette.astro";
+
+const { rows, checked } = priceBoard(BUNDLED_RATE_SHEET, new Date());
+const shown = ["Kolkata", "Delhi", INDIA_AVERAGE].map((place) => {
+  const petrol = rows.flatMap((row) => row.prices).find(({ id }) => id === `${place} petrol`);
+  if (!petrol) throw new Error(`The Rate Sheet has no petrol price for ${place}`);
+  return { place, ...petrol };
+});
+---
+
+<Vignette
+  data="Rate Sheet prices"
+  description={`Local Benchmark Prices for petrol in Kolkata, Delhi and ${INDIA_AVERAGE}, each labelled with its source, and the date they were checked. Every city\u2019s price is in the table under \u201cWhat your city pays\u201d.`}
+>
+  <p class="app-label">Local Benchmark Price &middot; Petrol</p>
+  {
+    shown.map(({ place, id, price, kind }) => (
+      <div class="quote" data-price={id}>
+        <span>{place}</span>{" "}
+        <b>
+          <span data-price-value>{price}</span> <small>/L</small>
+        </b>{" "}
+        <span class="quote__source" data-rate-kind={kind}>
+          {RATE_KIND_LABELS[kind]}
+        </span>
+      </div>
+    ))
+  }
+  <p class="checked"><span data-prices-checked={checked.tone}>{checked.text}</span></p>
+</Vignette>
+
+<style>
+  .quote {
+    display: grid;
+    grid-template-columns: 1fr auto minmax(92px, max-content);
+    gap: 14px;
+    align-items: baseline;
+    padding: 11px 0;
+    border-bottom: 1px solid var(--hair);
+    font-size: 14px;
+  }
+  .quote b {
+    font: 700 16px/1 var(--f-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .quote small {
+    font-size: 10px;
+    color: var(--muted);
+  }
+  .quote__source {
+    justify-self: end;
+    padding: 5px 8px;
+    border: 1px solid currentColor;
+    border-radius: 99px;
+    font: 500 10.5px/1 var(--f-mono);
+    white-space: nowrap;
+  }
+  .checked {
+    margin-top: 12px;
+    font: 500 12px/1.4 var(--f-mono);
+    color: var(--muted);
+  }
+</style>

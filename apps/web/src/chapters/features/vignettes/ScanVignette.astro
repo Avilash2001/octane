@@ -1,0 +1,29 @@
+---
+// Scan: its camera view, the same as in the Scan spotlight further down the
+// page, filling the frame like a viewfinder.
+import ScanCameraView from "../../scan/ScanCameraView.astro";
+import { sample } from "../../scan/content.ts";
+import Vignette from "./Vignette.astro";
+
+const { fuel, cost } = sample.read;
+---
+
+<Vignette
+  bleed
+  description={`Scan\u2019s camera on a fuel pump\u2019s display. A viewfinder sweeps down it and reads off two values: Fuel, ${fuel} L, and Cost, ${cost}.`}
+>
+  <ScanCameraView class="scan" />
+</Vignette>
+
+<style>
+  /* The frame's own padding, so the tag keeps its place under the readings. */
+  .scan {
+    --scan-view-pad: 26px 24px 44px;
+  }
+
+  @media (min-width: 900px) {
+    .scan {
+      --scan-view-pad: 32px 36px 48px;
+    }
+  }
+</style>

@@ -138,8 +138,10 @@ export function startFeatureExplorer(explorer: HTMLElement): void {
   let swipe: { x: number; y: number } | null = null;
   const swipeArea = find(explorer, "[data-group-panels]");
   swipeArea.addEventListener("pointerdown", (event) => {
-    // A second finger is a pinch, not a swipe.
-    swipe = event.pointerType === "touch" && event.isPrimary ? { x: event.clientX, y: event.clientY } : null;
+    // A second finger is a pinch, not a swipe, and a drag on a slider is the slider's.
+    const isSwipe =
+      event.pointerType === "touch" && event.isPrimary && !(event.target as Element).closest('input[type="range"]');
+    swipe = isSwipe ? { x: event.clientX, y: event.clientY } : null;
   });
   swipeArea.addEventListener("pointercancel", () => {
     swipe = null;

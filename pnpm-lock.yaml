@@ -197,9 +197,15 @@ importers:
       '@astrojs/check':
         specifier: ^0.9.4
         version: 0.9.12(prettier@3.10.3)(typescript@5.9.3)
+      '@types/jsdom':
+        specifier: ^21.1.7
+        version: 21.1.7
       '@types/node':
         specifier: ^24.0.0
         version: 24.19.5
+      jsdom:
+        specifier: ^26.1.0
+        version: 26.1.0
       node-html-parser:
         specifier: ^7.0.1
         version: 7.1.0
