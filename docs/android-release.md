@@ -13,9 +13,10 @@
    npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_URL --value "https://vytirfithszetpbdkuhx.supabase.co" --visibility plaintext --environment preview --environment production
    npx --yes eas-cli@latest env:create --scope project --name EXPO_PUBLIC_SUPABASE_ANON_KEY --value "sb_publishable_NJ_M_46Ps573Zb8SXJyhvg_Kfv5KrG7" --visibility plaintext --environment preview --environment production
    ```
-4. **Enable Privacy Policy on GitHub Pages:**
-   - GitHub repo → **Settings → Pages → Deploy from a branch → `main` / `/docs`**.
-   - Paste `https://avilash2001.github.io/octane/` into Play Console → **App content → Privacy policy**.
+4. **Privacy policy and data deletion URLs** (both pages are on the landing site, `apps/web`):
+   - Paste `https://octane.avilash.org/privacy` into Play Console → **App content → Privacy policy**.
+   - Paste `https://octane.avilash.org/delete-account` into **App content → Data safety** as the deletion URL.
+   - Keep GitHub Pages on (repo → **Settings → Pages → Deploy from a branch → `main` / `/docs`**): it serves the Rate Sheet the app downloads and forwards the old page addresses (ADR 0006).
 
 ## 2. Share an Installable `.apk` Today (No Store Review)
 ```bash

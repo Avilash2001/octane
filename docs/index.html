@@ -1,87 +1,19 @@
 <!DOCTYPE html>
+<!-- Moved to the landing site. Keep this forwarding page: old links still lead here (ADR 0006). -->
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Octane — Privacy Policy</title>
+  <link rel="canonical" href="https://octane.avilash.org/privacy" />
+  <meta http-equiv="refresh" content="0; url=https://octane.avilash.org/privacy" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0b0f17;
-      --card: #121826;
-      --border: rgba(255, 255, 255, 0.08);
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #f59e0b;
-      --emerald: #10b981;
-    }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.65;
-      padding: 32px 16px;
-    }
-    main {
-      max-width: 720px;
-      margin: 0 auto;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      padding: 32px;
-    }
-    h1 { margin-top: 0; font-size: 1.9rem; letter-spacing: -0.02em; }
-    h2 { margin-top: 1.8rem; font-size: 1.15rem; color: var(--accent); }
-    p, li { color: var(--muted); }
-    .badge {
-      display: inline-block;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--emerald);
-      background: rgba(16, 185, 129, 0.14);
-      padding: 4px 10px;
-      border-radius: 999px;
-      margin-bottom: 12px;
-    }
-    a { color: var(--accent); }
-    code { color: var(--text); }
-    li + li { margin-top: 0.4rem; }
+    :root { color-scheme: dark; }
+    body { margin: 0; padding: 32px 24px; background: #070709; color: #f5f1e8; font-family: system-ui, sans-serif; line-height: 1.6; }
+    a { color: inherit; }
   </style>
 </head>
 <body>
-  <main>
-    <span class="badge">OCTANE FUEL TELEMETRY</span>
-    <h1>Privacy Policy</h1>
-    <p><strong>Effective Date:</strong> December 19, 2026</p>
-    <p><strong>Octane — Fuel &amp; Mileage Tracker</strong>, published by <strong>Avilash2001</strong>, is a local-first fuel and mileage tracker for Android, iOS, and Web.</p>
-
-    <h2>1. Local-First Data (No Account Required)</h2>
-    <p>Octane works completely locally with zero sign-up required. Your Vehicles, Fill-Ups (fuel added, cost, odometer, fuel variant, timestamps, and optional station name and notes), and analytics stay on your device.</p>
-    <p><strong>Scan photos:</strong> when you Scan a pump display or dashboard to fill in a Fill-Up, the photos are read on your phone and deleted, never uploaded. They are never saved to your gallery, stored with your Fill-Ups, or synced, and Octane collects no photos.</p>
-
-    <h2>2. Optional Location Access</h2>
-    <p>If you grant approximate (foreground) location permission, Octane uses it to find your city and show local fuel prices; you can pick your city by hand instead. When you log a Fill-Up, its city and approximate coordinates are saved with it. Your city and location are never sent anywhere to look up fuel prices: Octane prices them on your phone from a public price file (see below). We never track background location or sell location data.</p>
-
-    <h2>3. Optional Cloud Sync (Supabase)</h2>
-    <p>If you create a Sync Profile or sign in (Settings &rarr; Sync Profile) to sync across your own phones, your email, Vehicles, and Fill-Ups are encrypted in transit and stored in Supabase under Row-Level Security, so only your Sync Profile can access your records.</p>
-
-    <h2>4. Deleting Your Data &amp; Retention</h2>
-    <ul>
-      <li><strong>Delete Account</strong> (Settings &rarr; Danger Zone, while signed in) immediately deletes your Sync Profile (email address, user ID, password, and every session) and every Vehicle and Fill-Up of yours in the cloud, including ones you had deleted one by one. Nothing of yours stays in our database. Data on your phone is erased too unless you untick &ldquo;Also erase data on this phone&rdquo;; your other phones are signed out when they next sync or renew their sign-in, and keep the data stored on them.</li>
-      <li><strong>Erase Data</strong> (Settings &rarr; Danger Zone) immediately removes every Vehicle and Fill-Up from your phone and, when signed in, from the cloud and from your other phones running Octane 0.3.0 or later when they next sync (a phone keeps what was added or changed on it since its own last sync, and a phone that has never synced keeps everything). Your Sync Profile, the time of the erase, and your Benchmark City and app settings are kept.</li>
-      <li><strong>Deleting a single Vehicle or Fill-Up</strong> hides it, but Octane keeps the deleted record, with its contents, so your other phones learn about the deletion; once you sync, the cloud holds it too. Erase Data or Delete Account removes it.</li>
-      <li><strong>Without the app</strong>, email <a href="mailto:avilashghosh2001@gmail.com?subject=Octane%20Account%20Deletion%20Request">avilashghosh2001@gmail.com</a> from your Sync Profile&rsquo;s email address with the subject <code>Octane Account Deletion Request</code>, asking for full deletion or cloud data only. Requests are carried out within 7 days. If you can&rsquo;t email, open an issue at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a> without posting your email address.</li>
-      <li>Deleted data is never restored. Copies in Supabase&rsquo;s routine backups and service logs, if any, expire on Supabase&rsquo;s own schedule.</li>
-    </ul>
-    <p>Full details and steps: <a href="delete-account.html">Account &amp; Data Deletion</a>.</p>
-
-    <h2>5. No Ads or Tracking SDKs</h2>
-    <p>Octane contains no third-party advertising SDKs or cross-app trackers. Supabase provides authentication and the optional sync storage, only when you sign in.</p>
-    <p><strong>GitHub Pages (fuel prices):</strong> Octane downloads a public price file from GitHub Pages (<code>avilash2001.github.io</code>) every few hours and when you refresh prices. The download sends no personal data: no city, location, account, or Sync Profile. Like any website, GitHub sees the IP address the request comes from.</p>
-
-    <h2>6. Contact</h2>
-    <p>For privacy questions, email <a href="mailto:avilashghosh2001@gmail.com">avilashghosh2001@gmail.com</a> or open an issue at <a href="https://github.com/Avilash2001/octane/issues">github.com/Avilash2001/octane/issues</a>.</p>
-  </main>
+  <p>This page has moved to <a href="https://octane.avilash.org/privacy">octane.avilash.org/privacy</a>.</p>
 </body>
 </html>
