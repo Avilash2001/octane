@@ -16,7 +16,7 @@
 4. **Privacy policy and data deletion URLs** (both pages are on the landing site, `apps/web`):
    - Paste `https://octane.avilash.org/privacy` into Play Console → **App content → Privacy policy**.
    - Paste `https://octane.avilash.org/delete-account` into **App content → Data safety** as the deletion URL.
-   - Keep GitHub Pages on (repo → **Settings → Pages → Deploy from a branch → `main` / `/docs`**): it serves the Rate Sheet the app downloads and forwards the old page addresses (ADR 0006).
+   - Keep GitHub Pages on (repo → **Settings → Pages → Deploy from a branch → `main` / `/docs`**): it serves the Rate Sheet the app downloads (ADR 0006).
 
 ## 2. Share an Installable `.apk` Today (No Store Review)
 ```bash

@@ -11,7 +11,7 @@ Octane gets a landing site, built with Astro in `apps/web`, hosted on Vercel at 
 
 The privacy policy becomes one Markdown source in `apps/web`. Before this, it existed twice, as `docs/index.html` and `docs/privacy-policy.md`.
 
-The old GitHub Pages addresses stay up as small forwarding pages. GitHub Pages cannot send real redirects, so each one sends the visitor on to the new address and names it as the canonical one. These registrations move to the new addresses:
+At first the old GitHub Pages addresses stayed up as small forwarding pages. They were removed on 2026-12-22, once Google Play had approved the change. These registrations moved to the new addresses:
 
 - the Play Console Privacy Policy URL
 - the data-deletion URL in Play's Data Safety form
@@ -28,5 +28,5 @@ The **Rate Sheet** does not move. Every shipped build has `https://avilash2001.g
 ## Consequences
 
 - Two hosts serve Octane on purpose. A future reader should not "tidy" the Rate Sheet onto Vercel.
-- The forwarding pages under `docs/` must stay as long as anything outside the repo might still hold the old addresses: Play Console history, old emails, or a Supabase setting that was missed.
+- An old GitHub Pages address, in an old email or a copied link, now gives GitHub's 404 page. `docs/` holds no page for people to read, and a test in `apps/mobile` keeps it that way.
 - The privacy policy still has to name the GitHub Pages host, because the app's price download goes there. The test that checks this moves to the new policy source.
