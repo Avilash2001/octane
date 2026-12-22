@@ -18,7 +18,7 @@ const mainOf = (url: string) => {
 test("the privacy policy is at /privacy, and search engines may index it", () => {
   const page = builtPage("before-production", "/privacy/");
   assert.equal(textOf(page.doc.querySelector("h1")!), "Privacy Policy");
-  assert.match(textOf(page.doc), /Effective Date: December 19, 2026/);
+  assert.match(textOf(page.doc), /Effective Date: December 22, 2026/);
   assert.ok(isIndexable(page));
 });
 
@@ -33,6 +33,19 @@ test("the privacy policy names the GitHub Pages host the app downloads prices fr
 test("the privacy policy says Scan photos are read on the phone and deleted, never uploaded", () => {
   const text = textOf(mainOf("/privacy/"));
   assert.match(text, /when you Scan .* read on your phone and deleted, never uploaded/);
+});
+
+test("the privacy policy says the phone's location service may send approximate coordinates to Google to find the city", () => {
+  const text = textOf(mainOf("/privacy/"));
+  assert.match(text, /phone.s own location service.* may send the approximate coordinates to Google/);
+  assert.doesNotMatch(text, /location are never sent anywhere/);
+});
+
+test("the privacy policy covers this website, and names the one note it keeps in the browser", () => {
+  const text = textOf(mainOf("/privacy/"));
+  assert.match(text, /octane\.avilash\.org sets no cookies and has no analytics/);
+  assert.match(text, /octane-intro-seen/);
+  assert.match(text, /Vercel, which hosts the site/);
 });
 
 test("the privacy policy leads to the Account Deletion page", () => {
