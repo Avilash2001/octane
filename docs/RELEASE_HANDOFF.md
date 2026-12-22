@@ -9,7 +9,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
 - **Redesign status (as of 2026-12-13):** the CRED-inspired Obsidian & NeoPOP redesign (spec #1, tickets #2–#6, all closed) is merged and pushed to `main`, followed by a visual audit pass and new brand assets. `feat/obsidian-neopop-redesign` is fully merged and no longer needed.
 - **Issue forms:** `.github/ISSUE_TEMPLATE/` holds bug report, feature idea and tester feedback forms; new issues get the `needs-triage` label.
 - **Landing site (`apps/web`, ADR 0006):** `https://octane.avilash.org`, on Vercel. It owns the pages people read:
-  - **Privacy Policy URL:** `https://octane.avilash.org/privacy` (`apps/web/src/content/privacy-policy.md`, the policy's only source)
+  - **Privacy Policy URL:** `https://octane.avilash.org/privacy` (`apps/web/src/content/privacy-policy.md`, the policy's only source). Google Play wants it linked inside the app too: that is Settings > About > Privacy policy (`apps/mobile/src/components/settings/about-section.tsx`)
   - **Account & Data Deletion URL:** `https://octane.avilash.org/delete-account` (`apps/web/src/pages/delete-account.astro`)
   - **Email confirmed (Supabase Site URL):** `https://octane.avilash.org/email-confirmed` (`apps/web/src/pages/email-confirmed.astro`)
   - **Hosting (since 2026-12-22, #81):** Vercel project `octane` (Hobby plan), root directory `apps/web`, Astro preset; every push to `main` deploys. The domain is a Cloudflare `CNAME octane` to the address shown in the project's Settings > Domains (each project has its own; not `cname.vercel-dns.com`), set to DNS only.

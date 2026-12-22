@@ -1,4 +1,4 @@
-import { Bug, GitPullRequest, Github, Globe, Star } from "lucide-react-native";
+import { Bug, GitPullRequest, Github, Globe, ShieldCheck, Star } from "lucide-react-native";
 import React from "react";
 import { Linking, Text, View } from "react-native";
 import { SettingsRow, SettingsSection } from "@/components/settings/settings-rows";
@@ -8,9 +8,10 @@ const REPO_URL = "https://github.com/Avilash2001/octane";
 
 /**
  * The About links, in order. Each opens in the phone's browser: no in-app web
- * view and no tracking. There is deliberately no tip or donation link: Google
- * Play's Payments policy forbids in-app links to payment methods other than
- * Play Billing.
+ * view and no tracking. Google Play wants the privacy policy linked inside the
+ * app, so that row has to stay. There is deliberately no tip or donation link:
+ * Google Play's Payments policy forbids in-app links to payment methods other
+ * than Play Billing.
  */
 const ABOUT_LINKS = [
   { id: "star", label: "Star Octane on GitHub", url: REPO_URL, Icon: Star },
@@ -28,6 +29,12 @@ const ABOUT_LINKS = [
     detail: "Octane is open source. Pull requests are welcome.",
     url: REPO_URL,
     Icon: GitPullRequest,
+  },
+  {
+    id: "privacy",
+    label: "Privacy policy",
+    url: "https://octane.avilash.org/privacy",
+    Icon: ShieldCheck,
   },
 ] as const;
 

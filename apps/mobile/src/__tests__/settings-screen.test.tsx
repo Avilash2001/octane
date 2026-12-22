@@ -345,6 +345,7 @@ describe("Settings", () => {
       ["avilash.org", "https://avilash.org"],
       ["Report a bug or share an idea", "https://github.com/Avilash2001/octane/issues/new/choose"],
       ["Contribute", "https://github.com/Avilash2001/octane"],
+      ["Privacy policy", "https://octane.avilash.org/privacy"],
     ] as const;
 
     beforeEach(() => {
@@ -358,7 +359,7 @@ describe("Settings", () => {
       expect(sections.slice(-3)).toEqual(["App", "About", "Danger Zone"]);
     });
 
-    it("lists its five rows in order", async () => {
+    it("lists its six rows in order", async () => {
       await renderWithStore(<SettingsScreen />);
 
       const rows = screen.getAllByTestId(/^settings-about-/);
