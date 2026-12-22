@@ -31,6 +31,15 @@ export const releases: readonly Release[] = [
   {
     version: "0.4.0",
     date: "2026-12-22",
+    title: "Over the air: a tidier ten",
+    summary:
+      "A Fuel Economy just under 10 now reads 10, not 10.0. The fix came from a contributor.",
+    spec: 102,
+    specLabel: "Issue #102",
+  },
+  {
+    version: "0.4.0",
+    date: "2026-12-22",
     title: "Over the air: buttons in reach",
     summary:
       "Seal Fill-Up and Save Vehicle show as soon as the form opens, and stay above the keyboard. Settings links the privacy policy.",

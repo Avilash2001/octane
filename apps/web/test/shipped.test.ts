@@ -10,6 +10,7 @@ import { builtPage, textOf } from "./built-site.ts";
  * the closed specs. It is written out here, not read from the site's content.
  */
 const RELEASES = [
+  { version: "0.4.0", date: "22 Dec 2026", says: [/over the air/i, /Fuel Economy/, /10\.0/, /Issue #102/], spec: 102 },
   { version: "0.4.0", date: "22 Dec 2026", says: [/over the air/i, /Seal Fill-Up/, /keyboard/, /privacy policy/], change: "2d36da9" },
   { version: "0.4.0", date: "19 Dec 2026", says: [/Scan/, /Android 8\.0 or later/], spec: 47 },
   { version: "0.3.0", date: "19 Dec 2026", says: [/over the air/i, /Settings/, /About/], spec: 47 },
