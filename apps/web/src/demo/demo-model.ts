@@ -103,11 +103,28 @@ export function playFillUps(vehicle: Vehicle, entries: readonly PumpEntry[]): De
   const steps: DemoStep[] = [];
   for (const entry of entries) {
     const step = sealFillUp(vehicle, steps.map((s) => s.fillUp), entry);
-    if (!step) throw new Error(`Fill-Up ${steps.length + 1} of the script can't be sealed: ${JSON.stringify(entry)}`);
+    if (!step) throw unsealable(steps.length, entry);
     steps.push(step);
   }
   return steps;
 }
+
+/**
+ * The same series as plain Fill-Ups: the history the next one is sealed onto.
+ * It skips the engine, so a page can have it at no cost before anyone seals.
+ */
+export function logFillUps(vehicle: Vehicle, entries: readonly PumpEntry[]): FillUp[] {
+  const history: FillUp[] = [];
+  for (const entry of entries) {
+    const fillUp = enterFillUp(vehicle, history, entry);
+    if (!fillUp) throw unsealable(history.length, entry);
+    history.push(fillUp);
+  }
+  return history;
+}
+
+const unsealable = (index: number, entry: PumpEntry) =>
+  new Error(`Fill-Up ${index + 1} of the script can't be sealed: ${JSON.stringify(entry)}`);
 
 const PLACEHOLDER = "--";
 
@@ -149,11 +166,40 @@ export function formatDistance(distance: number, vehicle: Vehicle): string {
   return `${Math.round(distance).toLocaleString("en-IN")} ${vehicle.distanceUnit}`;
 }
 
-/** A typed amount above zero, with "." or "," as the decimal point; null for anything else. */
-function typedNumber(text: string): number | null {
+const FIELD_NAMES: Record<keyof PumpNumbers, string> = { fuel: "Fuel", cost: "Cost", odometer: "Odometer" };
+
+/**
+ * What the form says under each number that keeps the Fill-Up from being
+ * sealed; empty once it can be. The page asks only when the visitor tries to
+ * seal, so nothing says "Required" while they type.
+ */
+export function pumpNumberErrors(
+  previous: FillUp | null,
+  typed: PumpNumbers,
+): Partial<Record<keyof PumpNumbers, string>> {
+  const errors: Partial<Record<keyof PumpNumbers, string>> = {};
+  for (const field of ["fuel", "cost", "odometer"] as const) {
+    const value = readNumber(typed[field]);
+    if (typed[field].trim() === "") errors[field] = "Required";
+    else if (value === null) errors[field] = "Numbers only";
+    else if (value <= 0) errors[field] = `${FIELD_NAMES[field]} must be more than 0`;
+    else if (field === "odometer" && previous && value <= previous.odometer) {
+      errors[field] = "Must be above the last odometer";
+    }
+  }
+  return errors;
+}
+
+/** A plain number as typed, with "." or "," as the decimal point; null for anything else. */
+function readNumber(text: string): number | null {
   const plain = text.trim().replace(",", ".");
-  const value = /^(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : 0;
-  return value > 0 ? value : null;
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(plain) ? Number(plain) : null;
+}
+
+/** A typed amount above zero; null for anything else. */
+function typedNumber(text: string): number | null {
+  const value = readNumber(text);
+  return value !== null && value > 0 ? value : null;
 }
 
 /** The two amounts, once both are in. */
@@ -179,19 +225,12 @@ function describeDelta(deltaPct: number): { delta: string; tone: Exclude<Benchma
     : { delta: `${deltaPct.toFixed(1)}% above`, tone: "premium" };
 }
 
-/**
- * Seals one more Fill-Up onto the Vehicle's history (oldest first). Null while
- * the numbers don't make one: all three are needed, and the odometer has to be
- * past the last Fill-Up's.
- */
-export function sealFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): DemoStep | null {
-  const previous = history.at(-1) ?? null;
+/** The entry as the Fill-Up it makes after `history`; null while its numbers don't make one. */
+function enterFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): FillUp | null {
   const amounts = typedAmounts(entry);
   const odometer = typedNumber(entry.odometer);
-  if (!amounts || !odometer || odometer <= (previous?.odometer ?? 0)) return null;
-
-  const fullFillGuess = tankFullGuess(entry);
-  const fillUp: FillUp = {
+  if (!amounts || !odometer || odometer <= (history.at(-1)?.odometer ?? 0)) return null;
+  return {
     id: `fill-${history.length + 1}`,
     vehicleId: vehicle.id,
     ...amounts,
@@ -199,16 +238,27 @@ export function sealFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: 
     fuelVariant: entry.fuelVariant,
     loggedAt: entry.loggedAt,
     localBenchmarkPrice: entry.benchmarkPrice,
-    fullFill: entry.fullFill ?? fullFillGuess,
+    fullFill: entry.fullFill ?? tankFullGuess(entry),
     createdAt: entry.loggedAt,
     updatedAt: entry.loggedAt,
   };
+}
+
+/**
+ * Seals one more Fill-Up onto the Vehicle's history (oldest first). Null while
+ * the numbers don't make one: all three are needed, and the odometer has to be
+ * past the last Fill-Up's.
+ */
+export function sealFillUp(vehicle: Vehicle, history: readonly FillUp[], entry: PumpEntry): DemoStep | null {
+  const fillUp = enterFillUp(vehicle, history, entry);
+  if (!fillUp) return null;
+  const previous = history.at(-1) ?? null;
   const before = computeFuelEstimate(vehicle, history);
   const after = computeFuelEstimate(vehicle, [...history, fillUp]);
   return {
     fillUp,
     readout: liveReadout(vehicle, previous, entry),
-    fullFillGuess,
+    fullFillGuess: tankFullGuess(entry),
     range: readRange(vehicle, after),
     verdict: {
       ...rangeVerdict(vehicle, fillUp, previous, before, after),

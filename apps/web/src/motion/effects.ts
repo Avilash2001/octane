@@ -13,7 +13,7 @@ import { letterOpening, letterParagraphs, letterSignature } from "../chapters/le
 
 import { rangeSequence } from "../chapters/range/range.motion.ts";
 
-// Your turn at the pump (#70)
+import { tryCardResize } from "../chapters/try/try.motion.ts";
 
 import { priceRows } from "../chapters/prices/prices.motion.ts";
 
@@ -35,7 +35,7 @@ export const effects: readonly Effect[] = [
 
   rangeSequence,
 
-  // Your turn at the pump (#70)
+  tryCardResize,
 
   priceRows,
 

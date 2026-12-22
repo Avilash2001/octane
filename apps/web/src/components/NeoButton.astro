@@ -1,15 +1,15 @@
 ---
-// The app's NeoPOP button as a link (DESIGN.md, "Buttons"): a champagne face
-// that presses into its solid bevel. It is the page's one primary action.
-interface Props {
-  href: string;
-  class?: string;
-}
+// The app's NeoPOP button (DESIGN.md, "Buttons"): a champagne face that presses
+// into its solid bevel. It is the page's one primary action. With an `href` it is
+// a link; with a `type` it is a real button. Its face fills whatever width it is
+// given.
+type Props = { class?: string } & ({ href: string } | { type: "submit" | "button" });
 
-const { href, class: className } = Astro.props;
+const { class: className, ...action } = Astro.props;
+const Tag = "href" in action ? "a" : "button";
 ---
 
-<a class:list={["neo", className]} href={href}><span class="neo__face"><slot /></span></a>
+<Tag class:list={["neo", className]} {...action}><span class="neo__face"><slot /></span></Tag>
 
 <style>
   .neo {
@@ -18,8 +18,11 @@ const { href, class: className } = Astro.props;
     display: inline-flex;
     max-width: 100%;
     padding: 0 var(--depth) var(--depth) 0;
+    border: 0;
     border-radius: var(--r-button);
+    background: none;
     text-decoration: none;
+    cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
   .neo::before {
@@ -32,6 +35,7 @@ const { href, class: className } = Astro.props;
   .neo__face {
     position: relative;
     display: inline-flex;
+    flex: auto;
     align-items: center;
     justify-content: center;
     min-height: 52px;

@@ -19,7 +19,8 @@ import PillarChapters from "../chapters/pillars/PillarChapters.astro";
 
 import RangeSequence from "../chapters/range/RangeSequence.astro";
 
-// Your turn at the pump (#70)
+import TryFillUp from "../chapters/try/TryFillUp.astro";
+import TryLink from "../chapters/try/TryLink.astro";
 
 import PricesSection from "../chapters/prices/PricesSection.astro";
 
@@ -37,7 +38,7 @@ import ClosingChapter from "../chapters/closing/ClosingChapter.astro";
 
   {/* The ambient layer: gauge dial and film grain (#77) */}
 
-  <SiteHeader home="#top" />
+  <SiteHeader home="#top"><TryLink /></SiteHeader>
   <main id="main">
     {/* The pinned story: one phone on stage, each chapter names the screen it shows. */}
     <Story>
@@ -52,7 +53,7 @@ import ClosingChapter from "../chapters/closing/ClosingChapter.astro";
       <RangeSequence />
     </Story>
 
-    {/* Your turn at the pump (#70) */}
+    <TryFillUp />
 
     <PricesSection />
 
