@@ -1,0 +1,226 @@
+---
+// The shipped log (spec #63, stories 45 and 46). On desktop it is a rail of
+// releases, moved by the wheel, by dragging or with the arrows (rail.ts), whose
+// right edge fades while more releases remain. On phones the same list runs
+// down the page. Without scripts the rail still scrolls sideways by itself.
+import { releases } from "../../content/shipped.ts";
+import { issue } from "../../site/links.ts";
+
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+---
+
+<section class="shipped" aria-labelledby="shipped-title" data-shipped>
+  <div class="shipped__head">
+    <h2 id="shipped-title" class="shipped__title t-display">Shipped</h2>
+    <div class="shipped__arrows">
+      <button type="button" class="arrow" aria-label="Newer releases" data-rail-newer>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3 5 8l5 5"></path></svg>
+      </button>
+      <button type="button" class="arrow" aria-label="Older releases" data-rail-older>
+        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 3 5 5-5 5"></path></svg>
+      </button>
+    </div>
+  </div>
+
+  {/* role: Safari drops the list from a list without markers */}
+  <ol class="rail" role="list" aria-label="Releases, newest first" data-rail>
+    {
+      releases.map((release) => (
+        <li class="rail__entry">
+          {/* The part that tilts under the cursor (#77); the entrance moves the li around it. */}
+          <div class="release" data-release>
+            <p class="release__version t-display">{release.version}</p>
+            <p class="release__date t-mono muted">
+              <time datetime={release.date}>{day.format(new Date(release.date))}</time>
+            </p>
+            <h3 class="release__title">{release.title}</h3>
+            <p class="release__summary muted">{release.summary}</p>
+            <a class="release__spec t-mono" href={issue(release.spec)}>
+              {release.specLabel ?? `Spec #${release.spec}`}
+            </a>
+          </div>
+        </li>
+      ))
+    }
+  </ol>
+</section>
+
+<script>
+  import { startRail } from "./rail.ts";
+
+  const section = document.querySelector<HTMLElement>("[data-shipped]")!;
+  startRail({
+    rail: section.querySelector<HTMLElement>("[data-rail]")!,
+    newer: section.querySelector<HTMLElement>("[data-rail-newer]")!,
+    older: section.querySelector<HTMLElement>("[data-rail-older]")!,
+  });
+  section.classList.add("is-live");
+</script>
+
+<style>
+  .shipped {
+    padding: clamp(100px, 12vw, 160px) 0;
+    border-top: 1px solid var(--hair);
+  }
+  .shipped__head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 24px;
+    padding-inline: var(--gut);
+  }
+  .shipped__title {
+    font-size: clamp(2.3rem, 5vw, 4.4rem);
+    letter-spacing: -0.035em;
+  }
+
+  /* The arrows show on desktop, once the script that answers them runs. */
+  .shipped__arrows {
+    display: none;
+    gap: 10px;
+  }
+  .arrow {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    padding: 0;
+    border: 1px solid var(--hair-bright);
+    border-radius: 50%;
+    background: none;
+    color: var(--ivory);
+    cursor: pointer;
+  }
+  .arrow path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .arrow:hover {
+    border-color: var(--champ);
+    color: var(--champ);
+  }
+  .arrow:focus-visible {
+    border-radius: 50%;
+    outline-offset: 3px;
+  }
+  .arrow[aria-disabled="true"] {
+    border-color: var(--hair);
+    color: var(--ivory);
+    opacity: 0.3;
+    cursor: default;
+  }
+  :global(:root[data-motion="full"]) .arrow {
+    transition:
+      border-color var(--t-base),
+      color var(--t-base),
+      opacity var(--t-base);
+  }
+
+  .rail {
+    display: grid;
+    list-style: none;
+  }
+  .rail__entry {
+    display: grid;
+  }
+
+  .release {
+    position: relative;
+    display: grid;
+    align-content: start;
+    gap: 10px;
+  }
+  .release::before {
+    content: "";
+    position: absolute;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--champ);
+  }
+  .release__date,
+  .release__summary {
+    font-size: 14.5px;
+    line-height: 1.55;
+  }
+  .release__date {
+    letter-spacing: 0.4px;
+  }
+  .release__title {
+    margin-top: 6px;
+    font: 700 17px/1.3 var(--f-sans);
+  }
+  .release__spec {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: 44px;
+    font-size: 12.5px;
+    color: var(--champ);
+  }
+
+  @media (min-width: 900px) {
+    .shipped.is-live .shipped__arrows {
+      display: flex;
+    }
+
+    .rail {
+      /* rail.ts keeps --rail-remaining at how much of the rail is still to
+         come, so the fade closes up as the last release arrives. */
+      --fade: min(140px, var(--rail-remaining, 0px));
+      margin: 48px 0 0;
+      padding: 0 var(--gut) 12px;
+      grid-auto-flow: column;
+      grid-auto-columns: min(78vw, 340px);
+      /* Never up and down: releases rising into place must not bring a scrollbar */
+      overflow: auto hidden;
+      overscroll-behavior-x: contain;
+      scrollbar-width: thin;
+      /* A link reached with the keyboard lands clear of the fade */
+      scroll-padding-inline: var(--gut) max(var(--gut), 140px);
+      -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
+      mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
+    }
+    .shipped.is-live .rail {
+      cursor: grab;
+    }
+    .shipped.is-live .rail.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    .release {
+      margin-right: 28px;
+      padding: 28px 28px 8px 0;
+      border-top: 1px solid var(--champ-shadow);
+    }
+    .release::before {
+      top: -5px;
+      left: 0;
+    }
+    .release__version {
+      font-size: 2.8rem;
+    }
+  }
+
+  @media (max-width: 899px) {
+    .rail {
+      margin: 36px var(--gut) 0;
+      padding: 0 0 0 26px;
+      border-left: 1px solid var(--champ-shadow);
+    }
+    .release {
+      padding-bottom: 36px;
+    }
+    .release::before {
+      top: 14px;
+      left: -31px;
+    }
+    .release__version {
+      font-size: 2.4rem;
+    }
+  }
+</style>

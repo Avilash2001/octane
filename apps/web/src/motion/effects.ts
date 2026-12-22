@@ -22,7 +22,7 @@ import { phoneLean } from "../stage/stage.motion.ts";
 
 // N things Octane does (#73, #74)
 
-// Shipped (#75)
+import { shippedEntrance } from "../chapters/shipped/shipped.motion.ts";
 
 // Build it with me, and the closing call to action (#76)
 
@@ -46,7 +46,7 @@ export const effects: readonly Effect[] = [
 
   // N things Octane does (#73, #74)
 
-  // Shipped (#75)
+  shippedEntrance,
 
   // Build it with me, and the closing call to action (#76)
 
