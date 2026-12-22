@@ -43,15 +43,21 @@ body:
     attributes:
       label: Which screen?
       options:
+        - Location Primer
         - Club Welcome (first launch / empty garage)
         - Overview
         - Log Fill-Up
+        - Scan (camera and photo slots in Log Fill-Up)
+        - Edit Fill-Up
         - Fill-Up confirmation (verdict)
         - Insights
         - Benchmark Selector (city / location)
         - Garage
         - Add Vehicle
+        - Edit Vehicle
+        - Settings
         - Sync Profile (account / cloud sync)
+        - Account Deletion
         - Floating dock / navigation
         - Other / not sure
     validations:
@@ -64,6 +70,7 @@ body:
       options:
         - Crash or freeze
         - Wrong number or calculation
+        - Scan read something wrong
         - Layout / visual glitch (overlap, cut-off text, misaligned)
         - Data missing or not saved
         - Sync problem
@@ -89,7 +96,7 @@ body:
     attributes:
       label: App version
       description: Play Store → Octane → About this app → Version.
-      placeholder: "0.2.1"
+      placeholder: "0.4.0"
     validations:
       required: true
 
