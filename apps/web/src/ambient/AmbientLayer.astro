@@ -1,0 +1,55 @@
+---
+// The ambient layer (spec #63, stories 76a and 76b): what the page draws behind
+// and over its content for depth and texture. All of it is decoration: hidden
+// from screen readers, and never in the way of a click or a drag.
+import GaugeDial from "./GaugeDial.astro";
+import "./sheen.css";
+---
+
+<GaugeDial />
+<div class="grain" aria-hidden="true"></div>
+
+<style>
+  /* Film grain over the page, below the header: fine white noise, so faint that
+     it only gives the black some texture. The noise is a 220px tile. The sheet
+     of it is one tile larger than the screen each way, so it can jump about by
+     up to a tile and still cover the screen. It is drawn once, and only moves. */
+  .grain {
+    --tile: 220px;
+    position: fixed;
+    inset: 0;
+    z-index: 25;
+    overflow: hidden;
+    opacity: 0.05;
+    pointer-events: none;
+  }
+  .grain::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: calc(100% + var(--tile));
+    /* The largest the screen gets, so a phone's address bar coming and going resizes nothing */
+    height: calc(100lvh + var(--tile));
+    background: url("./grain.svg");
+  }
+
+  /* 25 jumps a second. Calm: the grain is still. */
+  :global(:root[data-motion="full"]) .grain::before {
+    animation: grain 1.2s steps(6) infinite;
+  }
+  @keyframes grain {
+    20% {
+      transform: translate(-90px, -50px);
+    }
+    40% {
+      transform: translate(-20px, -150px);
+    }
+    60% {
+      transform: translate(-160px, -110px);
+    }
+    80% {
+      transform: translate(-60px, -210px);
+    }
+  }
+</style>

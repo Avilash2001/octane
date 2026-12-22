@@ -1,12 +1,13 @@
 ---
 // The landing page (spec #63): one long page that tells Octane's story in the
 // spec's order. Each chapter lives in its own folder under src/chapters. To add
-// one, replace its placeholder comment below (one import, one line).
+// one, import it and put it where it belongs in the story.
 import BaseLayout from "../layouts/BaseLayout.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import SiteFooter from "../components/SiteFooter.astro";
 import Intro from "../components/Intro.astro";
 import Story from "../components/Story.astro";
+import AmbientLayer from "../ambient/AmbientLayer.astro";
 import MotionLayer from "../motion/MotionLayer.astro";
 import PhoneStage from "../stage/PhoneStage.astro";
 import { headline, site } from "../content/site.ts";
@@ -36,7 +37,7 @@ import ClosingChapter from "../chapters/closing/ClosingChapter.astro";
 <BaseLayout title={`${site.name}: ${site.secondaryLine} \u00b7 ${headline}`} description={site.subline} path="/">
   <Intro />
 
-  {/* The ambient layer: gauge dial and film grain (#77) */}
+  <AmbientLayer />
 
   <SiteHeader home="#top"><TryLink /></SiteHeader>
   <main id="main">

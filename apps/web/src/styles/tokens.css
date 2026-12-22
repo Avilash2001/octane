@@ -73,6 +73,10 @@
   --maxw: 1280px;
   --pad: clamp(20px, 5vw, 72px);
   --gut: max(var(--pad), calc((100vw - var(--maxw)) / 2));
+  /* The story's two columns on desktop, its text and the phone, and the gap
+     between them. The gauge dial stands behind the phone by the same ones. */
+  --story-columns: minmax(0, 1.15fr) minmax(400px, 1fr);
+  --story-gap: clamp(48px, 6vw, 120px);
   /* Height the fixed site header covers at the top of the page */
   --header-h: 70px;
 

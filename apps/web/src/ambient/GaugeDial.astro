@@ -1,0 +1,193 @@
+---
+// The gauge dial (spec #63, story 76a): a large, faint fuel gauge behind the
+// whole page, on the scale the phone draws an Economy Range on. On desktop it
+// stands behind the phone, on phones behind the story under it.
+//
+// Its champagne arc is the Economy Range. gauge-dial.motion.ts turns the dial
+// with the page and says where the range lies; the CSS here takes the arc
+// there. Reduced motion, and no scripts: the dial is simply there.
+//
+// The dial's face and its arc are two pictures, one over the other, each on a
+// layer of its own. Turning the dial redraws neither, and moving the arc leaves
+// the face alone.
+import { economyScale } from "../content/commute-pulsar.ts";
+
+const { min, max } = economyScale;
+const RADIUS = 440;
+/** The scale runs clockwise from the lower left to the lower right, over 270°. */
+const at = (kmPerLitre: number, radius: number): string => {
+  const angle = ((-225 + ((kmPerLitre - min) / (max - min)) * 270) * Math.PI) / 180;
+  return `${(Math.cos(angle) * radius).toFixed(1)} ${(Math.sin(angle) * radius).toFixed(1)}`;
+};
+
+/** A tick every half km/L, longer at each whole one and longest at every fifth, which has its figure. */
+const values = Array.from({ length: (max - min) * 2 + 1 }, (_, i) => min + i / 2);
+const isMajor = (value: number) => value % 5 === 0;
+const lengthOf = (value: number) => (isMajor(value) ? 34 : Number.isInteger(value) ? 18 : 10);
+const ticks = (of: number[]) => of.map((value) => `M${at(value, RADIUS)}L${at(value, RADIUS - lengthOf(value))}`).join("");
+const majors = values.filter(isMajor);
+
+/** The whole scale, which the arc shows a part of. */
+const scale = `M${at(min, RADIUS)}A${RADIUS} ${RADIUS} 0 1 1 ${at(max, RADIUS)}`;
+/** The arc and the glow around it: strokes, since a blurred shadow would be worked out again at every frame it moves. */
+const strokes = [
+  { width: 32, opacity: 0.03 },
+  { width: 22, opacity: 0.05 },
+  { width: 14, opacity: 0.06 },
+  { width: 7, opacity: 1 },
+];
+---
+
+<div class="backdrop" aria-hidden="true">
+  <div class="backdrop__column">
+    <div class="dial" data-gauge-dial>
+      <svg class="dial__face" viewBox="-500 -500 1000 1000">
+        <circle class="dial__ring" r="470"></circle>
+        <circle class="dial__ring dial__ring--inner" r="300"></circle>
+        <path class="dial__ticks" d={ticks(values.filter((value) => !isMajor(value)))}></path>
+        <path class="dial__ticks dial__ticks--major" d={ticks(majors)}></path>
+        {
+          majors.map((value) => {
+            const [x, y] = at(value, RADIUS - 64).split(" ");
+            return (
+              <Fragment>
+                <text class="dial__figure" x={x} y={y}>
+                  {value}
+                </text>{" "}
+              </Fragment>
+            );
+          })
+        }
+        <text class="dial__unit" y="150">km / L</text>
+      </svg>
+      <svg class="dial__arc" viewBox="-500 -500 1000 1000" style={{ "--min": min, "--max": max }} data-dial-arc>
+        {/* pathLength: along the scale, 1 is 1 km/L */}
+        {strokes.map(({ width, opacity }) => (
+          <path d={scale} pathLength={max - min} stroke-width={width} stroke-opacity={opacity} />
+        ))}
+      </svg>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Behind everything on the page, which has no background of its own to hide it */
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  /* The part of the screen the dial is centred on */
+  .backdrop__column {
+    position: relative;
+  }
+  .dial {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: var(--dial-size);
+    height: var(--dial-size);
+    margin: calc(var(--dial-size) / -2) 0 0 calc(var(--dial-size) / -2);
+  }
+  .dial svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .dial__ring {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.045);
+  }
+  .dial__ring--inner {
+    stroke: rgba(255, 255, 255, 0.03);
+    stroke-dasharray: 2 6;
+  }
+  .dial__ticks {
+    stroke: rgba(255, 255, 255, 0.07);
+    stroke-width: 1.2;
+  }
+  .dial__ticks--major {
+    stroke: rgba(223, 192, 124, 0.22);
+    stroke-width: 1.6;
+  }
+  .dial__figure,
+  .dial__unit {
+    font-family: var(--f-mono);
+    font-weight: 700;
+    text-anchor: middle;
+  }
+  .dial__figure {
+    fill: rgba(245, 241, 232, 0.1);
+    font-size: 15px;
+    letter-spacing: 1px;
+    dominant-baseline: middle;
+  }
+  .dial__unit {
+    fill: rgba(223, 192, 124, 0.16);
+    font-size: 13px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+  }
+
+  /* The arc shows the scale from --low to --high, in km/L. With no range to
+     show it is the whole scale, barely lit, so the first range closes in from
+     everything it could have been, as the phone's band does. */
+  .dial__arc {
+    --low: var(--min);
+    --high: var(--max);
+    opacity: 0.07;
+  }
+  .dial__arc.is-lit {
+    opacity: 0.34;
+  }
+  .dial__arc path {
+    fill: none;
+    stroke: var(--champ);
+    stroke-linecap: round;
+    stroke-dasharray: calc((var(--high) - var(--low)) * 1px) 100px;
+    stroke-dashoffset: calc((var(--min) - var(--low)) * 1px);
+  }
+
+  :global(:root[data-motion="full"]) .dial {
+    will-change: transform;
+  }
+  :global(:root[data-motion="full"]) .dial__arc {
+    transition: opacity 900ms var(--ease-out);
+    will-change: opacity;
+  }
+  :global(:root[data-motion="full"]) .dial__arc path {
+    transition:
+      stroke-dasharray 900ms var(--ease-expo),
+      stroke-dashoffset 900ms var(--ease-expo);
+  }
+
+  /* Desktop: behind the phone, by the story's own columns. */
+  @media (min-width: 900px) {
+    .backdrop {
+      display: grid;
+      grid-template-columns: var(--story-columns);
+      column-gap: var(--story-gap);
+      padding-inline: var(--gut);
+    }
+    .backdrop__column {
+      --dial-size: min(1040px, 94vh);
+      grid-column: 2;
+    }
+  }
+  /* Phones: 62% of the way down the room the pinned phone leaves, which starts
+     52svh down the screen (Story.astro). */
+  @media (max-width: 899px) {
+    .backdrop__column {
+      --dial-size: 150vw;
+      height: 163.5svh;
+    }
+    .dial__arc.is-lit {
+      opacity: 0.28;
+    }
+  }
+</style>

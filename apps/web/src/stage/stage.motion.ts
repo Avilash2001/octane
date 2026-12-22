@@ -102,3 +102,39 @@ export const phoneLean: Effect = ({ calm, desktop }) => {
     scrollTrigger: { trigger: "[data-story]", start: "top top", end: "bottom bottom", scrub: 1 },
   });
 };
+
+/**
+ * On desktop the phone also turns toward the cursor, wherever on the page it
+ * is, and the highlight on its glass moves the same way (spec #63, story 76b).
+ * Calm, or with no cursor: it faces the reader.
+ */
+export const phoneTurn: Effect = ({ calm, desktop, finePointer, signal }) => {
+  if (calm || !desktop || !finePointer) return;
+  const phone = document.querySelector<HTMLElement>("[data-stage-turn]")!;
+  const glass = phone.querySelector<HTMLElement>("[data-stage-glass]")!;
+  gsap.set(phone, { transformPerspective: 1400 });
+  const slowly = { duration: 1.1, ease: "power3.out" };
+  const leanBack = gsap.quickTo(phone, "rotationX", slowly);
+  const faceRight = gsap.quickTo(phone, "rotationY", slowly);
+
+  window.addEventListener(
+    "pointermove",
+    (event) => {
+      if (event.pointerType !== "mouse") return;
+      const box = phone.getBoundingClientRect();
+      if (box.bottom < 0) return; // The story is over, and the phone has scrolled away
+      /** From the phone's middle to the cursor, as a share of the screen. */
+      const across = (event.clientX - (box.left + box.width / 2)) / window.innerWidth;
+      const down = (event.clientY - (box.top + box.height / 2)) / window.innerHeight;
+      leanBack(down * -9);
+      faceRight(across * 14);
+      glass.style.setProperty("--across", (0.5 + across * 1.2).toFixed(3));
+      glass.style.setProperty("--down", (0.4 + down * 0.9).toFixed(3));
+    },
+    { passive: true, signal },
+  );
+  signal.addEventListener("abort", () => {
+    glass.style.removeProperty("--across");
+    glass.style.removeProperty("--down");
+  });
+};

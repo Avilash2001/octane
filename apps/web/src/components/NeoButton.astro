@@ -2,14 +2,14 @@
 // The app's NeoPOP button (DESIGN.md, "Buttons"): a champagne face that presses
 // into its solid bevel. It is the page's one primary action. With an `href` it is
 // a link; with a `type` it sends its form. Its face fills whatever width it is
-// given.
+// given. On the landing page it pulls toward the cursor (ambient/cursor.motion.ts).
 type Props = { class?: string } & ({ href: string } | { type: "submit" });
 
 const { class: className, ...action } = Astro.props;
 const Tag = "href" in action ? "a" : "button";
 ---
 
-<Tag class:list={["neo", className]} {...action}><span class="neo__face"><slot /></span></Tag>
+<Tag class:list={["neo", className]} data-magnetic {...action}><span class="neo__face"><slot /></span></Tag>
 
 <style>
   .neo {
