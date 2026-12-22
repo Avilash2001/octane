@@ -6,7 +6,7 @@
 // Nothing here travels or loops, as in the prototype. The one effect is the
 // links' colour fade, which global.css makes instant with reduced motion.
 import PlayCta from "../../components/PlayCta.astro";
-import { closedTest, proofPoints, waysToHelp } from "../../content/closing.ts";
+import { howToJoinClosedTest, proofPoints, waysToHelp } from "../../content/closing.ts";
 import { headline } from "../../content/site.ts";
 import { launchStage } from "../../site/launch.ts";
 ---
@@ -31,10 +31,10 @@ import { launchStage } from "../../site/launch.ts";
     {
       launchStage() === "before-production" && (
         <div class="closing__join">
-          <h3>{closedTest.title}</h3>
-          <p>{closedTest.who}</p>
+          <h3>{howToJoinClosedTest.title}</h3>
+          <p>{howToJoinClosedTest.who}</p>
           <ol>
-            {closedTest.steps.map((step) => (
+            {howToJoinClosedTest.steps.map((step) => (
               <li>{step}</li>
             ))}
           </ol>
@@ -106,19 +106,19 @@ import { launchStage } from "../../site/launch.ts";
   .closing__join {
     max-width: 52ch;
     margin-top: 32px;
-    font-size: 14px;
-    line-height: 1.55;
+    font-size: 15px;
+    line-height: 1.47;
     color: var(--muted);
   }
   .closing__join h3 {
-    font: 600 14px/1.55 var(--f-sans);
+    font: 600 15px/1.47 var(--f-sans);
     color: var(--ivory);
   }
   .closing__join ol {
     display: grid;
-    gap: 6px;
-    margin: 10px 0 0;
-    padding-left: 22px;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding-left: 24px;
   }
   .closing__join li::marker {
     font: 500 12px/1 var(--f-mono);

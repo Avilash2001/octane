@@ -17,7 +17,7 @@ function sectionUnder(stage: LaunchStage, title: string) {
 const buildWithMe = () => sectionUnder("before-production", "Build it with me");
 const closing = (stage: LaunchStage) => sectionUnder(stage, "Every litre, accounted for.");
 
-test("'Build it with me' has six rows, named as in the app's About section, each leading to its target", () => {
+test("'Build it with me' has six rows, in the app's words, each leading to its target", () => {
   const expected: [label: string, ...targets: string[]][] = [
     ["Star Octane on GitHub", REPO],
     ["Follow on GitHub", "https://github.com/Avilash2001"],

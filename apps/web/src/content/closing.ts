@@ -1,8 +1,7 @@
 /**
  * The end of the page: "Build it with me" and the closing call to action
- * (spec #63, stories 47–59). The actions are named as in the app's About section
- * (apps/mobile/src/components/settings/about-section.tsx), so the two speak with
- * one voice. No star, follower or download counts, and no testimonials.
+ * (spec #63, stories 47–59). No star, follower or download counts, and no
+ * testimonials.
  */
 import { links } from "../site/links.ts";
 
@@ -14,7 +13,7 @@ export const proofPoints = ["Open source, MIT", "No ads", "No account needed", "
  * The group is named, not linked: groups.google.com is not in the spec's
  * outside links.
  */
-export const closedTest = {
+export const howToJoinClosedTest = {
   title: "How to join the closed test",
   who: "It runs in India, on Android 8.0 or later.",
   steps: [
@@ -32,6 +31,12 @@ export interface WayToHelp {
   also?: { label: string; href: string };
 }
 
+/**
+ * The rows of "Build it with me". They keep to the words of the app's About
+ * section (apps/mobile/src/components/settings/about-section.tsx), with two
+ * differences: the app's "Report a bug or share an idea" is two rows here, one
+ * for each form, and the coffee link is never in the app (Play Payments policy).
+ */
 export const waysToHelp: readonly WayToHelp[] = [
   { label: "Star Octane on GitHub", note: "Support it in one click.", href: links.repo },
   { label: "Follow on GitHub", note: "See what I build next.", href: links.profile },
