@@ -1,0 +1,57 @@
+/*
+ * Page transitions (spec #63, story 69): the browser's cross-page View
+ * Transitions, with no script. Browsers without them simply load the page.
+ *
+ * The page left fades into the canvas and the page entered comes up out of it.
+ * The header holds still: SiteHeader gives it its own view-transition-name.
+ *
+ * The rules outside the media query are the reduced-motion version, a plain
+ * fade. Only visitors who haven't asked for less motion get the rise.
+ */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition {
+  background: var(--canvas);
+}
+::view-transition-old(root) {
+  animation: page-fade-out var(--t-fast) linear both;
+}
+::view-transition-new(root) {
+  animation: page-fade-in var(--t-base) linear var(--t-fast) both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root) {
+    animation:
+      page-fade-out var(--t-fast) linear both,
+      page-leave var(--t-fast) var(--ease-out) both;
+  }
+  ::view-transition-new(root) {
+    animation:
+      page-fade-in var(--t-slow) linear var(--t-fast) both,
+      page-enter var(--t-slow) var(--ease-expo) var(--t-fast) both;
+  }
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes page-leave {
+  to {
+    transform: translateY(-10px);
+  }
+}
+@keyframes page-enter {
+  from {
+    transform: translateY(22px);
+  }
+}

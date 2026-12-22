@@ -4,13 +4,16 @@ Persistent project memory for continuing work in Claude Code or any future agent
 
 ---
 
-## 1. Repository & GitHub Pages
+## 1. Repository, Landing Site & GitHub Pages
 - **GitHub Repo:** `https://github.com/Avilash2001/octane` (public, default branch `main`)
 - **Redesign status (as of 2026-12-13):** the CRED-inspired Obsidian & NeoPOP redesign (spec #1, tickets #2–#6, all closed) is merged and pushed to `main`, followed by a visual audit pass and new brand assets. `feat/obsidian-neopop-redesign` is fully merged and no longer needed.
 - **Issue forms:** `.github/ISSUE_TEMPLATE/` holds bug report, feature idea and tester feedback forms; new issues get the `needs-triage` label.
-- **GitHub Pages:** Enabled on `main` → `/docs` (`https_enforced: true`).
-  - **Privacy Policy URL:** `https://avilash2001.github.io/octane/` (`docs/index.html`, `docs/privacy-policy.md`)
-  - **Account & Data Deletion URL:** `https://avilash2001.github.io/octane/delete-account.html` (`docs/delete-account.html`)
+- **Landing site (`apps/web`, ADR 0006):** `https://octane.avilash.org`, on Vercel. It owns the pages people read:
+  - **Privacy Policy URL:** `https://octane.avilash.org/privacy` (`apps/web/src/content/privacy-policy.md`, the policy's only source)
+  - **Account & Data Deletion URL:** `https://octane.avilash.org/delete-account` (`apps/web/src/pages/delete-account.astro`)
+  - **Email confirmed (Supabase Site URL):** `https://octane.avilash.org/email-confirmed` (`apps/web/src/pages/email-confirmed.astro`)
+  - Play Console (Privacy Policy URL, Data Safety deletion URL) and Supabase (Site URL) are switched to these addresses by hand: #82.
+- **GitHub Pages:** Enabled on `main` → `/docs` (`https_enforced: true`). It serves the Rate Sheet, which must stay there, and forwards the old addresses under `https://avilash2001.github.io/octane/`: `/` and `privacy-policy.html` to `/privacy`, `delete-account.html` to `/delete-account`, `email-confirmed.html` to `/email-confirmed`. The forwards only work while the landing site is up.
 - **Agent / Engineering Setup:** Configured in `AGENTS.md`, `GLOSSARY.md`, `docs/adr/0001-local-first-sqlite-and-optional-supabase-sync.md`, and `docs/agents/*.md` (`gh` issues + 5 canonical triage labels on GitHub).
 
 ### Daily Rate Sheet workflow (live fuel prices, spec #22, ADR 0003)
@@ -40,7 +43,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
 - **Erase Point (0.3.0):** `packages/sync/supabase/migrations/20261214000000_erase_point.sql` applied on 2026-12-14 with `supabase db query --remote=vytirfithszetpbdkuhx -f ...`. It adds `public.erase_points` (RLS on, 3 policies) and the `erase_data()` RPC, which runs as the caller (not security definer). It's safe to re-run.
 - **Fuel estimate fields (spec #32):** `packages/sync/supabase/migrations/20261219000000_fuel_estimate_fields.sql` applied on 2026-12-19 with `supabase db query --remote=vytirfithszetpbdkuhx --yes -f ...` (the CLI needs `--yes` for a production write from an agent run). It adds the nullable `fill_ups.full_fill`, `fill_ups.gauge_reading`, `vehicles.gauge_type` and `vehicles.gauge_bar_count`, with no backfill. It's safe to re-run. Older apps leave these columns out of their upserts, so Postgres keeps their values.
 - **Edge Function `delete-account` (0.3.0):** deployed on 2026-12-14 (version 1, `verify_jwt = true`) from `packages/sync` with `supabase functions deploy delete-account --remote=vytirfithszetpbdkuhx --use-api`. No secrets to set; an unauthenticated call returns 401.
-- **Deletion requests by email/GitHub** (the no-app route on `delete-account.html`, promised within 7 days): confirm the sender owns the Sync Profile's email, then find the user ID in Authentication → Users.
+- **Deletion requests by email/GitHub** (the no-app route on `https://octane.avilash.org/delete-account`, promised within 7 days): confirm the sender owns the Sync Profile's email, then find the user ID in Authentication → Users.
   - *Full deletion:* delete the user there (cascades to `vehicles`, `fill_ups`, `erase_points`, and ends their sessions), the same as the in-app Delete Account.
   - *Cloud data only:* run in the SQL editor, the same as the `erase_data` RPC, so the user's other phones erase too (the trigger stamps the Erase Point with `now()`; needs the Erase Point migration applied):
     ```sql
@@ -51,7 +54,7 @@ Persistent project memory for continuing work in Claude Code or any future agent
       on conflict (user_id) do update set erase_point = excluded.erase_point;
     commit;
     ```
-  - Reply to the requester when done. Keep the page, `docs/privacy-policy.md` and `docs/index.html` in step if what either action deletes changes.
+  - Reply to the requester when done. Keep the page (`apps/web/src/pages/delete-account.astro`) and the policy (`apps/web/src/content/privacy-policy.md`) in step if what either action deletes changes.
 - **Play Console Review Demo Account:**
   - User ID: `e1ef0071-63a3-4d18-9d9e-87cdf8982a30`
   - Email: `avilashghosh2001+playreview@gmail.com` (email-confirmed in `auth.users`; password entered in Play Console Sign-in details—do not commit passwords into this public repo).

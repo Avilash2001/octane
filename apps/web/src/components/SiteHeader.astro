@@ -26,6 +26,8 @@ const { home = "/" } = Astro.props;
     align-items: center;
     padding: 18px var(--gut) 30px;
     background: linear-gradient(var(--canvas) 55%, rgba(7, 7, 9, 0.7) 75%, transparent);
+    /* Holds still while pages change (styles/transitions.css). */
+    view-transition-name: site-header;
   }
   .site-header__home {
     text-decoration: none;

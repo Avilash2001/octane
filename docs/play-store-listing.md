@@ -78,7 +78,7 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 ---
 
 ## 2. Graphic Assets & Links
-- **Privacy Policy URL:** `https://avilash2001.github.io/octane/`
+- **Privacy Policy URL:** `https://octane.avilash.org/privacy`
 - **App Icon (512 × 512 PNG):** `docs/store-assets/play-icon-512.png`
 - **Feature Graphic (1024 × 500 PNG):** `docs/store-assets/feature-graphic.png`
 - **Phone Screenshots (min 2, up to 8):** the six 1080 × 1920 PNGs in `docs/store-assets/screenshots/`, in display order: `01-overview`, `02-log-fill-up`, `03-peak-end-verdict`, `04-insights`, `05-garage`, `06-sync-profile`. They date from 0.2.0 and need retaking from 0.4.0: `03-peak-end-verdict` shows a per-Interval "Interval Economy" figure and `04-insights` a per-fill economy curve, both of which 0.4.0 replaced with the Economy Range, and none shows Scan.
@@ -97,7 +97,7 @@ Octane costs nothing, and it always will. No ads, nothing to unlock. The code is
 ## 4. Data Safety Form Answers
 - **Does your app collect or share any of the required user data types?** `Yes` (optional email if the user creates a Sync Profile, and optional approximate location for local fuel price lookup).
 - **Is all of the user data collected by your app encrypted in transit?** `Yes` (HTTPS / TLS to Supabase).
-- **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://avilash2001.github.io/octane/delete-account.html`
+- **Do you provide a way for users to request that their data is deleted?** `Yes` — deletion URL: `https://octane.avilash.org/delete-account`
 - **Data types:**
   1. **Location → Approximate location:** `Collected` (Optional), `Not shared`, Purpose: `App functionality` (city-level fuel price comparison).
   2. **Personal info → Email address:** `Collected` (Optional — only if the user creates a Sync Profile), `Not shared`, Purpose: `App functionality, Account management`.

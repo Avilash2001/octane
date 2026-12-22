@@ -1,0 +1,75 @@
+---
+// The app's NeoPOP button as a link (DESIGN.md, "Buttons"): a champagne face
+// that presses into its solid bevel. It is the page's one primary action.
+interface Props {
+  href: string;
+  class?: string;
+}
+
+const { href, class: className } = Astro.props;
+---
+
+<a class:list={["neo", className]} href={href}><span class="neo__face"><slot /></span></a>
+
+<style>
+  .neo {
+    --depth: 4px;
+    position: relative;
+    display: inline-flex;
+    max-width: 100%;
+    padding: 0 var(--depth) var(--depth) 0;
+    border-radius: var(--r-button);
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .neo::before {
+    content: "";
+    position: absolute;
+    inset: var(--depth) 0 0 var(--depth);
+    border-radius: var(--r-button);
+    background: var(--champ-shadow);
+  }
+  .neo__face {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 20px;
+    border: 1px solid var(--champ-bright);
+    border-radius: var(--r-button);
+    background: var(--champ);
+    color: var(--ink);
+    font: 700 14px/18px var(--f-sans);
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    box-shadow: 0 6px 20px rgba(223, 192, 124, 0.24);
+    transition:
+      transform var(--t-press) var(--ease-out),
+      opacity var(--t-press) var(--ease-out);
+  }
+  .neo:hover .neo__face {
+    transform: translate(1px, 1px);
+  }
+  .neo:active .neo__face {
+    transform: translate(var(--depth), var(--depth));
+  }
+  .neo:focus-visible {
+    outline: none;
+  }
+  .neo:focus-visible .neo__face {
+    outline: 2px solid var(--champ-bright);
+    outline-offset: 6px;
+  }
+
+  /* Reduced motion: a press dims the face instead of moving it, as in the app. */
+  @media (prefers-reduced-motion: reduce) {
+    .neo:hover .neo__face,
+    .neo:active .neo__face {
+      transform: none;
+    }
+    .neo:active .neo__face {
+      opacity: 0.86;
+    }
+  }
+</style>
