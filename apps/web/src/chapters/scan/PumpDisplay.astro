@@ -3,7 +3,10 @@
 // green segment LCD, its unlit segments faintly showing. A drawing only, so
 // whoever shows it says in words what is on it (ScanCameraView.astro does).
 //
-// It is as wide as its parent, up to 420px.
+// It is as wide as its parent, up to 420px. The default slot is laid over the
+// LCD, for something positioned around it, like a viewfinder.
+import { sample } from "./content.ts";
+
 interface Props {
   class?: string;
 }
@@ -18,9 +21,9 @@ interface Figure {
 const { class: className } = Astro.props;
 
 const figures: Figure[] = [
-  { label: "Amount ₹", value: "3634.00", segments: "8888.88" },
-  { label: "Volume L", value: "35.80", segments: "888.88" },
-  { label: "Rate ₹/L", value: "101.51", segments: "888.88" },
+  { label: "Amount ₹", value: sample.pump.amount, segments: "8888.88" },
+  { label: "Volume L", value: sample.pump.volume, segments: "888.88" },
+  { label: "Rate ₹/L", value: sample.pump.rate, segments: "888.88" },
 ];
 ---
 
@@ -29,17 +32,20 @@ const figures: Figure[] = [
     <span class="pump__name">HP</span>
     <span class="t-micro">Pump 04 · Nozzle 2</span>
   </div>
-  <div class="pump__lcd">
-    {
-      figures.map(({ label, value, segments }) => (
-        <div class="pump__row">
-          <span class="pump__label">{label}</span>
-          <span class="pump__figure" data-segments={segments}>
-            <b>{value}</b>
-          </span>
-        </div>
-      ))
-    }
+  <div class="pump__screen">
+    <div class="pump__lcd">
+      {
+        figures.map(({ label, value, segments }) => (
+          <div class="pump__row">
+            <span class="pump__label">{label}</span>
+            <span class="pump__figure" data-segments={segments}>
+              <b>{value}</b>
+            </span>
+          </div>
+        ))
+      }
+    </div>
+    <slot />
   </div>
 </div>
 
@@ -68,6 +74,9 @@ const figures: Figure[] = [
     color: var(--muted);
   }
 
+  .pump__screen {
+    position: relative;
+  }
   .pump__lcd {
     display: grid;
     gap: 10px;

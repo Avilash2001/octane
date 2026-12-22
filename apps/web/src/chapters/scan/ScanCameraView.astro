@@ -10,6 +10,7 @@
 //   --scan-view-scale  how large the pump is drawn in it (default 1)
 //
 // Screen readers skip the drawing and hear what it shows in words instead.
+import { sample } from "./content.ts";
 import PumpDisplay from "./PumpDisplay.astro";
 
 interface Props {
@@ -17,29 +18,29 @@ interface Props {
 }
 
 const { class: className } = Astro.props;
+const { fuel, cost } = sample.read;
 ---
 
 <p class="sr-only">
-  In the picture: Scan’s camera on a fuel pump’s display. It has read two values off it, Fuel, 35.8 L, and Cost, ₹3,634.
+  In the picture: Scan’s camera on a fuel pump’s display. It has read two values off it, Fuel, {fuel} L, and Cost, {cost}.
 </p>
 <div class:list={["scan-view", className]} aria-hidden="true">
   <p class="scan-view__title t-micro">Pump Photo</p>
   <div class="scan-view__scene">
-    <div class="scan-view__target">
-      <PumpDisplay />
+    <PumpDisplay>
       <div class="scan-view__finder">
         <i></i><i></i><i></i><i></i>
         <span class="scan-view__sweep"></span>
       </div>
-    </div>
+    </PumpDisplay>
     <div class="scan-view__readings">
       <p class="scan-view__reading">
         <span class="t-micro">Fuel</span>{" "}
-        <b>35.8 <small>L</small></b>
+        <b>{fuel} <small>L</small></b>
       </p>
       <p class="scan-view__reading">
         <span class="t-micro">Cost</span>{" "}
-        <b>₹3,634</b>
+        <b>{cost}</b>
       </p>
     </div>
   </div>
@@ -62,14 +63,11 @@ const { class: className } = Astro.props;
     width: min(100%, 420px);
     transform: scale(var(--scan-view-scale, 1));
   }
-  .scan-view__target {
-    position: relative;
-  }
 
   /* The viewfinder: four champagne corners around the pump's LCD */
   .scan-view__finder {
     position: absolute;
-    inset: 53px 11px 15px;
+    inset: 0 -12px -12px;
   }
   .scan-view__finder i {
     position: absolute;
@@ -81,25 +79,25 @@ const { class: className } = Astro.props;
     top: 0;
     left: 0;
     border-width: 2px 0 0 2px;
-    border-top-left-radius: 8px;
+    border-top-left-radius: var(--r-sm);
   }
   .scan-view__finder i:nth-of-type(2) {
     top: 0;
     right: 0;
     border-width: 2px 2px 0 0;
-    border-top-right-radius: 8px;
+    border-top-right-radius: var(--r-sm);
   }
   .scan-view__finder i:nth-of-type(3) {
     bottom: 0;
     left: 0;
     border-width: 0 0 2px 2px;
-    border-bottom-left-radius: 8px;
+    border-bottom-left-radius: var(--r-sm);
   }
   .scan-view__finder i:nth-of-type(4) {
     right: 0;
     bottom: 0;
     border-width: 0 2px 2px 0;
-    border-bottom-right-radius: 8px;
+    border-bottom-right-radius: var(--r-sm);
   }
 
   /* The sweep is as tall as the viewfinder, with its line on the top edge, so
@@ -131,7 +129,7 @@ const { class: className } = Astro.props;
     gap: 6px;
     padding: 12px 14px;
     border: 1px solid var(--hair);
-    border-radius: 12px;
+    border-radius: var(--r-md);
     background: var(--surface);
     color: var(--muted);
   }

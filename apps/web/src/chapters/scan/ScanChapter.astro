@@ -20,7 +20,7 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
     <ul class="scan__guarantees">{scan.guarantees.map((guarantee) => <li>{guarantee}</li>)}</ul>
 
     <div class="scan__roadmap">
-      <h3 class="t-micro">Building now</h3>
+      <h3 class="scan__label">Building now</h3>
       <ul class="scan__now">
         {
           underway.map(({ name, detail }) => (
@@ -33,7 +33,7 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
           ))
         }
       </ul>
-      <h3 class="t-micro">Later, no dates</h3>
+      <h3 class="scan__label">Later, no dates</h3>
       <ul class="scan__later">{later.map((plan) => <li>{plan}</li>)}</ul>
     </div>
   </div>
@@ -67,6 +67,10 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
   @media (max-width: 899px) {
     .scan {
       gap: 20px;
+    }
+    /* These lines wrap here, so they need more room between them. */
+    .scan__roadmap {
+      line-height: 1.5;
     }
     .scan__phone {
       --cut: calc(640px * var(--phone-scale));
@@ -133,13 +137,18 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
     gap: 10px;
     color: var(--muted);
   }
+  /* The app's small label (app-ui.css), in muted ivory: subtle is too faint to read at this size */
+  .scan__label {
+    font: 700 8.5px/1.3 var(--f-mono);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
   .scan__now {
     margin-bottom: 16px;
   }
   .scan__now li {
     padding: 10px 0;
     border-bottom: 1px solid var(--hair);
-    line-height: 1.5;
   }
   .scan__now b,
   .scan__now a {
@@ -150,9 +159,6 @@ const underway = buildingNow.filter(({ only }) => !only || only === launchStage(
   }
 
   /* One running line, as the app sets its small facts: "a · b · c" */
-  .scan__later {
-    line-height: 1.5;
-  }
   .scan__later li {
     display: inline;
   }

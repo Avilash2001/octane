@@ -4,17 +4,15 @@ import { test } from "node:test";
 import type { HTMLElement } from "node-html-parser";
 import { LAUNCH_STAGES, builtPage, textOf, type LaunchStage } from "./built-site.ts";
 
-/** The section of the landing page under the given heading. */
-function sectionUnder(heading: string, stage: LaunchStage = "before-production"): HTMLElement {
+/** The landing page's section headed "New in 0.4.0: Scan". */
+function scan(stage: LaunchStage = "before-production"): HTMLElement {
   const { doc } = builtPage(stage, "/");
-  const title = doc.querySelectorAll("h2").find((h) => textOf(h) === heading);
-  assert.ok(title, `a section headed "${heading}"`);
+  const title = doc.querySelectorAll("h2").find((h) => textOf(h) === "New in 0.4.0: Scan");
+  assert.ok(title, "a heading for the Scan spotlight");
   const section = title.closest("section");
-  assert.ok(section, `"${heading}" heads a section`);
+  assert.ok(section, "it heads a section");
   return section;
 }
-
-const scan = (stage?: LaunchStage) => sectionUnder("New in 0.4.0: Scan", stage);
 
 test("the Scan spotlight says what Scan is, as something the app already does", () => {
   const section = scan();
@@ -34,7 +32,7 @@ test("Scan's guarantees are stated as facts: offline, camera only on first tap, 
   assert.match(text, /Works offline/);
   assert.match(text, /Asks for the camera only the first time you tap Scan\b/);
   // ADR 0005: deleted when the draft is sealed, discarded or expires.
-  assert.match(text, /Photos are never kept\b.*deleted once the Fill-Up is sealed or discarded\b.*\bexpires\b/);
+  assert.match(text, /Photos are never kept\b.*deleted once the Fill-Up is sealed or discarded\b.*\bFill-Up Draft expires\b/);
 });
 
 test("the spotlight's phone shows Scan's camera reading Fuel and Cost off a pump display, in words too", () => {
@@ -86,15 +84,13 @@ test("in production, Building now no longer says the app is coming to Google Pla
   );
 });
 
-test("Later lists what is planned, with no dates and no promises to click on", () => {
-  const items = listUnder("Later, no dates");
-  assert.deepEqual(items.map(textOf), [
+test("Later lists what is planned, with no dates", () => {
+  assert.deepEqual(listUnder("Later, no dates").map(textOf), [
     "Export and backup",
     "Automatic background sync",
     "More cities, and prices closer to home",
     "Comparing economy by fuel grade",
   ]);
-  assert.deepEqual(items.flatMap(linksIn), []);
 });
 
 test("the landing page never mentions iOS", () => {

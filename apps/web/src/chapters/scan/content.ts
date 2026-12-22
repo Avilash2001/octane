@@ -15,17 +15,23 @@ export const scan = {
   guarantees: [
     "Works offline. Photos are read on your phone.",
     "Asks for the camera only the first time you tap Scan.",
-    "Photos are never kept. They\u2019re deleted once the Fill-Up is sealed or discarded, or its draft expires.",
+    "Photos are never kept. They\u2019re deleted once the Fill-Up is sealed or discarded, or its Fill-Up Draft expires.",
   ],
 } as const;
 
-/** Some words of a sentence. With an issue, they link to where that work is tracked. */
-type Words = string | { text: string; issue: number };
+/** The sample Fill-Up in the spotlight's picture: what the pump shows, and what Scan reads off it. */
+export const sample = {
+  pump: { amount: "3634.00", volume: "35.80", rate: "101.51" },
+  read: { fuel: "35.8", cost: "\u20b93,634" },
+} as const;
+
+/** A part of a sentence. With an issue, it links to where that work is tracked. */
+type TextPart = string | { text: string; issue: number };
 
 export interface BuildingNowItem {
   name: string;
   /** What it means, in one line. At least one part links to an issue. */
-  detail: readonly Words[];
+  detail: readonly TextPart[];
   /** Shown only at this launch stage; without it, at both. */
   only?: LaunchStage;
 }
