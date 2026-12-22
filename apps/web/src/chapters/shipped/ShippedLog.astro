@@ -169,8 +169,9 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
 
     .rail {
       /* rail.ts keeps --rail-remaining at how much of the rail is still to
-         come, so the fade closes up as the last release arrives. */
-      --fade: min(140px, var(--rail-remaining, 0px));
+         come, so the fade closes up over the last 70px instead of popping. */
+      --fade-width: 140px;
+      --fade: min(var(--fade-width), 2 * var(--rail-remaining, 0px));
       margin: 48px 0 0;
       padding: 0 var(--gut) 12px;
       grid-auto-flow: column;
@@ -180,7 +181,7 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
       overscroll-behavior-x: contain;
       scrollbar-width: thin;
       /* A link reached with the keyboard lands clear of the fade */
-      scroll-padding-inline: var(--gut) max(var(--gut), 140px);
+      scroll-padding-inline: var(--gut) max(var(--gut), var(--fade-width));
       -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
       mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent);
     }
@@ -189,6 +190,7 @@ const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", y
     }
     .shipped.is-live .rail.is-dragging {
       cursor: grabbing;
+      -webkit-user-select: none;
       user-select: none;
     }
 

@@ -2,9 +2,11 @@
 const GLIDE_MS = 150;
 /** The wheel has stopped when it has been quiet this long, in ms. */
 const WHEEL_QUIET_MS = 140;
-/** A nudge shorter than this, in px, falls back to the release it left. */
+/** Less than this past a release, in px, the rail stays put instead of going on to the next one. */
 const NUDGE = 48;
-/** Wheels that count in lines: how many px a line is. The page uses the same (Lenis). */
+/** A release that would rest closer than this to the rail's end, in px, gives way to the end. */
+const NEAR_END = 48;
+/** A wheel may count in lines: how many px a line is. The page uses the same (Lenis). */
 const LINE = 100 / 6;
 
 interface RailParts {
@@ -20,8 +22,8 @@ interface RailParts {
  * move that way, and prevents only the events it uses, so the page takes over
  * at either end (story 76d).
  *
- * The rail glides, and comes to rest with a release on the page's left edge.
- * Calm: it goes straight to where it is sent, and stays where it was left.
+ * The rail glides, and carries on to rest with a release on the page's left
+ * edge. Calm: it goes straight to where it is sent, and stays where it was left.
  *
  * On phones the log is vertical: there is nowhere to go sideways, so none of
  * this does anything.
@@ -68,9 +70,8 @@ export function startRail({ rail, newer, older }: RailParts): void {
     if (next !== target) goingOlder = next > target;
     target = next;
     if (jump) {
-      stop();
       place(next);
-      target = next;
+      stop();
     } else if (!frame) {
       lastFrame = 0;
       frame = requestAnimationFrame(glide);
@@ -81,14 +82,19 @@ export function startRail({ rail, newer, older }: RailParts): void {
   function restPast(point: number, older: boolean): number {
     const last = end();
     const first = releases[0]?.offsetLeft ?? 0;
-    const rests = releases.map((release) => release.offsetLeft - first).filter((left) => left < last - NUDGE);
+    const rests = releases.map((release) => release.offsetLeft - first).filter((left) => left < last - NEAR_END);
     rests.push(last);
     return (older ? rests.find((left) => left >= point) : rests.findLast((left) => left <= point)) ?? point;
   }
 
-  /** Lets the rail carry on, the way it was going, to the next place to rest. */
+  /**
+   * Lets the rail carry on, the way it was going, to the next place to rest. It
+   * never goes back: small turns of the wheel have to add up.
+   */
   function settle(): void {
-    if (!isCalm()) go(restPast(goingOlder ? target - NUDGE : target + NUDGE, goingOlder));
+    if (isCalm()) return;
+    const rest = restPast(goingOlder ? target - NUDGE : target + NUDGE, goingOlder);
+    if (goingOlder ? rest > target : rest < target) go(rest);
   }
 
   rail.addEventListener(
@@ -99,7 +105,8 @@ export function startRail({ rail, newer, older }: RailParts): void {
       const canMove = turned > 0 ? target < end() - 1 : turned < 0 && target > 1;
       if (!canMove) return;
       event.preventDefault();
-      go(target + turned * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? LINE : 1));
+      const unit = [1, LINE, rail.clientWidth][event.deltaMode] ?? 1; // px, lines or pages
+      go(target + turned * unit);
       window.clearTimeout(quiet);
       quiet = window.setTimeout(settle, WHEEL_QUIET_MS);
     },
@@ -119,10 +126,14 @@ export function startRail({ rail, newer, older }: RailParts): void {
     if (drag) go(drag.fromPosition - (event.clientX - drag.fromX), { jump: true });
   });
   rail.addEventListener("lostpointercapture", () => {
+    if (!drag) return; // A finger lets go too, when the browser takes over its pan
     drag = undefined;
     rail.classList.remove("is-dragging");
     settle();
   });
+
+  // The browser brings a link reached with the keyboard into view; let it.
+  rail.addEventListener("focusin", stop);
 
   newer.addEventListener("click", () => go(restPast(target - 1, false)));
   older.addEventListener("click", () => go(restPast(target + 1, true)));

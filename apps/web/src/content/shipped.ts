@@ -44,9 +44,9 @@ export const releases: readonly Release[] = [
   {
     version: "0.3.0",
     date: "2026-12-19",
-    title: "Over the air: live benchmark prices",
+    title: "Over the air: daily Local Benchmark Prices",
     summary:
-      "Local Benchmark Prices from a Rate Sheet published every day, each labelled PPAC, Estimated or Checked by hand.",
+      "A Rate Sheet published every day keeps them current, each price labelled PPAC, Estimated or Checked by hand.",
     spec: 22,
   },
   {
@@ -69,7 +69,7 @@ export const releases: readonly Release[] = [
     version: "0.1.0",
     date: "2026-12-02",
     title: "The first Fill-Up",
-    summary: "A fuel log kept on your phone, with Indian fuel grades, \u20b9 and city pump rates.",
+    summary: "A fuel log kept on your phone, with Indian Fuel Variants, \u20b9 and city pump rates.",
     // Built before there were specs. The first one, opened later that day, set out what to change.
     spec: 1,
     specLabel: "Led to spec #1",
