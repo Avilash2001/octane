@@ -166,7 +166,7 @@ describe("parameterRange and limitBounds against Floyd–Warshall", () => {
       // A grid of p values: Floyd–Warshall agrees with the interval.
       for (let p = 0; p <= 20; p += 0.25) {
         if (Math.abs(p - range.low) < 1e-6 || Math.abs(p - range.high) < 1e-6) continue;
-        const inside = p > range.low && p < range.high;
+        const inside: boolean = p > range.low && p < range.high;
         assert.equal(canHold(nodeCount, limits, p), inside, `${where}: disagreement at p=${p}`);
       }
 
