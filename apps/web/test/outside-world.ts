@@ -41,7 +41,8 @@ export const isOwnUrl = (url: string) => atOrUnder(url, SITE_ORIGIN);
 
 /** XML namespace names: identifiers in SVG and scripts, never fetched. */
 export const isXmlNamespace = (url: string) =>
-  /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|1999\/xhtml|XML\/1998\/namespace|2000\/xmlns\/?)$/.test(url);
+  /^http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|1999\/xhtml|XML\/1998\/namespace|2000\/xmlns\/?)$/.test(url) ||
+  url === "http://www.sitemaps.org/schemas/sitemap/0.9";
 
 /** An address GSAP prints in a console warning ("GSAP target … not found. https://gsap.com"): never fetched, never a link. */
 export const isConsoleNotice = (file: string, url: string) => file.endsWith(".js") && url === "https://gsap.com";
