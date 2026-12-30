@@ -4,11 +4,13 @@
  * Fill-Up is sealed. No React Native imports, so it runs under `node --test`.
  */
 import {
+  compareToBenchmark,
   economyRangeLabel,
   formatCurrency,
   formatEconomyUnit,
   gaugeMarkCount,
   guessFullFill,
+  pumpUnitPrice,
   type FillUp,
   type FuelEstimate,
   type FuelVariantId,
@@ -32,7 +34,6 @@ import {
   benchmarkPriceFor,
   comparableBenchmarkPrice,
   formatUnitPrice,
-  pumpUnitPrice,
 } from "./fuel-pricing.ts";
 import { formatOdometer } from "./overview-view-model.ts";
 
@@ -638,11 +639,6 @@ export function gaugeRowMarks(gauge: Gauge | null | undefined): GaugeRowMark[] |
   }));
 }
 
-/** Signed % difference of the Pump Unit Price vs the benchmark, rounded to 0.1. */
-function benchmarkDeltaPct(unitPrice: number, benchmarkPrice: number): number {
-  return Math.round(((unitPrice - benchmarkPrice) / benchmarkPrice) * 1000) / 10;
-}
-
 function describeDelta(deltaPct: number): { deltaLabel: string; tone: BenchmarkTone } {
   if (deltaPct === 0) return { deltaLabel: "At benchmark", tone: "par" };
   return deltaPct < 0
@@ -673,7 +669,7 @@ export function buildLiveReadout(input: LiveReadoutInput): LiveReadout {
   const fuel = parsePositive(input.fuel);
   const cost = parsePositive(input.cost);
   const unitPrice =
-    fuel !== null && cost !== null ? pumpUnitPrice(cost, fuel) : null;
+    fuel !== null && cost !== null ? pumpUnitPrice({ totalCost: cost, fuelAmount: fuel }) : null;
 
   let benchmark: LiveReadout["benchmark"] = null;
   const { quote } = input;
@@ -682,8 +678,13 @@ export function buildLiveReadout(input: LiveReadoutInput): LiveReadout {
     const priceLabel = formatUnitPrice(displayPrice, quote.currency, vehicle.volumeUnit);
     const comparable = comparableBenchmarkPrice(vehicle, quote);
     benchmark =
-      unitPrice !== null && comparable !== null
-        ? { priceLabel, ...describeDelta(benchmarkDeltaPct(unitPrice, comparable)) }
+      fuel !== null && cost !== null && unitPrice !== null && comparable !== null
+        ? {
+            priceLabel,
+            ...describeDelta(
+              compareToBenchmark({ totalCost: cost, fuelAmount: fuel }, comparable).deltaPct
+            ),
+          }
         : { priceLabel, deltaLabel: null, tone: "neutral" };
   }
 
@@ -751,7 +752,7 @@ export function buildPeakEndVerdict({
   before: FuelEstimate | null;
   after: FuelEstimate | null;
 }): PeakEndVerdict {
-  const unitPrice = pumpUnitPrice(fillUp.totalCost, fillUp.fuelAmount);
+  const unitPrice = pumpUnitPrice(fillUp);
   const summary = [
     `${fillUp.fuelAmount.toFixed(1)} ${vehicle.volumeUnit}`,
     formatCurrency(fillUp.totalCost, vehicle.currency),
@@ -860,7 +861,7 @@ function describeBenchmarkVerdict(
   const benchmarkPrice = fillUp.localBenchmarkPrice;
   if (unitPrice === null || !benchmarkPrice || benchmarkPrice <= 0) return null;
 
-  const deltaPct = benchmarkDeltaPct(unitPrice, benchmarkPrice);
+  const { deltaPct, saved } = compareToBenchmark(fillUp, benchmarkPrice);
   if (deltaPct === 0) {
     return {
       tone: "par",
@@ -868,10 +869,7 @@ function describeBenchmarkVerdict(
       caption: "At the Local Benchmark Price",
     };
   }
-  const amount = formatCurrency(
-    Math.abs(benchmarkPrice - unitPrice) * fillUp.fuelAmount,
-    vehicle.currency
-  );
+  const amount = formatCurrency(Math.abs(saved), vehicle.currency);
   const { deltaLabel, tone } = describeDelta(deltaPct);
   return tone === "savings"
     ? { tone, headline: `${amount} saved`, caption: `${deltaLabel} the Local Benchmark Price` }

@@ -10,6 +10,11 @@ describe("Pump Unit Price", () => {
   it("is unknown while there is no fuel to price", () => {
     assert.equal(pumpUnitPrice({ totalCost: 500, fuelAmount: 0 }), null);
   });
+
+  it("is unknown when an amount is not a finite number", () => {
+    assert.equal(pumpUnitPrice({ totalCost: Number.NaN, fuelAmount: 10 }), null);
+    assert.equal(pumpUnitPrice({ totalCost: 500, fuelAmount: Number.POSITIVE_INFINITY }), null);
+  });
 });
 
 describe("a Fill-Up against the Local Benchmark Price", () => {

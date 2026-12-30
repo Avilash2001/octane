@@ -4,6 +4,7 @@ type Paid = Pick<FillUp, "totalCost" | "fuelAmount">;
 
 /** The Pump Unit Price: what a Fill-Up cost per unit of fuel. Null without fuel to price. */
 export function pumpUnitPrice({ totalCost, fuelAmount }: Paid): number | null {
+  if (!Number.isFinite(totalCost) || !Number.isFinite(fuelAmount)) return null;
   return fuelAmount > 0 ? totalCost / fuelAmount : null;
 }
 

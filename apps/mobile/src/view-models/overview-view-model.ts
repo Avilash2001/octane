@@ -11,6 +11,7 @@ import {
   formatElapsed,
   getFuelVariantMeta,
   MS_PER_DAY,
+  pumpUnitPrice,
   type DistanceSpan,
   type FillUp,
   type FuelEstimate,
@@ -25,7 +26,7 @@ import {
 } from "../theme/metallic-finishes.ts";
 import { fuelVariantTone } from "../theme/fuel-variant-tones.ts";
 import { conflictHint, conflictOn } from "./conflict-hint.ts";
-import { benchmarkPriceFor, formatUnitPrice, pumpUnitPrice } from "./fuel-pricing.ts";
+import { benchmarkPriceFor, formatUnitPrice } from "./fuel-pricing.ts";
 
 const PLACEHOLDER = "--";
 
@@ -373,7 +374,7 @@ export function buildFillUpLedger(
       const interval = intervalByFillUpId.get(f.id);
       const economy = interval?.fuelEconomy ?? null;
       const distance = interval ? formatOdometer(interval.distanceDelta, vehicle) : "";
-      const unitPrice = pumpUnitPrice(f.totalCost, f.fuelAmount);
+      const unitPrice = pumpUnitPrice(f);
       const stamp = dateStampParts(f.loggedAt);
       const conflict = conflictOn(analytics?.fuelEstimate, f.id);
       return {
