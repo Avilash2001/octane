@@ -16,7 +16,7 @@ export const obsidian = {
   /** Text and icons on champagne faces. */
   ink: "#0A0A0C",
   ivoryMuted: "#A39E93",
-  ivorySubtle: "#6E6A61",
+  ivorySubtle: "#8A857A",
   champagne: "#DFC07C",
   champagneBright: "#F3D999",
   champagneShadow: "#7E6431",
